@@ -15,7 +15,7 @@
     "check:publication": "node scripts/check-publication.mjs"
   },
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "1.6.0"
+    "@earendil-works/pi-coding-agent": "1.7.0"
   },
   "description": "Options research, strategy ledger, and human-confirmed IBKR paper trading.",
   "license": "MIT",
