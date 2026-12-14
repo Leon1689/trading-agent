@@ -32,7 +32,7 @@
     "data:archive": "node scripts/data-archive.mjs"
   },
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "1.6.0",
+    "@earendil-works/pi-coding-agent": "1.9.1",
     "@hono/node-server": "2.1.11",
     "hono": "4.13.23",
     "pdfjs-dist": "6.5.438",
