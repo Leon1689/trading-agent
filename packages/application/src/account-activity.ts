@@ -128,7 +128,7 @@ export function accountActivity(
   const receivedAt = timestamp(snapshot.receivedAt);
   const warnings: string[] = [];
   const sessionResult = AccountSessionEvidenceSchema.safeParse(data.brokerSession);
-  const session =
+  const observation =
     ibkr &&
     policy.configuredIBKR &&
     sessionResult.success &&
@@ -138,14 +138,24 @@ export function accountActivity(
     Date.parse(receivedAt) <= now
       ? sessionResult.data
       : null;
-  const local = mode === 'synthetic' && snapshot.environment === 'LOCAL_SIM';
-  const environment = session?.selected
-    ? session.isPaper
+  const observedEnvironment = observation?.selected
+    ? observation.isPaper
       ? 'PAPER'
       : 'LIVE'
-    : local
-      ? 'LOCAL_SIM'
-      : 'UNKNOWN';
+    : 'UNKNOWN';
+  // Legacy snapshots can lack the environment label. A conflicting label or
+  // failed session read cannot corroborate PAPER or LIVE on a historical replay.
+  const conflictingSession =
+    (snapshot.environment !== undefined && snapshot.environment !== observedEnvironment) ||
+    snapshot.missing.some(
+      (why) =>
+        why === 'ibkr_session_unverified' ||
+        why.startsWith('ibkr_session_unavailable:') ||
+        (why === 'ibkr_session_account_not_selected' && observation?.selected),
+    );
+  const session = conflictingSession ? null : observation;
+  const local = mode === 'synthetic' && snapshot.environment === 'LOCAL_SIM';
+  const environment = session ? observedEnvironment : local ? 'LOCAL_SIM' : 'UNKNOWN';
   const coverage = obj(data.coverage);
   const sections: AccountActivity['coverage'] = {
     cash: 'UNAVAILABLE',

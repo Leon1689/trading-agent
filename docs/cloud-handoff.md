@@ -1,6 +1,10 @@
 # trading agent · 云端开发交接
 
-2026-12-14 更新，基于设计 `2026-12-14.v225`。**114 项中 98 项已验收，16 项未验收**。最初的 52 项中已有 36 项通过验收。非 BOBBY 的 G05、G08 优先。另有 14 项 BOBBY 功能已实现，仍缺完整验收。此页是交接快照，每次接手都从[需求矩阵](agent-requirements.json)复核。
+2026-12-14 更新，基于设计 `2026-12-14.v226`。**114 项中 98 项已验收，16 项未验收**。最初的 52 项中已有 36 项通过验收。非 BOBBY 的 G05、G08 优先。另有 14 项 BOBBY 功能已实现，仍缺完整验收。此页是交接快照，每次接手都从[需求矩阵](agent-requirements.json)复核。
+
+## S265 云端进展
+
+本批修复了 14 个待验收功能中可在本地复现的问题。新增独立浏览器回归，核对未授权语音、四家未连接券商、离线提示、缓存清理及退出。逐项变更、测试范围与下一步见[本批验证](validation/cloud-acceptance-v226.md)。下表仍是外部验收清单，状态按矩阵统计。
 
 ## 新对话可以直接发送
 
@@ -19,6 +23,7 @@ bash scripts/cloud-setup.sh -- npm run check:publication
 ```
 
 - 安装脚本适合干净检出。它会按锁文件重建依赖并构建前端，执行设计审计、隔离启动、迁移和重启检查。项目使用 `.nvmrc` 指定的 Node.js 26.11.1。Linux x64 和 arm64 缺少该版本时，脚本使用 npm 注册表中经 SHA-512 核验的运行时包，限于个人缓存目录。需有 Bash、curl、OpenSSL 和 GNU tar。已有依赖时可用 `bash scripts/cloud-setup.sh -- <命令>` 复用运行时。
+- 缓存根目录不可写时安装器改用临时缓存，命令结束后清理。要复用运行时，可将 `XDG_CACHE_HOME` 设为个人可写目录。检测到 Chrome 或 Chromium 时自动执行 `npm run check:browser`。也可指定 `CHROME_PATH` 后单独运行 `bash scripts/cloud-setup.sh -- npm run check:browser`。只在本机回环地址使用临时实例。
 - 程序运行时不依赖个人知识库。只需使用仓库内的[设计镜像](agent-design.md)、[工程约定](../agent.md)、[功能对照](bobby-coverage.md)、[功能入口](feature-paths.md)及各项证据。不要将个人配置、数据库、会话、密钥或私有原始资料加入仓库。
 - Linux 可做代码开发、构建和适用的自动化测试。当前本机文件、Shell、原生进程和部分 PDF 隔离使用 macOS 的 `sandbox-exec`。完整验收在 macOS 上还需 ripgrep 和 fd。保留 macOS 全量回归，不得启用无沙箱回退。平台限制、未运行、失败和通过应分开记录。
 - 如需启动应用，请按[使用指南](workbench-usage.md)使用独立目录和合成数据。不要把带有认证信息的启动地址、券商接口或私人目录暴露到公开网络。
@@ -54,5 +59,5 @@ bash scripts/cloud-setup.sh -- npm run check:publication
 ## 收尾判定
 
 1. 确认 114 条原验收条件、29 条追溯、70 项 BOBBY 对照仍完整。更新受影响的实现和行为证据及哈希，不得把已实现直接记为验收通过。
-2. 运行 `npm run check:design`、`npm run check`、`npm run build:web`、`npm run check:startup`、`npm test`、所需浏览器检查和 `npm run check:complete`。云端平台受限时保留失败记录，并补做相应平台验证。
+2. 运行 `npm run check:design`、`npm run check`、`npm run build:web`、`npm run check:startup`、`npm test`、`npm run check:browser` 和 `npm run check:complete`。云端平台受限时保留失败记录，并补做相应平台验证。
 3. S264 基线在 macOS 上通过 1,923 项专项及 2,812 项全量测试。严格检查仍退出 1。只有实际行为证据完整、114 项均通过且严格检查退出 0，才能宣布全部完成。请在交接中写明版本、变更、命令结果和剩余 ID，供本地知识库同步。

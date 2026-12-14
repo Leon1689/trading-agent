@@ -3,7 +3,7 @@ import { brokerProbe, BrokerProbeFailure } from '../../domain/src/broker-probe.t
 import type { BrokerName, BrokerProbe } from '../../domain/src/broker-probe.ts';
 import { ProviderError } from '../../domain/src/provider-error.ts';
 import type { ProviderEnvelope, ReadArguments, ProviderRow } from './provider-values.ts';
-import { envelope, reject, string } from './provider-values.ts';
+import { envelope, isObject, reject, string } from './provider-values.ts';
 type BrokerRead = (
   operation: string,
   args: ReadArguments,
@@ -29,12 +29,17 @@ export function createMultiBrokerRead(
   if (!entries.length) return unconfigured;
   return async (operation, args, signal) => {
     if (operation === 'broker.snapshot') {
-      if (entries.length === 1) return entries[0]!.read(operation, args, signal);
       const id = string(args.accountId, 'accountId', /^[A-Za-z0-9-]{1,40}$/, 40);
       const entry = entries.find((item) => item.accountIds.includes(id));
       if (!entry) reject('ACCOUNT_SCOPE', 'Account is outside configured broker allowlists', 403);
       const value = await entry.read(operation, args, signal);
-      if (value.source !== entry.name || value.mode !== 'live' || value.accessMode !== 'READ_ONLY')
+      if (
+        value.source !== entry.name ||
+        value.mode !== 'live' ||
+        value.accessMode !== 'READ_ONLY' ||
+        !isObject(value.data) ||
+        value.data.accountId !== id
+      )
         reject(
           'ACCOUNT_IDENTITY',
           'Broker snapshot source does not match the selected account',

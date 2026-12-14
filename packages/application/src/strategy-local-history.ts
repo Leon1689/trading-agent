@@ -19,6 +19,7 @@ import type { StrategyInstrument } from '../../contracts/src/strategy-settlement
 import { assertTrading, TradingError } from '../../domain/src/trading-error.ts';
 import { observedSeriesIssue } from '../../domain/src/strategy-records.ts';
 import { settlementIssue } from '../../domain/src/strategy-settlement.ts';
+import { sourceTime } from '../../domain/src/value-account.ts';
 export interface LocalFeed {
   account: ReturnType<typeof localAccountRecordSchema.parse>;
   orders: ReturnType<typeof localOrderRecordSchema.parse>[];
@@ -84,10 +85,15 @@ function localRecord(input: StrategyLocalInput, feed: LocalFeed, sourceId: strin
       if (!event || event.occurredAt.slice(0, 10) > point.date) break;
       cursor++;
       const row = orderIndex.get(event.orderId);
+      const accepted = sourceTime(row?.acceptedAt);
+      const occurred = sourceTime(event.occurredAt);
       requireMatch(
         event.revision === 1 &&
           event.accountId === account.id &&
           event.occurredAt.slice(0, 10) > first &&
+          accepted !== null &&
+          occurred !== null &&
+          accepted <= occurred &&
           row &&
           row.order.accountId === account.id &&
           row.order.symbol === event.symbol,

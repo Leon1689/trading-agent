@@ -1,5 +1,5 @@
 import type { AccountSnapshot } from './accounts.ts';
-import { sourceTime } from './value-account.ts';
+import { inconsistentRowTime, sourceTime } from './value-account.ts';
 import type { ExecutionBudgetPolicy } from './execution-budget.ts';
 
 export type ProtectionLimits = NonNullable<ExecutionBudgetPolicy['protection']>;
@@ -139,6 +139,7 @@ export type Valuation = {
   oldest: number;
   expires: number;
   received: number;
+  checkedAt: number;
 };
 type Checked = { issues: ProtectionIssue[]; value: Valuation | null };
 const fail = (issue: ProtectionIssue): Checked => ({ issues: [issue], value: null });
@@ -233,6 +234,7 @@ export function valueProtectionSnapshot(
   const options = new Map<string, OptionLot>();
   const pledged = new Map<string, bigint>();
   const seen = new Set<string>();
+  let contractCutoff = Infinity;
   for (const p of data.positions) {
     const id = typeof p.instrumentId === 'string' ? p.instrumentId : '';
     const qty = integer(p.quantity);
@@ -252,13 +254,7 @@ export function valueProtectionSnapshot(
     if (p.currency !== 'USD') return fail('CURRENCY');
     if (p.conid != null && String(p.conid) !== id) return fail('HOLDINGS');
     const time = p.asOf === undefined && synthetic ? snapshot.asOf : p.asOf;
-    if (
-      !dated(time) ||
-      ['valuedAt', 'marketValueAsOf', 'valuationTime'].some(
-        (k) => p[k] !== undefined && sourceTime(p[k]) !== sourceTime(time),
-      )
-    )
-      return fail('TIME');
+    if (!dated(time) || inconsistentRowTime(p, sourceTime(time))) return fail('TIME');
     signed += value;
     if (p.assetClass === 'STK' || p.assetClass === 'STOCK' || p.assetClass === 'ETF') {
       if (qty < 0n || !stockSymbol(p.symbol) || stocks.has(p.symbol)) return fail('HOLDINGS');
@@ -267,6 +263,7 @@ export function valueProtectionSnapshot(
     } else if (p.assetClass === 'OPT' || p.assetClass === 'OPTION') {
       const lot = optionLot(p, qty, new Date(received).toISOString());
       if (!lot) return fail('TERMS');
+      contractCutoff = Math.min(contractCutoff, Date.parse(lot.expires + 'T00:00:00Z'));
       options.set(id, lot);
       const units = (qty < 0n ? -qty : qty) * lot.multiplier;
       const full = amount(lot.strike)! * units;
@@ -284,7 +281,7 @@ export function valueProtectionSnapshot(
     (actual === null || down(actual) !== down(signed))
   )
     return fail('NET_VALUE');
-  const expiry = oldest + limits.maxAgeSeconds * 1000;
+  const expiry = Math.min(oldest + limits.maxAgeSeconds * 1000, contractCutoff);
   if (now >= expiry) return fail('TIME');
   const free = minimum(minimum(cash, settled) - putCash, funds);
   return {
@@ -304,6 +301,7 @@ export function valueProtectionSnapshot(
       oldest,
       expires: expiry,
       received,
+      checkedAt: now,
     },
   };
 }

@@ -72,6 +72,53 @@ test('dictation abort detaches callbacks and ignores already queued results acro
   assert.equal(states.length, count);
   assert.equal(sessions.length, 2);
 });
+test('dictation respects the full text limit and never promotes interim-only speech', (t) => {
+  const { controller, states, sessions } = fixture(t);
+  controller.start('en-US');
+  const text = 'x'.repeat(19997);
+  sessions[0].onresult({ results: [result(text, true), result('42', true)] });
+  sessions[0].onend();
+  assert.equal(states.at(-1).phase, 'REVIEW');
+  assert.equal(appendDictation('', states.at(-1).text), text + ' 42');
+  controller.start('en-US');
+  sessions[1].onresult({ results: [result(text, true), result('422', true)] });
+  assert.equal(states.at(-1).phase, 'ERROR');
+  controller.start('en-US');
+  sessions[2].onresult({ results: [result('unconfirmed order', false)] });
+  sessions[2].onend();
+  assert.equal(states.at(-1).phase, 'ERROR');
+  assert.match(states.at(-1).error, /未识别到语音/);
+  assert.equal(states.at(-1).text, '');
+  assert.equal(states.at(-1).interim, '');
+  controller.start('zh-CN');
+  sessions[3].onerror({ error: 'constructor' });
+  assert.match(states.at(-1).error, /语音识别未完成/);
+});
+test('a missing stop callback aborts promptly, keeping only finals and detaching late results', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { controller, states, sessions } = fixture(t);
+  controller.start('zh-CN');
+  sessions[0].onresult({ results: [result('TEST', true), result('unconfirmed', false)] });
+  const late = sessions[0].onresult;
+  controller.stop();
+  t.mock.timers.tick(4999);
+  assert.equal(states.at(-1).phase, 'STOPPING');
+  t.mock.timers.tick(1);
+  assert.equal(sessions[0].aborted, true);
+  assert.equal(states.at(-1).phase, 'ERROR');
+  assert.equal(states.at(-1).text, 'TEST');
+  assert.equal(states.at(-1).interim, '');
+  late({ results: [result('late', true)] });
+  assert.equal(states.at(-1).text, 'TEST');
+  controller.start('zh-TW');
+  controller.stop();
+  sessions[1].onresult({ results: [result('final', true)] });
+  sessions[1].onend();
+  t.mock.timers.tick(60000);
+  assert.equal(states.at(-1).phase, 'REVIEW');
+  assert.equal(states.at(-1).text, 'final');
+  assert.equal(sessions[1].aborted, undefined);
+});
 test('dictation handles browser denial, malformed/oversized results, unsupported language and draft overflow', (t) => {
   const { controller, states, sessions } = fixture(t);
   controller.start('zh-CN');
@@ -194,6 +241,7 @@ test('actual service worker bypasses private routes, caches only static resource
   let offline = false;
   let storageFails = false;
   let writeFails = false;
+  let cacheExists = false;
   const origin = 'http://127.0.0.1:3100';
   const key = (value) => new URL(typeof value === 'string' ? value : value.url, origin).href;
   Object.defineProperty(globalThis, 'self', {
@@ -211,8 +259,10 @@ test('actual service worker bypasses private routes, caches only static resource
   Object.defineProperty(globalThis, 'caches', {
     configurable: true,
     value: {
+      has: async () => cacheExists,
       open: async () => {
         if (storageFails) throw Error('storage denied');
+        cacheExists = true;
         return {
           put: async (input, response) => {
             if (writeFails) throw Error('quota');
@@ -246,6 +296,7 @@ test('actual service worker bypasses private routes, caches only static resource
   assert.equal(handle('/auth?token=private'), undefined);
   assert.equal(await (await handle('/assets/app-test.js')).text(), 'static presentation');
   assert.ok(fetched.every((item) => item.options.credentials === 'same-origin'));
+  assert.ok(fetched.every((item) => item.options.redirect === 'error'));
   assert.ok([...stored.keys()].every((url) => !/api\/|auth|token/.test(url)));
   offline = true;
   assert.equal(await (await handle('/')).text(), 'static presentation');
@@ -255,6 +306,17 @@ test('actual service worker bypasses private routes, caches only static resource
   assert.equal((await handle('/assets/new.js')).status, 200);
   storageFails = true;
   assert.equal((await handle('/assets/denied-cache.js')).status, 200);
+  storageFails = false;
+  writeFails = false;
+  stored.clear();
+  cacheExists = false;
+  assert.equal((await handle('/icon.svg')).status, 200);
+  assert.equal(
+    cacheExists,
+    false,
+    'a tab still controlled after unregister must not recreate the cache',
+  );
+  assert.equal(stored.size, 0);
 });
 
 test('dictation expires after sixty seconds and releases recording without auto-accepting text', (t) => {
@@ -270,4 +332,11 @@ test('dictation expires after sixty seconds and releases recording without auto-
   assert.match(states.at(-1).error, /60秒/);
   late({ results: [result('late input', true)] });
   assert.equal(states.at(-1).text, 'TEST 100');
+  controller.start('zh-CN');
+  sessions[1].onresult({ results: [result('temporary', false)] });
+  t.mock.timers.tick(60000);
+  assert.equal(states.at(-1).phase, 'ERROR');
+  assert.equal(states.at(-1).text, '');
+  assert.equal(states.at(-1).interim, '');
+  assert.equal(sessions[1].aborted, true);
 });

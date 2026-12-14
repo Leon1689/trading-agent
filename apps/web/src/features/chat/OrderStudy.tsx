@@ -10,7 +10,7 @@ import { useI18n } from '../../shared/i18n.tsx';
 import type { ApiClient } from '../../shared/api.ts';
 import { ErrorNotice } from '../../shared/ui.tsx';
 import { StudyFields, QuoteFields } from './OrderStudyForm.tsx';
-import { StudySummary } from './OrderStudySummary.tsx';
+import { StudySummary, StudyTerms } from './OrderStudySummary.tsx';
 import { studySpec, studyObservation } from './order-study-input.ts';
 
 export function OrderStudy({
@@ -246,32 +246,13 @@ export function OrderStudy({
                   )}
                   {creating && preview && (
                     <div className="study-preview">
-                      <strong>
-                        {preview.accountId} · {preview.name} · {preview.rule.kind} ·{' '}
-                        {preview.timeInForce}
-                      </strong>
-                      {(preview.rule.kind === 'COMBO' ? preview.rule.legs : [preview.rule.leg]).map(
-                        (l) => (
-                          <p key={l.conid}>
-                            {l.symbol} · {l.conid} · {l.side} {l.positionEffect} · {preview.units} ×{' '}
-                            {l.ratio} = {preview.units * l.ratio}
-                            {l.assetClass === 'OPTION' && (
-                              <>
-                                {' '}
-                                · {l.expiration} {l.right} {l.strike} × {l.multiplier}
-                              </>
-                            )}
-                          </p>
-                        ),
-                      )}
-                      {preview.rule.kind === 'COMBO' && (
-                        <p>
-                          {t(preview.rule.netSide === 'MAX_DEBIT' ? '最多净付' : '最少净收')}{' '}
-                          {preview.rule.netLimit} USD × {preview.units}
-                        </p>
-                      )}
+                      <strong>{preview.name}</strong>
+                      <StudyTerms spec={preview} />
+                      <p>{t('券商执行已阻断')}</p>
                       <p>
-                        {t('总费用')} {preview.fees} USD
+                        {t(
+                          '未验证券商连接。可执行腿数为 0，不拆单、不降级，不会产生后续自动触发。',
+                        )}
                       </p>
                     </div>
                   )}

@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
-import type { OrderStudyView } from '../../../../../packages/contracts/src/order-study.ts';
+import type {
+  OrderStudyView,
+  OrderStudySpec,
+} from '../../../../../packages/contracts/src/order-study.ts';
 import { useI18n } from '../../shared/i18n.tsx';
 import { ruleLabels } from './OrderStudyForm.tsx';
 import { studyDollars } from './order-study-input.ts';
@@ -25,35 +28,18 @@ const reasons = {
   NO_ATOMIC_COMBO: '适配器不支持多腿整体成交',
   NO_APPROVAL_CONTRACT: '无此类订单的审批通道',
 } as const;
-export function StudySummary({ view }: { view: OrderStudyView }): ReactNode {
+export function StudyTerms({ spec }: { spec: OrderStudySpec }): ReactNode {
   const t = useI18n();
-  const { record, capability } = view;
-  const { spec, last } = record;
   const rule = spec.rule;
   const legs = rule.kind === 'COMBO' ? rule.legs : [rule.leg];
   return (
     <>
-      <h4>
-        {spec.name} · {t(states[view.effectiveState])}
-      </h4>
-      <div className="notice">
-        <strong>
-          {t('券商执行已阻断')} · {capability.adapter}
-        </strong>
-        <p>{capability.requires.join(' · ')}</p>
-        <ul>
-          {capability.reasons.map((key) => (
-            <li key={key}>{t(reasons[key])}</li>
-          ))}
-        </ul>
-        <p>{t('未验证券商连接。可执行腿数为 0，不拆单、不降级，不会产生后续自动触发。')}</p>
-      </div>
       <p>
         {spec.accountId} · {t(ruleLabels[rule.kind])} · {spec.timeInForce} · {spec.session} ·{' '}
         {t('总费用')} {spec.fees} USD
       </p>
       <p>
-        {spec.startsAt} → {spec.expiresAt} · {spec.maxAgeSeconds} s
+        {spec.startsAt} → {spec.expiresAt} · {t('允许的报价时差 / 秒')} {spec.maxAgeSeconds}
       </p>
       <ul>
         {legs.map((l) => (
@@ -90,6 +76,32 @@ export function StudySummary({ view }: { view: OrderStudyView }): ReactNode {
           {spec.units}
         </p>
       )}
+    </>
+  );
+}
+
+export function StudySummary({ view }: { view: OrderStudyView }): ReactNode {
+  const t = useI18n();
+  const { record, capability } = view;
+  const { spec, last } = record;
+  return (
+    <>
+      <h4>
+        {spec.name} · {t(states[view.effectiveState])}
+      </h4>
+      <div className="notice">
+        <strong>
+          {t('券商执行已阻断')} · {capability.adapter}
+        </strong>
+        <p>{capability.requires.join(' · ')}</p>
+        <ul>
+          {capability.reasons.map((key) => (
+            <li key={key}>{t(reasons[key])}</li>
+          ))}
+        </ul>
+        <p>{t('未验证券商连接。可执行腿数为 0，不拆单、不降级，不会产生后续自动触发。')}</p>
+      </div>
+      <StudyTerms spec={spec} />
       <p className="fine-print">
         {t('版本 {revision} · 已核对 {count} 次', {
           revision: record.revision,

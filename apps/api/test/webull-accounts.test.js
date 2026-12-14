@@ -113,3 +113,18 @@ test('webull account list, scope-checked snapshot and disconnect reach actual ap
   assert.deepEqual(f.runtime.service.store.list('tradeIntent'), []);
   assert.deepEqual(f.runtime.ledger.view(), before);
 });
+
+test('a Webull balance from another account cannot enter the selected account snapshot history', async (t) => {
+  const f = await fixture(t);
+  const context = { allowedScopes: ['broker'] };
+  const capture = () => f.runtime.service.accounts.capture({ accountId: webullAccount }, context);
+  const first = await capture();
+  const history = () => f.runtime.service.store.list('snapshot').map((item) => item.id);
+  assert.deepEqual(history(), [first.id]);
+  f.source.state.balance.account_currency_assets[1].account_id = 'OTHER';
+  await assert.rejects(capture(), { code: 'ACCOUNT_IDENTITY' });
+  assert.deepEqual(history(), [first.id]);
+  delete f.source.state.balance.account_currency_assets[1].account_id;
+  const next = await capture();
+  assert.deepEqual(new Set(history()), new Set([first.id, next.id]));
+});

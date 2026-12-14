@@ -1,4 +1,5 @@
 import { OptionContractTerms, OptionMeanings } from './OptionContractTerms.tsx';
+import type { SupplierOptionMetrics } from '../../../../../../packages/contracts/src/option-metrics.ts';
 import { useI18n } from '../../../shared/i18n.tsx';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -101,76 +102,7 @@ export function OptionMetricsView({ value }: { value: unknown }): ReactNode {
             {!metric ? (
               <p>{t('旧记录未保存指标来源契约；可导出原始 JSON 核对，未补造单位或时点。')}</p>
             ) : (
-              <>
-                <p>
-                  {t('行情源')}
-                  {metric.feed}：
-                  {metric.feed === 'indicative'
-                    ? t('成交延迟，报价经修改；不是实时可执行报价')
-                    : t('请求 OPRA，仍需核对实际订阅和时点')}
-                  。
-                </p>
-                <p className="fine-print">
-                  {t('报价：')}
-                  {show(metric.quoteAsOf)}
-                  {t('；成交：')}
-                  {show(metric.tradeAsOf)}
-                  {t('；快照获取：')}
-                  {metric.receivedAt}
-                  {t('。IV/Greeks 计算时点：未知。')}
-                </p>
-                {metric.reporting && <OptionContractTerms info={metric.reporting} />}
-                <div
-                  className="table-scroll"
-                  role="region"
-                  aria-label={t('供应商原始指标，可左右滚动')}
-                  tabIndex={0}
-                >
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{t('字段')}</th>
-                        <th>{t('原始数值')}</th>
-                        <th>{t('单位')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>IV</td>
-                        <td>{show(metric.impliedVolatility)}</td>
-                        <td>{t('供应商原生单位未核实')}</td>
-                      </tr>
-                      {(['delta', 'gamma', 'theta', 'vega', 'rho'] as const).map((field) => (
-                        <tr key={field}>
-                          <td>{field}</td>
-                          <td>{show(metric.greeks[field])}</td>
-                          <td>{t('供应商原生单位未核实')}</td>
-                        </tr>
-                      ))}
-                      <tr>
-                        <td>{t('未平仓量 OI')}</td>
-                        <td>{show(metric.openInterest.value)}</td>
-                        <td>{t('张合约')}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <p>
-                  {t('OI 来源：')}
-                  {metric.openInterest.source}
-                  {t('；数据日期：')}
-                  {show(metric.openInterest.dataDate)}
-                  {t('；获取时间：')}
-                  {show(metric.openInterest.receivedAt)}
-                  {t('。日期不是精确采样时刻，不用报价时间替代。')}
-                </p>
-                {metric.openInterest.reason && (
-                  <p role="status">
-                    {t('OI 缺项：')}
-                    {metric.openInterest.reason}
-                  </p>
-                )}
-              </>
+              <SupplierMetricDetails metric={metric} />
             )}
           </details>
         );
@@ -196,5 +128,82 @@ export function OptionMetricsView({ value }: { value: unknown }): ReactNode {
         {t('未拟单或下单；字段齐全也不代表通过 Wheel 覆盖检查或获得交易授权。')}
       </p>
     </section>
+  );
+}
+
+export function SupplierMetricDetails({ metric }: { metric: SupplierOptionMetrics }): ReactNode {
+  const t = useI18n();
+  const show = (value: string | null): string => value ?? t('未知');
+  return (
+    <>
+      <p>
+        {t('行情源')}
+        {metric.feed}：
+        {metric.feed === 'indicative'
+          ? t('成交延迟，报价经修改；不是实时可执行报价')
+          : t('请求 OPRA，仍需核对实际订阅和时点')}
+        。
+      </p>
+      <p className="fine-print">
+        {t('报价：')}
+        {show(metric.quoteAsOf)}
+        {t('；成交：')}
+        {show(metric.tradeAsOf)}
+        {t('；快照获取：')}
+        {metric.receivedAt}
+        {t('。IV/Greeks 计算时点：未知。')}
+      </p>
+      {metric.reporting && <OptionContractTerms info={metric.reporting} />}
+      <div
+        className="table-scroll"
+        role="region"
+        aria-label={t('供应商原始指标，可左右滚动')}
+        tabIndex={0}
+      >
+        <table>
+          <thead>
+            <tr>
+              <th>{t('字段')}</th>
+              <th>{t('原始数值')}</th>
+              <th>{t('单位')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>IV</td>
+              <td>{show(metric.impliedVolatility)}</td>
+              <td>{t('供应商原生单位未核实')}</td>
+            </tr>
+            {(['delta', 'gamma', 'theta', 'vega', 'rho'] as const).map((field) => (
+              <tr key={field}>
+                <td>{field}</td>
+                <td>{show(metric.greeks[field])}</td>
+                <td>{t('供应商原生单位未核实')}</td>
+              </tr>
+            ))}
+            <tr>
+              <td>{t('未平仓量 OI')}</td>
+              <td>{show(metric.openInterest.value)}</td>
+              <td>{t('张合约')}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        {t('OI 来源：')}
+        {metric.openInterest.source}
+        {t('；数据日期：')}
+        {show(metric.openInterest.dataDate)}
+        {t('；获取时间：')}
+        {show(metric.openInterest.receivedAt)}
+        {t('。日期不是精确采样时刻，不用报价时间替代。')}
+      </p>
+      {metric.openInterest.reason && (
+        <p role="status">
+          {t('OI 缺项：')}
+          {metric.openInterest.reason}
+        </p>
+      )}
+    </>
   );
 }

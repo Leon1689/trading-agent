@@ -18,20 +18,27 @@ export function ReadAloud({ text, disabled }: { text: string; disabled: boolean 
     'SpeechSynthesisUtterance' in window;
   useEffect(() => {
     current.current = true;
+    const leave = (): void => {
+      stop.current?.();
+      setConsent(false);
+    };
     const hidden = (): void => {
-      if (document.hidden) stop.current?.();
+      if (document.hidden) leave();
     };
     document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', leave);
     return () => {
       current.current = false;
       stop.current?.();
       document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', leave);
     };
   }, []);
   useEffect(() => {
     stop.current?.();
     setState('IDLE');
     setConsent(false);
+    setError('');
   }, [text, disabled]);
   return (
     <details
@@ -87,9 +94,12 @@ export function ReadAloud({ text, disabled }: { text: string; disabled: boolean 
               utterance.lang = language;
               utterance.rate = 1;
               stop.current = startReading(window.speechSynthesis, utterance, (next) => {
-                if (current.current) setState(next);
+                if (!current.current) return;
+                setState(next);
+                if (next !== 'READING') setConsent(false);
               });
             } catch (failure) {
+              setConsent(false);
               setError(failure instanceof Error ? failure.message : '无法启动朗读。');
             }
           }}

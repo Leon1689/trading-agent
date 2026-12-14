@@ -4,6 +4,7 @@ import type { ApiClient } from '../../shared/api.ts';
 import { NotificationFeedSchema } from '../../../../../packages/contracts/src/notification-delivery.ts';
 import { DesktopDelivery } from './desktop-delivery.ts';
 import type { DeliveryState } from './desktop-delivery.ts';
+import { watchDesktopPage } from './notification-lifecycle.ts';
 export interface DeliveryControl {
   state: DeliveryState;
   enable(): Promise<void>;
@@ -33,6 +34,14 @@ export function useDesktopDelivery(
         permission: () =>
           typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
         requestPermission: () => Notification.requestPermission(),
+        watchPage: (signal, leave, recheck) =>
+          watchDesktopPage(
+            window,
+            () => navigator.permissions.query({ name: 'notifications' }),
+            signal,
+            leave,
+            recheck,
+          ),
         read: async (signal) =>
           (
             await client.get(

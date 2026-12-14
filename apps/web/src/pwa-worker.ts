@@ -22,6 +22,7 @@ self.addEventListener('install', (event) => {
         const response = await fetch(new URL(path, self.location.origin), {
           credentials: 'same-origin',
           cache: 'no-store',
+          redirect: 'error',
         });
         if (!response.ok) throw new Error('Presentation resources unavailable.');
         await cache.put(path, response);
@@ -35,6 +36,11 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       let cache: Cache;
       try {
+        // The current page may remain controlled after unregister(). Only install
+        // should create the cache, otherwise the next request undoes explicit removal.
+        if (!(await caches.has(PRESENTATION_CACHE))) {
+          return fetch(event.request, { credentials: 'same-origin', cache: 'no-store' });
+        }
         cache = await caches.open(PRESENTATION_CACHE);
       } catch {
         return fetch(event.request, { credentials: 'same-origin', cache: 'no-store' });
@@ -43,6 +49,7 @@ self.addEventListener('fetch', (event) => {
         const response = await fetch(event.request, {
           credentials: 'same-origin',
           cache: 'no-store',
+          redirect: 'error',
         });
         if (response.ok) {
           try {

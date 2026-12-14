@@ -47,6 +47,7 @@ export const BrokerCashSourceSchema = z.record(
         .regex(/^(?:[A-Z]{3}|BASE)$/)
         .nullish(),
       cashbalance: money,
+      netliquidationvalue: money,
       settledcash: money,
     })
     .catchall(z.json()),

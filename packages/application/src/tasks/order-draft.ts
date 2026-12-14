@@ -6,8 +6,11 @@ import type {
 import { requestedOrderStatus } from '../order-question.ts';
 import { checkExistingOrder } from './order-check.ts';
 import { OptionContractQuerySchema } from '../../../contracts/src/option-contracts.ts';
+import { OrderFieldsSchema, VersionedOrderSchema } from '../../../contracts/src/orders.ts';
+import { mergeOrderFields } from '../../../domain/src/order-edits.ts';
 import {
   TradingTaskError,
+  canonical,
   isDocument,
   text,
   toJson,
@@ -17,6 +20,37 @@ import {
   checkpoint,
 } from './common.ts';
 import type { TaskState, TaskHandler } from './common.ts';
+
+function validateDraft(
+  row: TaskDocument,
+  terms: string,
+  expectedId: string | undefined,
+  revision: number,
+  previewOf?: { mode: unknown; synthetic: unknown },
+): asserts row is TaskDocument & { id: string; revision: number; fields: TaskDocument } {
+  const identity = VersionedOrderSchema.safeParse({ id: row.id, revision: row.revision }).data;
+  if (
+    !identity ||
+    (expectedId !== undefined && identity.id !== expectedId) ||
+    identity.revision !== revision ||
+    !isDocument(row.fields) ||
+    canonical(row.fields) !== terms ||
+    row.brokerOrderId != null ||
+    row.receipt != null ||
+    (row.mode != null && row.mode !== 'IBKR_PAPER') ||
+    (row.state !== undefined && (!isDocument(row.state) || row.state.kind !== row.status)) ||
+    (previewOf
+      ? row.status !== 'PREVIEWED' ||
+        row.mode !== previewOf.mode ||
+        row.synthetic !== previewOf.synthetic
+      : row.status !== 'NEEDS_INPUT' && row.status !== 'READY')
+  )
+    throw new TradingTaskError(
+      'DRAFT_MISMATCH',
+      '草案或预览与本次订单条件不一致，请在收件箱核对原记录。',
+      409,
+    );
+}
 
 export function createOrderDraftTask(dependencies: Pick<TradingTaskDependencies, 'orders'>): {
   draftOrder: TaskHandler<'draft_order'>;
@@ -124,8 +158,8 @@ export function createOrderDraftTask(dependencies: Pick<TradingTaskDependencies,
       }
       if (input.expectedRevision !== prior.revision)
         throw new TradingTaskError('VERSION_CONFLICT', '草案版本已变化，请读取当前版本。', 409);
-    } else if (input.refreshExisting)
-      throw new TradingTaskError('DRAFT_REQUIRED', '查询已提交订单需要明确草案ID。');
+    } else if (input.refreshExisting || input.expectedRevision !== undefined)
+      throw new TradingTaskError('DRAFT_REQUIRED', '查单或指定版本时必须提供原草案ID。');
 
     const priorFields = isDocument(prior?.fields) ? prior.fields : {};
     const accountId = input.accountId ?? text(priorFields.accountId);
@@ -142,16 +176,26 @@ export function createOrderDraftTask(dependencies: Pick<TradingTaskDependencies,
         '精确期权查询需要明确assetClass为OPTION。',
       );
     }
+    const patch = OrderFieldsSchema.safeParse(fields).data;
+    const before = OrderFieldsSchema.safeParse(priorFields).data;
+    if (!patch || !before)
+      throw new TradingTaskError('INVALID_INTENT', '请核对模拟账户、合约和订单价格。');
+    if (
+      (patch.assetClass ?? before.assetClass) === 'STOCK' &&
+      [patch.expiration, patch.right, patch.strike, patch.multiplier].some((v) => v !== undefined)
+    )
+      throw new TradingTaskError('INVALID_INTENT', '股票草案不能同时包含期权参数。');
+    const terms = canonical(safeDocument(mergeOrderFields(before, patch)));
     checkpoint(state.context);
     const draft = await dependencies.orders.upsertIntent(
       { id: input.draftId, revision: input.expectedRevision, fields },
       state.context,
     );
     state.effects.push('SAVED_DRAFT');
+    checkpoint(state.context);
+    validateDraft(draft, terms, input.draftId, (input.expectedRevision ?? 0) + 1);
     data.draft = publicDraft(draft);
-    const actualFields = isDocument(draft.fields) ? draft.fields : fields;
-    if (accountId && actualFields.accountId !== accountId)
-      throw new TradingTaskError('ACCOUNT_MISMATCH', '草案服务返回了另一账户。', 403);
+    const actualFields = draft.fields;
     const required = [
       'accountId',
       'symbol',
@@ -220,19 +264,15 @@ export function createOrderDraftTask(dependencies: Pick<TradingTaskDependencies,
         '从明确的合约查询结果核对conid与交割物；模型不自动选择账户或模糊合约。候选缺失的乘数和币种必须核实。',
       );
     }
-    if (
-      input.prepare &&
-      !state.missing.some((item) => item.field.startsWith('order.')) &&
-      typeof draft.id === 'string' &&
-      typeof draft.revision === 'number'
-    ) {
+    if (input.prepare && !state.missing.some((item) => item.field.startsWith('order.'))) {
+      const { id, revision, mode, synthetic } = draft;
       const prepared = await observe(state, 'order.preview', () =>
-        dependencies.orders!.prepareIntent(
-          { id: String(draft.id), revision: Number(draft.revision) },
-          state.context,
-        ),
+        dependencies.orders!.prepareIntent({ id, revision }, state.context),
       );
-      if (prepared) data.draft = publicDraft(prepared);
+      if (prepared) {
+        validateDraft(prepared, terms, id, revision + 1, { mode, synthetic });
+        data.draft = publicDraft(prepared);
+      }
     }
     state.nextActions.push(
       '在界面核对最新预览，并由本人点击Human in the loop；对话文字和工具调用不能确认下单。',

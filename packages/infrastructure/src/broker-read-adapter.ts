@@ -174,17 +174,15 @@ export function createBrokerReadAdapter(
         await get('ibkr', '/iserver/account/orders', { accountId: id }, {}, signal),
       );
       const orderRows = rows(response.orders);
-      orders = orderRows
-        .filter((row) => sourceAccount(row) === id)
-        .slice(0, settings.limits.maxItems)
-        .map((row) => ({
-          ...upstreamObject(scrub(row)),
-          asOf: instant(row.lastExecutionTime_r ?? row.asOf),
-        }));
+      const owned = orderRows.filter((row) => sourceAccount(row) === id);
+      orders = owned.slice(0, settings.limits.maxItems).map((row) => ({
+        ...upstreamObject(scrub(row)),
+        asOf: instant(row.lastExecutionTime_r ?? row.asOf),
+      }));
       if (response.snapshot !== true) missing.push('orders_not_confirmed_as_snapshot');
       if (orderRows.some((row) => !sourceAccount(row)))
         missing.push('unattributed_orders_excluded');
-      if (orderRows.length > settings.limits.maxItems) missing.push('orders_truncated');
+      if (owned.length > settings.limits.maxItems) missing.push('orders_truncated');
     } catch (error) {
       if (!(error instanceof ProviderError) || ['ABORTED', 'TIMEOUT'].includes(error.code))
         throw error;
@@ -193,27 +191,25 @@ export function createBrokerReadAdapter(
     let executions: ProviderJson[] | null = null;
     try {
       const response = rows(await get('ibkr', '/iserver/account/trades', {}, {}, signal));
-      executions = response
-        .filter((row) => sourceAccount(row) === id)
-        .slice(0, settings.limits.maxItems)
-        .map((row) => ({
-          accountId: id,
-          orderRef: row.order_ref ?? null,
-          executionId: row.execution_id ?? null,
-          instrumentId: row.conid === undefined ? null : String(row.conid),
-          symbol: row.symbol ?? null,
-          side: row.side ?? null,
-          quantity: decimal(row.size),
-          price: decimal(row.price),
-          commission: decimal(row.commission),
-          netAmount: decimal(row.net_amount),
-          asOf: instant(row.trade_time_r),
-          currency: row.currency ?? null,
-          raw: scrub(row),
-        }));
+      const owned = response.filter((row) => sourceAccount(row) === id);
+      executions = owned.slice(0, settings.limits.maxItems).map((row) => ({
+        accountId: id,
+        orderRef: row.order_ref ?? null,
+        executionId: row.execution_id ?? null,
+        instrumentId: row.conid === undefined ? null : String(row.conid),
+        symbol: row.symbol ?? null,
+        side: row.side ?? null,
+        quantity: decimal(row.size),
+        price: decimal(row.price),
+        commission: decimal(row.commission),
+        netAmount: decimal(row.net_amount),
+        asOf: instant(row.trade_time_r),
+        currency: row.currency ?? null,
+        raw: scrub(row),
+      }));
       if (response.some((row) => !sourceAccount(row)))
         missing.push('unattributed_executions_excluded');
-      if (response.length > settings.limits.maxItems) missing.push('executions_truncated');
+      if (owned.length > settings.limits.maxItems) missing.push('executions_truncated');
     } catch (error) {
       if (!(error instanceof ProviderError) || ['ABORTED', 'TIMEOUT'].includes(error.code))
         throw error;

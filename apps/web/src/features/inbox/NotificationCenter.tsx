@@ -10,10 +10,10 @@ import {
 import type { NotificationPage } from '../../../../../packages/contracts/src/notification-retention.ts';
 import { JsonObjectSchema } from '../../../../../packages/contracts/src/api.ts';
 import type { ApiClient } from '../../shared/api.ts';
-import { readDisplayPreference, writeDisplayPreference } from '../../shared/display-preferences.ts';
 import { ErrorNotice } from '../../shared/ui.tsx';
 import { NotificationItem } from './NotificationItem.tsx';
 import { NotificationRetention } from './NotificationRetention.tsx';
+import { useNotificationPrivacy } from './notification-lifecycle.ts';
 
 export function NotificationCenter({
   client,
@@ -36,8 +36,7 @@ export function NotificationCenter({
   const [data, setData] = useState<NotificationPage | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [hidden, setHidden] = useState(() => readDisplayPreference('notificationsHidden', false));
-  const [preferenceFailed, setPreferenceFailed] = useState(false);
+  const { hidden, setHidden, preferenceFailed } = useNotificationPrivacy(client);
   const life = useRef<AbortController | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -102,15 +101,7 @@ export function NotificationCenter({
   return (
     <section data-feature-target="notices" tabIndex={-1} aria-label={t('通知中心')}>
       <NotificationRetention client={client} onChanged={refresh} />
-      <button
-        type="button"
-        aria-pressed={hidden}
-        onClick={() => {
-          const next = !hidden;
-          setHidden(next);
-          setPreferenceFailed(!writeDisplayPreference('notificationsHidden', next));
-        }}
-      >
+      <button type="button" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
         {hidden ? t('显示通知内容') : t('隐藏通知内容')}
       </button>
       {hidden && !preferenceFailed && (

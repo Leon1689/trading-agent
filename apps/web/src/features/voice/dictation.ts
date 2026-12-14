@@ -46,12 +46,14 @@ export function createDictation(
   let state = empty();
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopTimer: ReturnType<typeof setTimeout> | undefined;
   const emit = (next: DictationState): void => {
     state = next;
     if (!disposed) publish({ ...state });
   };
   function release(abort: boolean): void {
     clearTimeout(timer);
+    clearTimeout(stopTimer);
     const old = session;
     session = null;
     if (!old) return;
@@ -67,17 +69,24 @@ export function createDictation(
       }
     }
   }
-  function fail(message: string): void {
-    release(true);
+  function fail(message: string, abort = true): void {
+    release(abort);
     emit({ ...state, phase: 'ERROR', interim: '', error: message });
   }
   function stop(): void {
     if (!session || !['STARTING', 'LISTENING'].includes(state.phase)) return;
+    const current = session;
+    const message = '语音服务未能停止；本次录音已取消。';
     emit({ ...state, phase: 'STOPPING' });
+    // Some mobile implementations never deliver end when a permission prompt
+    // or the final network response is interrupted. Keep the original 60s cap.
+    stopTimer = setTimeout(() => {
+      if (session === current) fail(message);
+    }, 5000);
     try {
-      session.stop();
+      current.stop();
     } catch {
-      fail('语音服务未能停止；本次录音已取消。');
+      if (session === current) fail(message);
     }
   }
   return {
@@ -113,7 +122,7 @@ export function createDictation(
           }
           const final: string[] = [];
           const interim: string[] = [];
-          let length = 0;
+          let length = Math.max(0, results.length - 1);
           for (let index = 0; index < results.length; index++) {
             const result = results[index];
             const text = result?.[0]?.transcript;
@@ -121,7 +130,7 @@ export function createDictation(
               !result ||
               typeof result.isFinal !== 'boolean' ||
               typeof text !== 'string' ||
-              (length += text.length + 1) > 20000
+              (length += text.length) > 20000
             ) {
               fail('语音结果无效或超过20000字符，请分段录入。');
               return;
@@ -131,25 +140,35 @@ export function createDictation(
           emit({ ...state, text: final.join(' ').trim(), interim: interim.join(' ').trim() });
         };
         current.onerror = (event) => {
-          if (valid())
-            fail(errors[event.error ?? ''] ?? '语音识别未完成，请检查浏览器能力后重试。');
+          if (!valid()) return;
+          const code = event.error ?? '';
+          fail(
+            (Object.hasOwn(errors, code) && errors[code]) ||
+              '语音识别未完成，请检查浏览器能力后重试。',
+          );
         };
         current.onend = () => {
-          if (valid()) {
-            release(false);
-            emit({ ...state, phase: 'REVIEW', interim: '' });
+          if (!valid()) return;
+          if (!state.text) {
+            fail('未识别到语音，请重新开始或使用键盘。', false);
+            return;
           }
+          release(false);
+          emit({ ...state, phase: 'REVIEW', interim: '' });
         };
         timer = setTimeout(() => {
-          if (valid()) {
-            release(true);
-            emit({
-              ...state,
-              phase: 'REVIEW',
-              interim: '',
-              error: '已达到60秒录入上限；请核对已识别文字。',
-            });
+          if (!valid()) return;
+          if (!state.text) {
+            fail('未识别到语音，请重新开始或使用键盘。');
+            return;
           }
+          release(true);
+          emit({
+            ...state,
+            phase: 'REVIEW',
+            interim: '',
+            error: '已达到60秒录入上限；请核对已识别文字。',
+          });
         }, 60000);
         current.start();
       } catch {

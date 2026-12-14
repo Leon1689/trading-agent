@@ -91,13 +91,35 @@ export function OrderTurnResult({ data }: { data: NonNullable<Data> }): ReactNod
           ['account', t('账户')],
           ['mode', t('订单环境')],
           ['symbol', t('标的')],
+          ['assetClass', t('品种')],
           ['side', t('方向')],
+          ['positionEffect', t('开平仓')],
           ['quantity', t('数量')],
+          ['type', t('订单类型')],
           ['limitPrice', t('限价')],
           ['currency', t('币种')],
           ['conid', t('合约ID')],
+          ['timeInForce', t('有效期')],
+          ['session', t('时段')],
         ]}
       />
+      {fields.assetClass === 'OPTION' && (
+        <NumberGrid
+          value={{ ...fields, multiplier: exact(fields.multiplier) }}
+          fields={[
+            ['expiration', t('到期日')],
+            ['right', t('期权方向')],
+            ['strike', t('行权价')],
+            ['multiplier', t('每张乘数')],
+          ]}
+        />
+      )}
+      {pending && kind === 'PREVIEWED' && (
+        <NumberGrid
+          value={{ expiresAt: exact(draft.expiresAt) }}
+          fields={[['expiresAt', t('预览到期')]]}
+        />
+      )}
       {!pending && (
         <NumberGrid
           value={{

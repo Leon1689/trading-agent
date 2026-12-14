@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DesktopDelivery, desktopReadTimeoutMs } from '../src/features/inbox/desktop-delivery.ts';
+import {
+  createNotificationPrivacy,
+  watchDesktopPage,
+  watchNotificationPrivacy,
+} from '../src/features/inbox/notification-lifecycle.ts';
 const deferred = () => {
   let resolve;
   const promise = new Promise((r) => {
@@ -417,4 +422,168 @@ test('desktop events during platform construction cannot report more shows than 
   assert.equal(f.delivery.snapshot().shown, 1);
   assert.equal(f.delivery.snapshot().opened, 1);
   assert.equal(f.delivery.snapshot().delivered, 1);
+});
+
+function browserFixture(query) {
+  const page = new EventTarget();
+  const f = fixture({
+    watchPage: (signal, leave, check) => watchDesktopPage(page, query, signal, leave, check),
+  });
+  return { ...f, page };
+}
+test('desktop permission changes close handles and abort pending reads without awaiting another poll', async () => {
+  const permission = new EventTarget();
+  const f = browserFixture(async () => permission);
+  await f.delivery.enable();
+  f.state.rows = [{ id: 'shown', read: false }];
+  await f.delivery.poll();
+  const pending = deferred();
+  f.ports.read = (signal) => {
+    f.state.signal = signal;
+    return pending.promise;
+  };
+  const polling = f.delivery.poll();
+  f.state.permission = 'default';
+  permission.dispatchEvent(new Event('change'));
+  assert.equal(f.state.signal.aborted, true);
+  assert.equal(f.state.shown[0].closed, true);
+  assert.equal(f.delivery.snapshot().error, 'PERMISSION_DENIED');
+  f.state.permission = 'granted';
+  permission.dispatchEvent(new Event('change'));
+  pending.resolve([{ id: 'late', read: false }]);
+  await polling;
+  assert.equal(f.state.scheduled, 0);
+  assert.equal(f.state.shown.length, 1);
+  assert.equal(f.delivery.snapshot().status, 'FAILED');
+});
+
+test('unsupported permissions queries fall back to checking the grant on focus', async () => {
+  for (const query of [
+    () => {
+      throw new TypeError('permissions unavailable');
+    },
+    async () => {
+      throw new TypeError('unsupported name');
+    },
+  ]) {
+    const f = browserFixture(query);
+    await f.delivery.enable();
+    assert.equal(f.delivery.snapshot().status, 'ACTIVE');
+    f.state.permission = 'denied';
+    f.page.dispatchEvent(new Event('focus'));
+    assert.equal(f.delivery.snapshot().error, 'PERMISSION_DENIED');
+    assert.equal(f.state.scheduled, 0);
+  }
+});
+
+test('page navigation cancels a prompt or a baseline and cannot reactivate a cached page', async () => {
+  for (const prompt of [true, false]) {
+    const pending = deferred();
+    const f = browserFixture(async () => new EventTarget());
+    if (prompt) {
+      f.state.permission = 'default';
+      f.ports.requestPermission = () => pending.promise;
+    } else {
+      f.ports.read = (signal) => {
+        f.state.signal = signal;
+        return pending.promise;
+      };
+    }
+    const enabling = f.delivery.enable();
+    await Promise.resolve();
+    f.page.dispatchEvent(new Event('focus'));
+    assert.equal(f.delivery.snapshot().status, 'STARTING');
+    f.page.dispatchEvent(new Event('pagehide'));
+    if (!prompt) assert.equal(f.state.signal.aborted, true);
+    f.state.permission = 'granted';
+    pending.resolve(prompt ? 'granted' : []);
+    await enabling;
+    f.page.dispatchEvent(new Event('pageshow'));
+    assert.equal(f.delivery.snapshot().status, 'OFF');
+    assert.equal(f.state.scheduled, 0);
+    assert.equal(f.state.reads, 0);
+  }
+});
+
+test('revocation before the grant response prevents the initial read', async () => {
+  const grant = deferred();
+  const f = browserFixture(async () => new EventTarget());
+  f.ports.requestPermission = () => grant.promise;
+  const enabling = f.delivery.enable();
+  f.state.permission = 'denied';
+  grant.resolve('granted');
+  await enabling;
+  assert.equal(f.delivery.snapshot().error, 'PERMISSION_DENIED');
+  assert.equal(f.state.reads, 0);
+});
+
+test('late permission queries and previous page observers cannot stop a newer opt-in', async () => {
+  const old = deferred();
+  const former = new EventTarget();
+  const current = new EventTarget();
+  const queries = [Promise.resolve(former), old.promise, Promise.resolve(current)];
+  const f = browserFixture(() => queries.shift());
+  assert.equal(queries.length, 3);
+  await f.delivery.enable();
+  await f.delivery.enable();
+  await f.delivery.enable();
+  f.state.permission = 'denied';
+  old.resolve(former);
+  await Promise.resolve();
+  former.dispatchEvent(new Event('change'));
+  assert.equal(f.delivery.snapshot().status, 'ACTIVE');
+  current.dispatchEvent(new Event('change'));
+  assert.equal(f.delivery.snapshot().error, 'PERMISSION_DENIED');
+});
+
+test('peer privacy changes hide notices on storage updates and page return, without auto-reveal', () => {
+  const page = new EventTarget();
+  let saved = 'false';
+  let hidden = false;
+  const stop = watchNotificationPrivacy(
+    page,
+    () => {
+      hidden = true;
+    },
+    {
+      getItem: (key) => (key === 'trading.notifications-hidden' ? saved : null),
+    },
+  );
+  for (const name of ['storage', 'focus', 'pageshow']) {
+    hidden = false;
+    saved = 'true';
+    page.dispatchEvent(new Event(name));
+    assert.equal(hidden, true);
+    saved = 'false';
+    page.dispatchEvent(new Event(name));
+    assert.equal(hidden, true);
+  }
+  stop();
+  hidden = false;
+  saved = 'true';
+  page.dispatchEvent(new Event('storage'));
+  assert.equal(hidden, false);
+});
+
+test('search and inbox keep a shared hidden choice across remounts when browser storage is denied', () => {
+  const page = new EventTarget();
+  const denied = () => {
+    throw new Error('storage denied');
+  };
+  const privacy = createNotificationPrivacy({ getItem: denied, setItem: denied });
+  const inbox = [];
+  const search = [];
+  const stopInbox = privacy.subscribe(() => inbox.push(privacy.snapshot().hidden), page);
+  const stopSearch = privacy.subscribe(() => search.push(privacy.snapshot().hidden), page);
+  privacy.setHidden(true);
+  stopInbox();
+  stopSearch();
+  assert.deepEqual(inbox, [true]);
+  assert.deepEqual(search, [true]);
+  const stop = privacy.subscribe(() => search.push(privacy.snapshot().hidden), page);
+  assert.deepEqual(privacy.snapshot(), { hidden: true, preferenceFailed: true });
+  privacy.setHidden(false);
+  assert.deepEqual(inbox, [true]);
+  assert.deepEqual(search, [true, false]);
+  stop();
 });

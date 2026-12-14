@@ -18,7 +18,11 @@ import type {
 import { ExecutionBudgetError } from '../../domain/src/execution-budget.ts';
 import { valueProtectionSnapshot, maximum } from '../../domain/src/execution-valuation.ts';
 import type { Valuation } from '../../domain/src/execution-valuation.ts';
-import { evaluateProtection, stopAt } from '../../domain/src/execution-protection.ts';
+import {
+  evaluateProtection,
+  protectionExpiry,
+  stopAt,
+} from '../../domain/src/execution-protection.ts';
 
 type StateChange = Omit<ProtectionState, 'revision' | 'updatedAt'>;
 type Evidence = {
@@ -186,7 +190,7 @@ export class ExecutionProtectionService {
         receivedAt: state.sample.receivedAt,
         source: state.sample.source,
         revision: state.revision,
-        expiresAt: new Date(value.expires).toISOString(),
+        expiresAt: new Date(protectionExpiry(value, order)).toISOString(),
       },
     };
   }

@@ -18,6 +18,7 @@ import {
   type AllocationReport,
 } from '../../domain/src/strategy-allocation.ts';
 import { TradingError } from '../../domain/src/trading-error.ts';
+import { inconsistentRowTime, sourceTime } from '../../domain/src/value-account.ts';
 import { accountActivity } from './account-activity.ts';
 
 export interface FundingPorts {
@@ -129,12 +130,25 @@ function inspectFunding(
     activity.explicitLocalSimulation
   )
     issues.add('SOURCE');
-  const fresh = (time: string | null): boolean =>
-    !!time &&
-    Number.isFinite(Date.parse(time)) &&
-    Date.parse(time) <= now &&
-    now - Date.parse(time) <= 1000 * plan.maxSnapshotAgeSeconds;
-  if (!fresh(plan.snapshot.asOf)) issues.add('PLAN_STALE');
+  const fresh = (time: number | null): time is number =>
+    time !== null && time <= now && now - time <= 1000 * plan.maxSnapshotAgeSeconds;
+  if (!fresh(sourceTime(plan.snapshot.asOf))) issues.add('PLAN_STALE');
+  // A new account read does not establish when each holding was valued. Only an
+  // explicitly atomic synthetic snapshot can supply a missing row timestamp.
+  const received = sourceTime(activity.receivedAt);
+  let oldest = received;
+  if (!fresh(received)) issues.add('TIME');
+  const observe = (time: number | null): void => {
+    if (!fresh(time) || received === null || time > received) issues.add('TIME');
+    else if (oldest !== null) oldest = Math.min(oldest, time);
+  };
+  observe(sourceTime(synthetic ? activity.asOf : activity.session?.observedAt));
+  for (const position of snapshot.data.positions) {
+    const fallback = synthetic && activity.coverage.atomic && position.asOf === undefined;
+    const at = sourceTime(fallback ? activity.asOf : position.asOf);
+    observe(at);
+    if (inconsistentRowTime(position, at)) issues.add('TIME');
+  }
   const local = ports.orders(accountId);
   const diff = compareAllocationFunds(
     {
@@ -152,7 +166,7 @@ function inspectFunding(
           )
         : [],
       completePositions: activity.coverage.positions === 'REPORTED_COMPLETE',
-      readTime: activity.receivedAt,
+      readTime: oldest === null ? null : new Date(oldest).toISOString(),
       draft,
       local,
     },
@@ -170,16 +184,8 @@ function inspectFunding(
     (previewFeeMinor === null || BigInt(previewFeeMinor) > BigInt(line.feeMinor))
   )
     issues.add('PREVIEW_FEES');
-  const times = [
-    diff.cashAsOf,
-    diff.fundsAsOf,
-    ...(synthetic ? [activity.asOf] : [activity.session?.observedAt ?? null]),
-  ];
-  if (
-    !fresh(activity.receivedAt) ||
-    times.some((v) => !fresh(v) || Date.parse(v!) > Date.parse(activity.receivedAt!))
-  )
-    issues.add('TIME');
+  observe(sourceTime(diff.cashAsOf));
+  observe(sourceTime(diff.fundsAsOf));
   if (
     !Array.isArray(snapshot.data.orders) ||
     activity.orders.length !== snapshot.data.orders.length ||

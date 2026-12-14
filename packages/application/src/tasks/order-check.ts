@@ -3,7 +3,7 @@ import type {
   TaskDocument,
   TradingTaskDependencies,
 } from '../../../domain/src/trading-task-ports.ts';
-import { TradingTaskError, checkpoint, isDocument, missing, text } from './common.ts';
+import { TradingTaskError, canonical, checkpoint, isDocument, missing, text } from './common.ts';
 import type { TaskState } from './common.ts';
 
 type Refresh = NonNullable<NonNullable<TradingTaskDependencies['orders']>['refreshIntent']>;
@@ -40,7 +40,8 @@ export async function checkExistingOrder(
     (expectedRevision !== undefined && version !== expectedRevision)
   )
     throw new TradingTaskError('VERSION_CONFLICT', '草案版本已变化，请读取当前版本。', 409);
-  const fields = { ...prior.fields };
+  const terms = canonical(prior.fields);
+  const { mode, synthetic } = prior;
   const brokerId = prior.brokerOrderId;
   checkpoint(state.context);
   const order = await refresh(draftId, state.context);
@@ -48,15 +49,14 @@ export async function checkExistingOrder(
   if (
     order.id !== draftId ||
     !isDocument(order.fields) ||
-    order.fields.accountId !== account ||
+    canonical(order.fields) !== terms ||
+    order.mode !== mode ||
+    order.synthetic !== synthetic ||
     typeof order.revision !== 'number' ||
     !Number.isSafeInteger(order.revision) ||
     order.revision < version
   )
     invalidOrder();
-  for (const key of ['symbol', 'conid', 'assetClass', 'side', 'currency', 'quantity']) {
-    if (fields[key] !== undefined && order.fields[key] !== fields[key]) invalidOrder();
-  }
   if (brokerId != null && order.brokerOrderId !== brokerId) invalidOrder();
   const receiptId = isDocument(order.receipt) ? order.receipt.orderId : null;
   if (

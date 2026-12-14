@@ -1,3 +1,4 @@
+import { assertSnapshotOwner } from './broker-snapshot-identity.ts';
 import { randomUUID } from 'node:crypto';
 import {
   WebullAccountsSourceSchema,
@@ -95,16 +96,20 @@ export function createWebullReadAdapter(
           'Configured account is not present in the Webull account response',
           403,
         );
-      const positions = WebullPositionsSourceSchema.safeParse(
-        await read('/trading/assets/positions/list', { account_id: rawId! }),
-      );
+      const rawPositions = await read('/trading/assets/positions/list', {
+        account_id: account.account_id,
+      });
+      assertSnapshotOwner(rawPositions, account.account_id);
+      const positions = WebullPositionsSourceSchema.safeParse(rawPositions);
       if (!positions.success)
         reject('UPSTREAM_SCHEMA', 'Webull positions response is invalid', 502);
       if (new Set(positions.data.map((row) => row.position_id)).size !== positions.data.length)
         reject('DUPLICATE_POSITION', 'Webull position identities are duplicated', 502);
-      const balance = WebullBalanceSourceSchema.safeParse(
-        await read('/trading/assets/balances/get', { account_id: rawId! }),
-      );
+      const rawBalance = await read('/trading/assets/balances/get', {
+        account_id: account.account_id,
+      });
+      assertSnapshotOwner(rawBalance, account.account_id);
+      const balance = WebullBalanceSourceSchema.safeParse(rawBalance);
       if (!balance.success) reject('UPSTREAM_SCHEMA', 'Webull balance response is invalid', 502);
       if (
         new Set(balance.data.account_currency_assets.map((row) => row.currency)).size !==

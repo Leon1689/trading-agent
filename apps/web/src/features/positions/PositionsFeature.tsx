@@ -17,6 +17,20 @@ import { LedgerBindings } from './LedgerBindings.tsx';
 import { RebalanceWorkbench } from './RebalanceWorkbench.tsx';
 import { ConsolidatedHoldings } from './ConsolidatedHoldings.tsx';
 
+/** An unavailable list cannot authorize a fresh read. Fixed history has its own account binding. */
+export function accountReadAvailable(
+  accounts: z.infer<typeof AccountsSchema> | null,
+  accountId: string,
+  snapshot: string,
+): boolean {
+  if (!accountId || !accounts) return false;
+  if (snapshot)
+    return accounts.snapshots.some(
+      (row) => row.id === snapshot && (!row.accountId || row.accountId === accountId),
+    );
+  return !accounts.unavailable && accounts.accounts.some((row) => row.accountId === accountId);
+}
+
 function AccountPositions({
   client,
   accountId,
@@ -61,23 +75,29 @@ function AccountPositions({
     return () => controller.abort();
   }, [client, attempt]);
   const partial = accounts?.checks?.some((row) => row.outcome !== 'ALL_LISTED') === true;
-  const absent = !!(
-    accountId &&
-    accounts?.checks &&
-    !accounts.accounts.some((row) => row.accountId === accountId)
-  );
-  const canRead = permission && (!absent || !!snapshot);
+  const absent = !!accountId && !!accounts && !accountReadAvailable(accounts, accountId, '');
+  const available = !loading && accountReadAvailable(accounts, accountId, snapshot);
+  const canRead = permission && available;
   function privacy(): void {
     const next = !hidden;
     setHidden(next);
     setPrivacySaved(writeDisplayPreference('amountsHidden', next));
   }
   async function refreshSnapshots(signal: AbortSignal): Promise<void> {
-    const value = await client.get('/api/accounts', AccountsSchema, signal);
-    if (!signal.aborted) {
-      if (value.checks && !value.accounts.some((row) => row.accountId === accountId))
+    try {
+      const value = await client.get('/api/accounts', AccountsSchema, signal);
+      if (signal.aborted) return;
+      if (!accountReadAvailable(value, accountId, snapshot)) {
         setPermission(false);
+        setSnapshot('');
+      }
       setAccounts(value);
+    } catch (failure) {
+      if (signal.aborted) return;
+      setPermission(false);
+      setSnapshot('');
+      setAccounts(null);
+      setError(failure);
     }
   }
   return (
@@ -110,6 +130,11 @@ function AccountPositions({
               }}
             >
               <option value="">{t('请选择账户')}</option>
+              {absent && (
+                <option value={accountId} disabled>
+                  {accountId} · {t('未知')}
+                </option>
+              )}
               {accounts?.accounts.map((account) => (
                 <option key={account.accountId} value={account.accountId}>
                   {account.accountId} · {localizedDisplay(account.accessMode ?? 'READ_ONLY', t)}{' '}
@@ -150,7 +175,7 @@ function AccountPositions({
         <label className="check">
           <input
             type="checkbox"
-            disabled={absent && !snapshot}
+            disabled={!available}
             checked={canRead}
             onChange={(event) => setPermission(event.target.checked)}
           />

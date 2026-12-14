@@ -1,6 +1,8 @@
 # trading agent architecture
 
-2026-12-14 · design v225 · S264. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-14 · design v226 · S265. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+
+S265 checks account ownership before provider data is trimmed. Option screening carries original metrics and the source page into ranked results. Preview and lookup paths compare the full order terms. Strategy imports use the server clock, and funding checks revalidate position times. The UI shares notification privacy across search and inbox, releases speech permissions on navigation and waits for static shell installation. The isolated CLI test harness serves migration and Chromium checks. [Validation and remaining conditions](validation/cloud-acceptance-v226.md)
 
 S264 used Qwen3 locally with the official Pi AgentSession and a synthetic gateway. A single explicit order lookup now displays a summary checked against one matching receipt. History and newly observed quantities remain distinct. A preview was opened and released without submitting an order. 1,923 targeted tests and 2,812 tests in the full suite passed. Live provider accounts and IBKR PAPER remain unverified. [Evidence](validation/local-model-order-review.md)
 

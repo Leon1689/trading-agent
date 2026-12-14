@@ -77,6 +77,22 @@ export const messages = {
     en: 'The draft has changed. Load its current revision.',
     'zh-TW': '草案版本已變更，請讀取目前版本。',
   },
+  '查单或指定版本时必须提供原草案ID。': {
+    en: 'Provide the original draft ID to look up an order or specify a revision.',
+    'zh-TW': '查詢訂單或指定版本時，請提供原草案 ID。',
+  },
+  '草案或预览与本次订单条件不一致，请在收件箱核对原记录。': {
+    en: 'The draft or preview differs from the requested order terms. Check the original record in the inbox.',
+    'zh-TW': '草案或預覽與本次訂單條件不一致，請在收件匣核對原始記錄。',
+  },
+  '请核对模拟账户、合约和订单价格。': {
+    en: 'Check the paper account, contract and order price.',
+    'zh-TW': '請核對模擬帳戶、合約和訂單價格。',
+  },
+  '股票草案不能同时包含期权参数。': {
+    en: 'Remove option terms from the stock draft.',
+    'zh-TW': '股票草案不能同時包含期權參數。',
+  },
   '只读查单服务不可用。': {
     en: 'The read-only order lookup service is unavailable.',
     'zh-TW': '唯讀查單服務無法使用。',

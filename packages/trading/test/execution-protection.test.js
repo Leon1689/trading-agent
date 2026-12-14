@@ -710,3 +710,80 @@ test('account protection retains precise USD exposure caps on a one-cent boundar
   await f.confirm(decline);
   assert.equal(f.state.replies, 1);
 });
+
+test('fresh protection evidence cannot carry an option into its expiration day', () => {
+  const before = '2026-12-17T23:59:59.000Z';
+  const at = Date.parse('2026-12-18T00:00:00Z');
+  const snapshot = sample(before);
+  const contract = {
+    assetClass: 'OPT',
+    instrumentId: '500',
+    currency: 'USD',
+    symbol: 'TEST-PUT',
+    marketValue: '100',
+    quantity: '1',
+    strike: '10',
+    expiration: '20261218',
+    underlyingSymbol: 'TEST',
+    right: 'PUT',
+    multiplier: '100',
+    deliverableShares: '100',
+    standardDeliverableVerified: true,
+    settlementType: 'PHYSICAL',
+  };
+  const candidate = {
+    order: {
+      id: 'new',
+      fields: {
+        ...fields,
+        assetClass: 'OPTION',
+        right: 'PUT',
+        conid: 500,
+        expiration: '2026-12-18',
+        strike: '10',
+        multiplier: 100,
+        limitPrice: '1.00',
+      },
+    },
+    assessment: { commitment: { feeReserveMinor: '100', cashMinor: '10100' } },
+    commissionMinor: 100n,
+  };
+  const check = (time) => valueProtectionSnapshot(snapshot, protection, time);
+  const assess = (time) =>
+    evaluateProtection({
+      accountId: 'DU1',
+      value: check(time).value,
+      limits: protection,
+      peak: 1000000n,
+      orders: [],
+      candidate,
+      issues: [],
+    });
+  assert.deepEqual(assess(at - 1), []);
+  assert.deepEqual(assess(at), ['TERMS']);
+  snapshot.data.positions.push(contract);
+  assert.equal(check(at - 1).value.expires, at);
+  assert.equal(check(at).value, null);
+});
+
+test('an option review proof expires at the UTC cutoff even when the account read remains current', async (t) => {
+  const f = setup(t);
+  const before = '2026-12-17T23:59:59.000Z';
+  f.state.now = Date.parse(before);
+  f.state.snapshot = sample(before);
+  const report = await f.read();
+  ok(report);
+  const order = await f.prepare({
+    assetClass: 'OPTION',
+    conid: 500,
+    right: 'PUT',
+    strike: '10',
+    multiplier: 100,
+    limitPrice: '1.00',
+    expiration: '2026-12-18',
+  });
+  const proof = f.review(order).budgetAssessment.protection;
+  assert.equal(proof.expiresAt, '2026-12-18T00:00:00.000Z');
+  assert(Date.parse(proof.expiresAt) < Date.parse(report.expiresAt));
+  noWork(f);
+});
