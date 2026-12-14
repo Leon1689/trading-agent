@@ -655,22 +655,22 @@ export function createStrategyControls(
       start(raw: unknown, context: StrategyControlContext) {
         access(context, [], true);
         const input = StrategyMonitorStartSchema.parse(raw);
-        const selected = version(input.strategyVersionId, context);
-        check(
-          !repo.getArchive(selected.row.strategyId),
-          'STRATEGY_ARCHIVED',
-          '已归档策略不可启动。',
-          409,
-        );
         check(
           input.startDate <= now().slice(0, 10),
           'FUTURE_START',
           '研究监控起始日期不能在未来。',
         );
-        assertSource(input.source, context);
-        assertMode(input, context);
         return repo.transaction(() => {
-          checkpoint(context);
+          // Serialize eligibility with archive and quota changes from other workers.
+          const selected = version(input.strategyVersionId, context);
+          check(
+            !repo.getArchive(selected.row.strategyId),
+            'STRATEGY_ARCHIVED',
+            '已归档策略不可启动。',
+            409,
+          );
+          assertSource(input.source, context);
+          assertMode(input, context);
           capacity();
           check(
             !repo

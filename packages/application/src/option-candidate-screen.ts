@@ -77,7 +77,8 @@ export async function screenOptionCandidates(
   let firstPage: TaskProviderResult | null = null;
   let cursor = query.cursor;
   const requestedCursors = new Set<string>();
-  const rows = new Map<string, OptionCandidateRow>();
+  const rows = new Map<string, { row: OptionCandidateRow; sourcePage: number }>();
+  const contractsById = new Map<string, string>();
   const conflicting = new Set<string>();
   const excluded: OptionCandidateExclusion[] = [];
   let duplicatesCollapsed = 0;
@@ -138,6 +139,7 @@ export async function screenOptionCandidates(
           raw.contract.length <= 80
             ? raw.contract
             : `page-${pagesRead}-row-${index + 1}`;
+        conflicting.add(label);
         excluded.push({
           contract: label,
           disposition: 'REVIEW',
@@ -147,11 +149,21 @@ export async function screenOptionCandidates(
       }
       const row = parsed.data;
       terms.push(row.supplierMetrics.reporting);
+      // Quote pages independently fetch the contract master. Its UUIDs must
+      // still identify exactly one contract across the entire screen.
+      const id = row.supplierMetrics.reporting?.terms?.id?.toLowerCase();
+      if (id) {
+        const contract = contractsById.get(id);
+        if (contract && contract !== row.contract) {
+          conflicting.add(contract);
+          conflicting.add(row.contract);
+        } else contractsById.set(id, row.contract);
+      }
       const previous = rows.get(row.contract);
       if (previous) {
-        if (JSON.stringify(previous) === JSON.stringify(row)) duplicatesCollapsed++;
+        if (JSON.stringify(previous.row) === JSON.stringify(row)) duplicatesCollapsed++;
         else conflicting.add(row.contract);
-      } else rows.set(row.contract, row);
+      } else rows.set(row.contract, { row, sourcePage: pagesRead });
     }
     const first = terms[0];
     const batch =
@@ -198,8 +210,8 @@ export async function screenOptionCandidates(
   const now = ports.now();
   const evaluatedAt = new Date(now).toISOString();
   const ranked: OptionCandidateRanked[] = [];
-  const feeds = new Set([...rows.values()].map((row) => row.supplierMetrics.feed));
-  for (const row of rows.values()) {
+  const feeds = new Set([...rows.values()].map(({ row }) => row.supplierMetrics.feed));
+  for (const { row, sourcePage } of rows.values()) {
     const reasons: string[] = [];
     const metric = row.supplierMetrics;
     const interest = metric.openInterest;
@@ -231,7 +243,12 @@ export async function screenOptionCandidates(
     if (!identity(row, query)) reasons.push('CONTRACT_IDENTITY_MISMATCH');
     if (row.expiration < query.from || row.expiration > query.to || row.right !== query.right)
       reasons.push('OUTSIDE_REQUESTED_CONTRACT_RANGE');
-    if (!firstPage.source || (firstPage.source !== 'alpaca' && firstPage.mode !== 'synthetic'))
+    if (
+      !firstPage.source ||
+      (firstPage.mode !== 'synthetic' &&
+        (firstPage.source !== 'alpaca' ||
+          (firstPage.mode !== 'live' && firstPage.mode !== 'delayed')))
+    )
       reasons.push('SOURCE_NOT_VERIFIED');
     if (!Number.isFinite(quoteTime) || row.asOf === null || Date.parse(row.asOf) !== quoteTime)
       reasons.push('QUOTE_TIME_MISSING_OR_CONFLICT');
@@ -267,6 +284,7 @@ export async function screenOptionCandidates(
     else if (assessment.relativeSpread !== null)
       ranked.push({
         ...row,
+        sourcePage,
         relativeSpread: assessment.relativeSpread,
         quoteAgeSeconds: (now - quoteTime) / 1000,
       });

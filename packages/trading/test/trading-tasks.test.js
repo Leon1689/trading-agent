@@ -222,7 +222,12 @@ function orderPorts(log = [], initial = null) {
     },
     prepareIntent: async (input) => {
       log.push(['prepare', input]);
-      return { ...draft, status: 'PREVIEWED', preview: { estimatedCost: '100' } };
+      return {
+        ...draft,
+        revision: input.revision + 1,
+        status: 'PREVIEWED',
+        preview: { estimatedCost: '100' },
+      };
     },
     refreshIntent: async (id) => {
       log.push(['refresh', id]);
@@ -792,6 +797,7 @@ test('complete order can only save and preview; broker failure preserves an hone
     ['upsert', 'prepare'],
   );
   assert.equal(result.data.draft.status, 'PREVIEWED');
+  assert.equal(result.data.draft.revision, 2);
   assert.deepEqual(result.effects, ['SAVED_DRAFT']);
   const failed = await tasks({
     orders: {

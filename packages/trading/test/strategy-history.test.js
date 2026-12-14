@@ -375,3 +375,37 @@ test('fixed history ties inception to the first immutable strategy save and an e
     .run(f.version.versionId);
   assert.equal(f.select(saved).strategyCreatedAt, null);
 });
+
+test('fixed history uses the server clock when importing simulation and actual observations', async (t) => {
+  const f = await setup(t);
+  const now = Date.parse('2026-12-03T00:01:00Z');
+  const arena = createStrategyArenaAdapter(f.store, () => now);
+  for (const kind of ['SIMULATION', 'ACTUAL']) {
+    const record = settlementFixture(f.version.versionId, kind);
+    const load = (asOf) =>
+      arena.importRecord({ allowedScopes: historyScopes, record: { ...record, asOf } }, human);
+    const before = f.store.events();
+    assert.throws(() => load(new Date(now + 1).toISOString()), { code: 'INVALID_STRATEGY_RECORD' });
+    assert.deepEqual(f.store.events(), before);
+    assert.equal(f.history(kind).total, 0);
+    const saved = load(record.asOf);
+    assert.equal(f.select(saved).row.createdAt, new Date(now).toISOString());
+  }
+});
+
+test('local history cannot assign a fill that predates order acceptance or has no acceptance time', async (t) => {
+  const f = await setup(t);
+  const input = localInput(f);
+  const prior = f.local.preview(input, human);
+  const db = f.store.db;
+  for (const query of [
+    "UPDATE records SET body=json_set(body,'$.acceptedAt','2026-11-06T15:00:00.001Z') WHERE kind='order'",
+    "UPDATE records SET body=json_remove(body,'$.acceptedAt') WHERE kind='order'",
+  ]) {
+    db.exec(query);
+    assert.throws(() => f.local.preview(input, human), mismatch);
+    assert.throws(() => f.local.save(save(input, prior), human), mismatch);
+    assert.equal(f.store.list('strategyLocalOwner').length, 0);
+    assert.equal(f.store.list('strategyLocalRun').length, 0);
+  }
+});

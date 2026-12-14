@@ -679,3 +679,39 @@ test('returning PAPER access after a forced pause needs a human resume and never
   assert.equal(f.store.list('tradeIntent').length, 1);
   assert.equal(f.store.list('tradeIntent')[0].approval, null);
 });
+
+test('a concurrent archive committed before monitor startup cannot occupy quota or start a worker', async (t) => {
+  const f = fixture(t);
+  const strategy = await f.saveStrategy();
+  const snapshot = f.controls.human.saveSnapshot({ name: 'data', data: data() }, human);
+  const other = new TradingStore(f.path);
+  t.after(() => other.close());
+  const controls = f.adapter({ store: other });
+  const begin = f.store.transaction.bind(f.store);
+  f.store.transaction = (work) => {
+    f.store.transaction = begin;
+    controls.human.archive(
+      { strategyId: strategy.strategyId, expectedVersion: 1, confirmed: true },
+      human,
+    );
+    return begin(work);
+  };
+  assert.throws(
+    () =>
+      f.controls.human.start(
+        {
+          strategyVersionId: strategy.id,
+          mode: 'LOCAL_MONITOR',
+          intervalSeconds: 30,
+          startDate: '2026-01-02',
+          costs,
+          source: { kind: 'UPLOADED_SNAPSHOT', snapshotId: snapshot.id },
+        },
+        human,
+      ),
+    { code: 'STRATEGY_ARCHIVED' },
+  );
+  assert.deepEqual(controls.list(human), []);
+  assert.deepEqual(await f.controls.system.tick(context), []);
+  assert.equal(f.store.list('tradeIntent').length, 0);
+});

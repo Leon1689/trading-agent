@@ -273,3 +273,26 @@ test('Webull shows buying power in the original currency while absent balances, 
   assert.equal(a.coverage.orders, 'UNAVAILABLE');
   assert.equal(a.positions[0].marketValue, null);
 });
+
+test('fixed IBKR snapshots with conflicting environment or session evidence stay unknown', () => {
+  for (const [environment, isPaper, missing = []] of [
+    ['LIVE', true],
+    ['PAPER', false],
+    ['UNKNOWN', true],
+    ['LOCAL_SIM', false],
+    ['PAPER', true, ['ibkr_session_unverified']],
+    ['PAPER', true, ['ibkr_session_account_not_selected']],
+    ['LIVE', false, ['ibkr_session_unavailable:AUTH_REQUIRED']],
+  ]) {
+    const s = syntheticActivity({ environment, missing });
+    s.data.brokerSession.isPaper = isPaper;
+    const view = accountActivity(s, { ...readActivity, snapshotId: s.id }, policy, observedTime);
+    assert.equal(view.readKind, 'FIXED_SNAPSHOT');
+    assert.equal(view.environment, 'UNKNOWN');
+    assert.equal(view.session, null);
+    assert(view.warnings.includes('ibkr_session_unverified'));
+    assert.equal(view.funds[0].value, '503.24');
+    assert.equal(s.environment, environment);
+    assert.equal(s.data.brokerSession.isPaper, isPaper);
+  }
+});

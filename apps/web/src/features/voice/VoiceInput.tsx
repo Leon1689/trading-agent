@@ -1,6 +1,6 @@
 import { voiceErrorCopy } from './error-copy.ts';
 import { useI18n } from '../../shared/i18n.tsx';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createDictation, recognitionFactory } from './dictation.ts';
 import type { DictationState } from './dictation.ts';
@@ -25,40 +25,42 @@ export function VoiceInput({
   const [error, setError] = useState('');
   const controller = useRef<ReturnType<typeof createDictation> | null>(null);
   const supported = typeof window !== 'undefined' && recognitionFactory(window) !== null;
+  const clear = useCallback((): void => {
+    controller.current?.cancel();
+    setConsent(false);
+    setText('');
+    setError('');
+  }, []);
   useEffect(() => {
     const factory = recognitionFactory(window);
     if (!factory) return;
     const value = createDictation(factory, (next) => {
       setState(next);
       setText(next.text);
+      if (next.phase === 'ERROR' && !next.text) setConsent(false);
     });
     controller.current = value;
     const hidden = (): void => {
-      if (document.hidden) value.cancel();
+      if (document.hidden) clear();
     };
     document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', clear);
     return () => {
       document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', clear);
       value.dispose();
       controller.current = null;
     };
-  }, []);
+  }, [clear]);
   useEffect(() => {
-    if (disabled || !consent) {
-      controller.current?.cancel();
-      setText('');
-    }
-  }, [disabled, consent]);
+    if (disabled) clear();
+  }, [disabled, clear]);
   const recording = ['STARTING', 'LISTENING', 'STOPPING'].includes(state.phase);
   return (
     <details
       className="voice-panel"
       onToggle={(event) => {
-        if (!event.currentTarget.open) {
-          setConsent(false);
-          controller.current?.cancel();
-          setText('');
-        }
+        if (!event.currentTarget.open) clear();
       }}
     >
       <summary data-feature-target="voice">{t('语音输入 · 先核对文字')}</summary>
@@ -73,7 +75,10 @@ export function VoiceInput({
           type="checkbox"
           checked={consent}
           disabled={disabled || !supported}
-          onChange={(event) => setConsent(event.target.checked)}
+          onChange={(event) => {
+            if (event.target.checked) setConsent(true);
+            else clear();
+          }}
         />
         {t('本次允许使用浏览器麦克风与语音服务')}
       </label>
@@ -92,7 +97,7 @@ export function VoiceInput({
       <div className="actions">
         <button
           type="button"
-          disabled={disabled || !consent || !supported || recording}
+          disabled={disabled || !consent || !supported || recording || Boolean(state.text)}
           onClick={() => {
             setError('');
             controller.current?.start(language);
@@ -107,14 +112,7 @@ export function VoiceInput({
         >
           {t('停止并核对')}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            controller.current?.cancel();
-            setText('');
-            setError('');
-          }}
-        >
+        <button type="button" onClick={clear}>
           {t('清除识别文字')}
         </button>
       </div>
@@ -132,7 +130,7 @@ export function VoiceInput({
         {t('待核对的识别文字')}
         <textarea
           value={text}
-          disabled={recording}
+          disabled={disabled || !consent || recording}
           maxLength={20000}
           onChange={(event) => setText(event.target.value)}
         />
@@ -144,9 +142,7 @@ export function VoiceInput({
         onClick={() => {
           try {
             onAccept(text);
-            controller.current?.cancel();
-            setText('');
-            setError('');
+            clear();
           } catch (failure) {
             setError(failure instanceof Error ? failure.message : '无法加入草稿。');
           }

@@ -124,12 +124,13 @@ test('monitor notices keep failure codes, locale guidance and a matching local I
         status: 'NEEDS_INPUT',
         state: { kind: 'NEEDS_INPUT' },
         fields: { symbol: 'AAA', accountId: 'DU1', side: 'BUY' },
-        missing: ['quantity'],
+        missing: [{ field: 'quantity', question: 'Confirm the share count' }],
       },
       client: properties.client,
       onChange: deny,
     });
     assert(card.includes(t('本地草案编号')) && card.includes('monitor-draft-01'));
+    assert(card.includes('Confirm the share count'));
     assert(!card.includes('Human in the loop'));
   }
 });

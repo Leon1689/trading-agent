@@ -330,3 +330,41 @@ test('research task composes explicit source screening with permissions and does
   assert.equal(absent.status, 'BLOCKED');
   assert.equal(absent.missing[0].field, 'OPTION_SCREEN_QUERY_REQUIRED');
 });
+
+test('an unreadable duplicate or inconsistent supplier Greeks invalidate the previously seen contract', async () => {
+  const a = candidate();
+  const m = {
+    ...a.supplierMetrics,
+    schemaVersion: 1,
+    derivation: 'SUPPLIER_REPORTED',
+    tradeAsOf: null,
+    ivAsOf: null,
+    greeksAsOf: null,
+    greekUnits: 'PROVIDER_NATIVE_UNVERIFIED',
+    ivUnit: 'PROVIDER_NATIVE_UNVERIFIED',
+    impliedVolatility: '0.333',
+    greeks: { delta: '0.50', gamma: '0', theta: null, vega: null, rho: null },
+  };
+  a.supplierMetrics = m;
+  for (const delta of ['0.55', 'NaN']) {
+    const b = structuredClone(a);
+    b.supplierMetrics.greeks.delta = delta;
+    for (const [first, second] of [
+      [a, b],
+      [b, a],
+    ]) {
+      const { screening } = await run([page([first], 'next'), page([second])]);
+      assert.equal(screening.ranked.length, 0);
+      assert.equal(screening.duplicatesCollapsed, 0);
+      assert(
+        screening.excluded.some(
+          (r) => r.contract === a.contract && r.reasons.includes('DUPLICATE_CONFLICT'),
+        ),
+      );
+    }
+  }
+  const { screening } = await run([page([a], 'next'), page([a])]);
+  assert.equal(screening.duplicatesCollapsed, 1);
+  assert.equal(screening.ranked[0].sourcePage, 1);
+  assert.deepEqual(screening.ranked[0].supplierMetrics, m);
+});

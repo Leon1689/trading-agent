@@ -587,7 +587,7 @@ function bindResearchPorts(
   TradingApiPorts,
   'strategyArena' | 'researchMemory' | 'watchlist' | 'workspace' | 'search' | 'shares' | 'profile'
 > {
-  const arena = createStrategyArenaAdapter(dependencies.store);
+  const arena = createStrategyArenaAdapter(dependencies.store, dependencies.now);
   const localHistory = createLocalStrategyAdapter(dependencies.store, dependencies.now);
   const feedback = createChatFeedbackAdapter({
     store: dependencies.store,

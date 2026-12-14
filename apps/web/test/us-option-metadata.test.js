@@ -81,3 +81,30 @@ test('US option views exclude mismatched identities and duplicate malformed reco
   bad.ranked[0].supplierMetrics.reporting.terms.approvedForExecution = true;
   assert.doesNotMatch(render('en', Page, bad), /900719925474099301/);
 });
+
+test('later ranked contracts expose their own native metrics, page and timing in all three languages', async () => {
+  const { optionScreening: screen } = (await sources().run(study(), ctx)).data;
+  const later = screen.ranked.find((r) => r.sourcePage === 2);
+  later.supplierMetrics.impliedVolatility = '0.12345000067890123456';
+  later.supplierMetrics.greeks.delta = null;
+  for (const [language, page, unknown] of [
+    ['zh', '第 2 页', '未知'],
+    ['zh-TW', '第 2 頁', '未知'],
+    ['en', 'Page 2', 'Unknown'],
+  ]) {
+    const view = render(language, Page, screen);
+    assert(view.includes(later.contract + ' · ' + page), page);
+    const card = view.slice(view.indexOf(later.contract + ' · ' + page));
+    assert.match(card, /0\.12345000067890123456/);
+    assert(card.includes(later.supplierMetrics.quoteAsOf));
+    assert(card.includes(later.supplierMetrics.reporting.quoteNativeTime));
+    assert(card.includes('<td>delta</td><td>' + unknown + '</td>'), unknown);
+    assert(card.includes('<td>rho</td><td>0</td>'));
+    assert.doesNotMatch(card, /<button|<form|NaN|undefined/);
+    if (language === 'en') {
+      assert(card.includes('Native supplier units unverified'));
+      assert(card.includes('calculation time: unknown'));
+      assert.doesNotMatch(card, /[\u3400-\u9fff]/);
+    }
+  }
+});

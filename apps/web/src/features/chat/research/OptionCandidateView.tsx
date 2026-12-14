@@ -1,3 +1,4 @@
+import { SupplierMetricDetails } from './OptionMetricsView.tsx';
 import { contractPageStatus } from './OptionContractTerms.tsx';
 import type { OptionCandidateScreen } from '../../../../../../packages/contracts/src/option-candidate-screen.ts';
 import type { MessageKey } from '../../../shared/messages.ts';
@@ -153,6 +154,26 @@ export function OptionCandidateView({ value }: { value: unknown }): ReactNode {
           </tbody>
         </table>
       </div>
+      {report.ranked.length > 0 && (
+        <details className="candidate-metrics">
+          <summary>
+            {t('供应商期权指标')} · {report.ranked.length}
+          </summary>
+          {report.ranked.map(({ contract, sourcePage, supplierMetrics }) => (
+            <details key={contract} className="security-card">
+              <summary>
+                {contract}
+                {sourcePage !== undefined && <> · {t('第 {page} 页', { page: sourcePage })}</>}
+              </summary>
+              {'schemaVersion' in supplierMetrics ? (
+                <SupplierMetricDetails metric={supplierMetrics} />
+              ) : (
+                <p>{t('旧记录未保存指标来源契约；可导出原始 JSON 核对，未补造单位或时点。')}</p>
+              )}
+            </details>
+          ))}
+        </details>
+      )}
       {report.ranked.length === 0 && (
         <p>{t('已读页面没有通过本次条件的候选；不能据此断言市场没有合适合约。')}</p>
       )}

@@ -275,3 +275,105 @@ test('nested session and human review handles are rejected before reaching chat 
     assert.doesNotMatch(JSON.stringify(result), /never-visible/);
   }
 });
+
+const optionFields = {
+  ...fields,
+  assetClass: 'OPTION',
+  right: 'CALL',
+  strike: '25.0100',
+  expiration: '2027-01-15',
+  multiplier: 50,
+};
+test('a lookup never relabels a different option series, session, price or source as the original order', async () => {
+  const initial = { ...prior, fields: optionFields, synthetic: true };
+  const matched = { ...partial, fields: optionFields, synthetic: true };
+  const result = await setup({ initial, next: matched }).read();
+  assert.equal(result.status, 'COMPLETE');
+  assert.equal(result.sources[0].source, 'SYNTHETIC');
+  for (const patch of [
+    { synthetic: false },
+    { mode: 'LIVE' },
+    ...[
+      { right: 'PUT' },
+      { strike: '25.0101' },
+      { expiration: '2027-01-22' },
+      { multiplier: 100 },
+      { limitPrice: '12.35' },
+      { positionEffect: 'CLOSE' },
+      { session: 'EXTENDED' },
+      { timeInForce: 'GTC' },
+    ].map((diff) => ({ fields: { ...optionFields, ...diff } })),
+  ]) {
+    const r = await setup({ initial, next: { ...matched, ...patch } }).read();
+    assert.equal(r.status, 'BLOCKED', JSON.stringify(patch));
+    assert.equal(r.data, null);
+    assert.deepEqual(r.sources, []);
+    assert.deepEqual(r.effects, []);
+  }
+});
+test('mixed stock and option instructions or a revision without a draft ID cannot create a new order', async () => {
+  const { accountId, ...intent } = fields;
+  const { read, calls } = setup();
+  for (const request of [
+    { accountId, intent, expectedRevision: 5 },
+    { accountId, intent: { ...intent, right: 'PUT', strike: '50' } },
+    { accountId, intent: { ...intent, multiplier: 100 } },
+    { accountId, intent: { ...intent, limitPrice: '0.0000' } },
+  ]) {
+    const result = await read(request);
+    assert.equal(result.status, 'BLOCKED');
+    assert.deepEqual(result.effects, []);
+  }
+  assert.deepEqual(calls, []);
+});
+test('frozen previews bind all submitted terms, source and next revision before reporting a saved draft', async () => {
+  const { accountId, ...intent } = optionFields;
+  const saved = {
+    id: 'candidate-9',
+    revision: 1,
+    fields: optionFields,
+    mode: 'IBKR_PAPER',
+    synthetic: true,
+    status: 'READY',
+  };
+  const prepared = { ...saved, revision: 2, status: 'PREVIEWED' };
+  const verify = async (save, preview) => {
+    const { read } = setup({
+      ports: { upsertIntent: () => save, prepareIntent: () => preview },
+    });
+    return read({ accountId, intent });
+  };
+  assert.equal((await verify(saved, prepared)).status, 'COMPLETE');
+  for (const patch of [
+    { id: 'unrelated-2' },
+    { revision: 1 },
+    { revision: 3 },
+    { status: 'ACKNOWLEDGED' },
+    { receipt: { status: 'Submitted' } },
+    { fields: { ...optionFields, accountId: 'DU2' } },
+    { fields: { ...optionFields, right: 'PUT' } },
+    { fields: { ...optionFields, limitPrice: '12.35' } },
+    { synthetic: false },
+    { mode: 'LIVE' },
+  ]) {
+    const result = await verify(saved, { ...prepared, ...patch });
+    assert.equal(result.status, 'BLOCKED', JSON.stringify(patch));
+    assert.equal(result.data, null);
+    assert.deepEqual(result.effects, ['SAVED_DRAFT']);
+    assert.equal(result.submitted, false);
+    assert.doesNotMatch(JSON.stringify(result), /DU2|unrelated-2/);
+  }
+  const { read, calls } = setup({
+    ports: {
+      upsertIntent: ({ fields }) => {
+        fields.quantity = 900;
+        return { ...saved, fields };
+      },
+    },
+  });
+  const result = await read({ accountId, intent });
+  assert.equal(result.status, 'BLOCKED');
+  assert.equal(result.data, null);
+  assert.deepEqual(result.effects, ['SAVED_DRAFT']);
+  assert.deepEqual(calls, []);
+});

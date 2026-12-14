@@ -6,6 +6,7 @@ import { WorkspaceQuery } from './workspace-query.ts';
 import type { SearchPage, SearchState } from './workspace-query.ts';
 import type { ApiClient } from '../shared/api.ts';
 import { ErrorNotice } from '../shared/ui.tsx';
+import { useNotificationPrivacy } from '../features/inbox/notification-lifecycle.ts';
 export type SearchHit = Pick<SearchPage['items'][number], 'kind' | 'id'>;
 export function UnifiedSearch({
   client,
@@ -19,6 +20,7 @@ export function UnifiedSearch({
   onOpen(hit: SearchHit): void;
 }): ReactNode {
   const t = useI18n();
+  const { hidden } = useNotificationPrivacy(client);
   const dialog = useModal();
   const [query, setQuery] = useState('');
   const [privateHistory, setPrivateHistory] = useState(false);
@@ -119,9 +121,9 @@ export function UnifiedSearch({
                     onClose();
                   }}
                 >
-                  {hit.title}
+                  {hidden && hit.kind === 'NOTIFICATION' ? t('通知内容已隐藏') : hit.title}
                 </button>
-                <p>{hit.excerpt}</p>
+                {(!hidden || hit.kind !== 'NOTIFICATION') && <p>{hit.excerpt}</p>}
               </li>
             ))}
           </ul>

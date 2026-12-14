@@ -4,6 +4,8 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { taskNotice } from '../src/shared/task-notices.ts';
+import { combo, cross, oco, study } from '../../../packages/trading/test/order-study-fixture.js';
 let server;
 let TaskCard;
 let LanguageProvider;
@@ -70,6 +72,22 @@ const render = (draft, activity = 'STATUS', lang = 'zh', hidden = false) => {
     h(LanguageProvider, { language: lang }, h(TaskCard, { result, hidden })),
   );
 };
+test('only known draft validation notices are localized in the task result', () => {
+  const reasons = [
+    '查单或指定版本时必须提供原草案ID。',
+    '草案或预览与本次订单条件不一致，请在收件箱核对原记录。',
+    '请核对模拟账户、合约和订单价格。',
+    '股票草案不能同时包含期权参数。',
+  ];
+  for (const language of ['zh', 'zh-TW', 'en']) {
+    const t = translator(language);
+    for (const reason of reasons) {
+      assert.equal(taskNotice(reason, t), t(reason));
+      if (language !== 'zh') assert.notEqual(taskNotice(reason, t), reason);
+    }
+    assert.equal(taskNotice('RAW_RECORD_01', t), 'RAW_RECORD_01');
+  }
+});
 test('a status lookup shows the observed state, account and exact raw quantities without draft or confirmation advice', () => {
   const html = render(row);
   assert.doesNotMatch(html, /草案未提交|待核对订单草案|Human in the loop|未发送订单/);
@@ -163,4 +181,72 @@ test('unknown status and missing receipt fields stay unknown, with no guessed ze
   assert.match(html, /结果未知/);
   assert.match(html, /<dd>0<\/dd>/);
   assert.match(html, /<dd>未提供<\/dd>/);
+});
+test('an option draft discloses all frozen contract terms and expiry, without adding approval controls', () => {
+  const preview = {
+    id: 'preview-2',
+    revision: 2,
+    fields: {
+      ...row.fields,
+      assetClass: 'OPTION',
+      expiration: '2027-01-15',
+      right: 'PUT',
+      strike: '123.4500',
+      multiplier: 50,
+      positionEffect: 'CLOSE',
+      type: 'LIMIT',
+      session: 'REGULAR',
+      timeInForce: 'GTC',
+    },
+    status: 'PREVIEWED',
+    expiresAt: '2026-12-14T14:34:12.000Z',
+  };
+  for (const language of ['zh', 'zh-TW', 'en']) {
+    const html = render(preview, 'DRAFT', language);
+    for (const key of ['开平仓', '时段', '有效期', '行权价', '每张乘数', '预览到期'])
+      assert.ok(html.includes(translator(language)(key)), key);
+    for (const text of [
+      '2027-01-15',
+      'PUT',
+      '123.4500',
+      '>50<',
+      'CLOSE',
+      'GTC',
+      'REGULAR',
+      preview.expiresAt,
+    ])
+      assert.ok(html.includes(text), text);
+    assert.doesNotMatch(html, /<button[^>]*>Human in the loop/);
+    assert.doesNotMatch(render(preview, 'DRAFT', language, true), /2027-01-15|123\.4500|14:34:12/);
+  }
+});
+test('local conditional previews and saved terms share the full trigger, timing and leg disclosures', async () => {
+  const { StudyTerms } = await server.ssrLoadModule('/src/features/chat/OrderStudySummary.tsx');
+  for (const language of ['zh', 'zh-TW', 'en']) {
+    const t = translator(language);
+    for (const [rule, details] of [
+      [oco, [t('OCO 触发即互斥'), '≤ 90', '89.00', '≥ 110', '111.00']],
+      [
+        { ...oco, leg: { ...oco.leg, side: 'BUY' }, stop: oco.profit, profit: oco.stop },
+        ['≥ 110', '≤ 90'],
+      ],
+      [cross, ['INDEX', '12 ≥ 15.00', t('触发后限价'), '98.00']],
+      [combo, ['2 × 3 = 6', '2 × 2 = 4', '99.95 × 100', t('最多净付'), '101.00 USD × 2']],
+    ]) {
+      const spec = study(rule).spec;
+      const html = renderToStaticMarkup(h(LanguageProvider, { language }, h(StudyTerms, { spec })));
+      for (const text of [
+        spec.accountId,
+        spec.startsAt,
+        spec.expiresAt,
+        '300',
+        'REGULAR',
+        'DAY',
+        '1.25 USD',
+        ...details,
+      ])
+        assert.ok(html.includes(text), text);
+      assert.doesNotMatch(html, /Human in the loop|<button/);
+    }
+  }
 });

@@ -141,6 +141,37 @@ export const ConversionObservationSchema = z.strictObject({
     'Rejected',
   ]),
 });
+// A cancellation review must describe the same open order that supplied the displayed quantity.
+function cancellable(
+  observation: ConversionObservation | null,
+  instrument: FxInstrument,
+  orderId: string | null,
+  clientOrderId: string,
+): boolean {
+  const o = observation;
+  if (
+    !o ||
+    o.orderId !== orderId ||
+    o.clientOrderId !== clientOrderId ||
+    o.accountId !== instrument.accountId ||
+    o.pair !== instrument.pair ||
+    o.conid !== instrument.conid ||
+    !['Submitted', 'PreSubmitted', 'PendingSubmit', 'PartiallyFilled'].includes(o.status) ||
+    ![o.filled, o.remaining, o.total].every((v) => money.safeParse(v).success)
+  )
+    return false;
+  const units = (value: string): bigint => {
+    const [whole = '0', fraction = ''] = value.split('.');
+    return BigInt(whole + fraction.padEnd(10, '0'));
+  };
+  const filled = units(o.filled);
+  const remaining = units(o.remaining);
+  return (
+    remaining > 0n &&
+    filled + remaining === units(o.total) &&
+    (o.status !== 'PartiallyFilled' || filled > 0n)
+  );
+}
 export const ConversionActionSchema = z.enum(['CONVERT', 'ACCEPT', 'DECLINE', 'CANCEL']);
 export const ConversionStageSchema = z.enum([
   'SUBMITTING',
@@ -207,10 +238,9 @@ export const ConversionChallengeSchema = bound
   .refine(
     (x) =>
       x.accountId === x.basis.estimate.instrument.accountId &&
-      (x.action === 'CANCEL') === (x.orderId !== null) &&
-      (x.action !== 'CANCEL' ||
-        (x.observation?.orderId === x.orderId &&
-          x.observation?.clientOrderId === x.clientOrderId)) &&
+      (x.action === 'CANCEL'
+        ? cancellable(x.observation, x.basis.estimate.instrument, x.orderId, x.clientOrderId)
+        : x.orderId === null && x.observation === null) &&
       (x.action === 'ACCEPT' || x.action === 'DECLINE') === x.warnings.length > 0,
   );
 export const ConversionStatusSchema = bound
@@ -258,7 +288,16 @@ export const ConversionStatusSchema = bound
         (!x.issue && !!x.limit && !x.canQuery && !x.canDecline && !x.canAccept && !x.canCancel)) &&
       (!x.canAccept || x.canDecline) &&
       (!x.canDecline || x.latest?.stage === 'AWAITING_REPLY') &&
-      (!x.canCancel || (x.canQuery && !!x.latest?.orderId)),
+      (!x.canCancel ||
+        (x.canQuery &&
+          !!x.latest &&
+          ['WORKING', 'PARTIAL'].includes(x.latest.stage) &&
+          cancellable(
+            x.latest.observation,
+            x.latest.basis.estimate.instrument,
+            x.latest.orderId,
+            x.latest.clientOrderId,
+          ))),
   );
 export const ConversionEntrySchema = z
   .strictObject({

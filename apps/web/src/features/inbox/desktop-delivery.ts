@@ -19,6 +19,7 @@ export interface DeliveryState {
 export interface DesktopDeliveryPorts {
   permission(): DeliveryPermission;
   requestPermission(): Promise<NotificationPermission>;
+  watchPage?(signal: AbortSignal, leave: () => void, recheck: () => void): void;
   read(signal: AbortSignal): Promise<readonly NotificationIdentity[]>;
   show(tag: string, onOpen: () => void, onError: () => void, onShow: () => void): () => void;
   schedule(work: () => void): () => void;
@@ -37,6 +38,7 @@ export class DesktopDelivery {
   private state: DeliveryState;
   private seen = new Set<string>();
   private cancelTimer?: () => void;
+  private watching: AbortController | null = null;
   private reading: AbortController | null = null;
   private notices: Array<() => void> = [];
   constructor(ports: DesktopDeliveryPorts) {
@@ -59,6 +61,8 @@ export class DesktopDelivery {
   }
   stop(): void {
     this.epoch++;
+    this.watching?.abort();
+    this.watching = null;
     this.cancelTimer?.();
     this.cancelTimer = undefined;
     this.reading?.abort();
@@ -130,13 +134,27 @@ export class DesktopDelivery {
     });
     let permission: NotificationPermission;
     try {
+      const watch = new AbortController();
+      this.watching = watch;
+      this.ports.watchPage?.(
+        watch.signal,
+        () => {
+          if (epoch === this.epoch) this.stop();
+        },
+        () => {
+          // Focus can return while the user is still deciding on the permission prompt.
+          if (epoch !== this.epoch || (!this.reading && this.state.status !== 'ACTIVE')) return;
+          if (this.ports.permission() !== 'granted') this.fail('PERMISSION_DENIED');
+        },
+      );
+      if (epoch !== this.epoch) return;
       permission = await this.ports.requestPermission();
     } catch {
       if (epoch === this.epoch) this.fail('PERMISSION_DENIED');
       return;
     }
     if (epoch !== this.epoch) return;
-    if (permission !== 'granted') {
+    if (permission !== 'granted' || this.ports.permission() !== 'granted') {
       this.fail('PERMISSION_DENIED');
       return;
     }

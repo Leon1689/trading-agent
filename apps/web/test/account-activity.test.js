@@ -93,3 +93,38 @@ test('unknown session, local simulation and fixed data remain explicit, no reads
     assert.doesNotMatch(panel, /503.24|IBKR_ISERVER_ACCOUNTS|Human in the loop/);
   }
 });
+
+test('new reads require a listed account even without a probe report, fixed snapshots remain scoped', async () => {
+  const { accountReadAvailable, PositionsFeature } = await vite.ssrLoadModule(
+    '/src/features/positions/PositionsFeature.tsx',
+  );
+  const data = {
+    accounts: [{ accountId: 'DU1' }],
+    snapshots: [
+      { id: 'one', accountId: 'DU1' },
+      { id: 'two', accountId: 'DU2' },
+    ],
+    unavailable: null,
+  };
+  const offline = {
+    ...data,
+    accounts: [],
+    unavailable: { code: 'AUTH_REQUIRED', message: 'offline' },
+  };
+  assert.equal(accountReadAvailable(null, 'DU1', ''), false);
+  assert.equal(accountReadAvailable(data, '', ''), false);
+  assert.equal(accountReadAvailable(data, 'DU1', ''), true);
+  assert.equal(accountReadAvailable(data, 'DU2', ''), false);
+  assert.equal(accountReadAvailable(offline, 'DU1', ''), false);
+  assert.equal(accountReadAvailable(offline, 'DU1', 'one'), true);
+  assert.equal(accountReadAvailable(offline, 'DU1', 'two'), false);
+  assert.equal(accountReadAvailable(data, 'DU1', 'missing'), false);
+  const loading = render('zh', PositionsFeature, {
+    client: {},
+    accountId: 'DU1',
+    selectionRevision: 1,
+    onAccount: () => assert.fail('no automatic changes'),
+  });
+  assert.match(loading, /<input type="checkbox" disabled=""\/>允许本次券商只读查询/);
+  assert(!loading.includes('读取新快照并查看资金与成交'));
+});

@@ -257,6 +257,7 @@ export class ReadOnlyTransport {
               ([
                 'amount',
                 'cashbalance',
+                'netliquidationvalue',
                 'settledcash',
                 'position',
                 'avgCost',

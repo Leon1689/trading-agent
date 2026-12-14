@@ -18,16 +18,23 @@ import {
 } from '../../contracts/src/strategy-arena.ts';
 import type { ArenaRun, ArenaRow } from '../../contracts/src/strategy-arena.ts';
 import { arenaPerformance } from '../../domain/src/strategy-arena.ts';
+import { sourceTime } from '../../domain/src/value-account.ts';
 import { TradingError } from '../../domain/src/trading-error.ts';
 export interface ArenaContext {
   authority: string;
   signal?: AbortSignal;
 }
 export interface ArenaRepository {
+  now(): number;
   listRuns(): ArenaRun[];
   createdAt(strategyId: string, scopes: readonly string[]): string | null;
   recordVersion(id: string): { strategyId: string; requiredScopes: readonly string[] } | null;
-  saveRecord(record: StrategyRecord, runId: string, fingerprint: string): boolean;
+  saveRecord(
+    record: StrategyRecord,
+    runId: string,
+    fingerprint: string,
+    createdAt: string,
+  ): boolean;
   follow(strategyId: string): { followed: boolean; revision: number };
   saveFollow(
     strategyId: string,
@@ -117,7 +124,16 @@ export function createStrategyArena(
       const fingerprint = hash(record);
       return repo.transaction(() => {
         context.signal?.throwIfAborted();
-        const deduplicated = repo.saveRecord(record, runId, fingerprint);
+        const now = repo.now();
+        const observed = sourceTime(record.asOf);
+        if (observed === null || !Number.isSafeInteger(now) || observed > now)
+          throw new TradingError('INVALID_STRATEGY_RECORD', '来源时点无效或晚于当前时间。', 400);
+        const deduplicated = repo.saveRecord(
+          record,
+          runId,
+          fingerprint,
+          new Date(now).toISOString(),
+        );
         if (!deduplicated)
           repo.audit({
             operation: 'strategy.research.import',

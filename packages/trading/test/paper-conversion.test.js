@@ -502,6 +502,46 @@ test('a changed fill at cancel time is never treated as the reviewed amount', as
   await assert.rejects(f.confirm(card), { code: 'CONVERSION_OBSERVATION' });
   assert.equal(f.state.actions.length, 1);
 });
+test('cancellation reviews require an open, exactly balanced receipt from the original account, pair and contract', async (t) => {
+  const f = setupFx(t);
+  const start = await f.review();
+  await f.confirm(start);
+  f.state.observed = partial;
+  const status = await f.reconcile();
+  const card = await f.decide('CANCEL');
+  const o = card.observation;
+  const valid = (observation) =>
+    ConversionChallengeSchema.safeParse({ ...card, observation }).success;
+  assert(valid(o));
+  assert(valid({ ...o, filled: '12.5000000001', remaining: '67.4999999999' }));
+  for (const change of [
+    { accountId: 'DU2' },
+    { pair: 'GBP.USD' },
+    { conid: 998 },
+    { status: 'Cancelled' },
+    { status: 'PendingCancel' },
+    { status: 'Filled', filled: '80', remaining: '0' },
+    { remaining: '67.4999999999' },
+    { remaining: 'malformed' },
+    { filled: '0', remaining: '80' },
+  ]) {
+    const observation = { ...o, ...change };
+    assert.equal(valid(observation), false, JSON.stringify(change));
+    assert.equal(
+      ConversionStatusSchema.safeParse({ ...status, latest: { ...status.latest, observation } })
+        .success,
+      false,
+    );
+  }
+  assert(!ConversionChallengeSchema.safeParse({ ...start, observation: o }).success);
+  assert(
+    !ConversionStatusSchema.safeParse({
+      ...status,
+      latest: { ...status.latest, stage: 'CANCEL_PENDING' },
+    }).success,
+  );
+  assert.equal(f.state.actions.length, 1);
+});
 test('ambiguous warnings remain query-only, and a timed-out cancellation cannot be issued again', async (t) => {
   const f = setupFx(t);
   f.state.first = question;

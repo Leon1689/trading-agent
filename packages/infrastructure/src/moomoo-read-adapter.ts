@@ -1,3 +1,4 @@
+import { assertSnapshotOwner } from './broker-snapshot-identity.ts';
 import {
   MoomooAccountsSourceSchema,
   MoomooPositionsSourceSchema,
@@ -85,14 +86,16 @@ export function createMoomooReadAdapter(
         );
       if (account.security_firm === 'FUTUJP' || account.sub_accounts?.length)
         reject('UNSUPPORTED_ACCOUNT', 'JP subaccount/category handling is not implemented', 501);
-      const positions = MoomooPositionsSourceSchema.safeParse(
-        await read(`/api/v1.0/accounts/${rawId}/positions`),
-      );
-      const funds = MoomooFundsSourceSchema.safeParse(
-        await read(`/api/v1.0/accounts/${rawId}/funds`, { currency: config.fundsCurrency }),
-      );
-      if (!positions.success || !funds.success)
-        reject('UPSTREAM_SCHEMA', 'moomoo position or funds response is invalid', 502);
+      const rawPositions = await read(`/api/v1.0/accounts/${account.account_id}/positions`);
+      assertSnapshotOwner(rawPositions, account.account_id);
+      const positions = MoomooPositionsSourceSchema.safeParse(rawPositions);
+      if (!positions.success) reject('UPSTREAM_SCHEMA', 'moomoo position response is invalid', 502);
+      const rawFunds = await read(`/api/v1.0/accounts/${account.account_id}/funds`, {
+        currency: config.fundsCurrency,
+      });
+      assertSnapshotOwner(rawFunds, account.account_id);
+      const funds = MoomooFundsSourceSchema.safeParse(rawFunds);
+      if (!funds.success) reject('UPSTREAM_SCHEMA', 'moomoo funds response is invalid', 502);
       if (funds.data.d.currency !== config.fundsCurrency)
         reject('UPSTREAM_SCHEMA', 'moomoo funds currency does not match requested currency', 502);
       if (new Set(positions.data.d.map((row) => row.code)).size !== positions.data.d.length)

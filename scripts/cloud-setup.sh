@@ -8,6 +8,19 @@ if [[ $version != 26.11.1 ]]; then
   exit 1
 fi
 
+# A managed checkout may have a read-only home, even when npm is present.
+# Keep the pinned toolchain and npm downloads together unless explicitly configured.
+cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/trading-agent"
+temporary_cache=
+if ! (umask 077 && mkdir -p -- "$cache_root" && [[ -w $cache_root ]]) 2>/dev/null; then
+  temporary_cache=$(mktemp -d "${TMPDIR:-/tmp}/trading-agent-cache.XXXXXXXX")
+  trap 'rm -rf -- "$temporary_cache"' EXIT
+  cache_root=$temporary_cache
+fi
+if [[ -z ${npm_config_cache:-} && -z ${NPM_CONFIG_CACHE:-} ]]; then
+  export npm_config_cache="$cache_root/npm"
+fi
+
 fetch_verified() {
   local package=$1 release=$2 checksum=$3 target=$4
   curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
@@ -54,7 +67,7 @@ if [[ $(node -v 2>/dev/null || true) != "v$version" ]] || ! command -v npm >/dev
       exit 1
       ;;
   esac
-  cache="${XDG_CACHE_HOME:-$HOME/.cache}/trading-agent/$package-$version-npm-11.20.0"
+  cache="$cache_root/$package-$version-npm-11.20.0"
   if [[ ! -d $cache ]]; then
     install_linux_runtime "$cache" "$package" "$hash"
   fi
@@ -64,7 +77,12 @@ fi
 
 if [[ ${1:-} == -- && $# -gt 1 ]]; then
   shift
-  exec "$@"
+  if [[ -z $temporary_cache ]]; then
+    exec "$@"
+  fi
+  # Keep the cleanup trap active when using a one-shot cache.
+  "$@"
+  exit 0
 elif (( $# )); then
   echo "Usage: bash scripts/cloud-setup.sh [-- command args...]" >&2
   exit 2
@@ -75,3 +93,11 @@ npm ci --ignore-scripts --include=dev --no-audit --no-fund
 npm run check:design
 npm run build:web
 npm run check:startup
+# CI Linux images ship Chrome. Keep the CLI and migration checks usable on
+# minimal Linux installations, and explicitly report missing browser coverage.
+if [[ -n ${CHROME_PATH:-} ]] || command -v google-chrome >/dev/null || command -v chromium >/dev/null; then
+  export CHROME_PATH="${CHROME_PATH:-$(command -v google-chrome || command -v chromium)}"
+  npm run check:browser
+else
+  echo "Browser check not run. Set CHROME_PATH to Chrome/Chromium and run npm run check:browser." >&2
+fi

@@ -237,6 +237,7 @@ function normalizeObserved(
 }
 export function createStrategyArenaAdapter(
   store: ArenaStore,
+  now: () => number = Date.now,
 ): ReturnType<typeof createStrategyArena> {
   const library = new SqliteTradingLibraryRepository(store);
   function stored(id: string): ReturnType<typeof StrategyRecordStoredSchema.parse> | null {
@@ -260,6 +261,7 @@ export function createStrategyArenaAdapter(
   }
   return createStrategyArena(
     {
+      now,
       recordVersion: (id) => library.getVersion(id),
       createdAt: (strategyId, scopes) => {
         const id = strategyId + ':v1';
@@ -279,7 +281,7 @@ export function createStrategyArenaAdapter(
           return null;
         return parsed.data.updatedAt;
       },
-      saveRecord: (record, runId, fingerprint) => {
+      saveRecord: (record, runId, fingerprint, createdAt) => {
         const previous = stored(runId);
         if (previous) {
           if (previous.fingerprint !== fingerprint)
@@ -290,12 +292,7 @@ export function createStrategyArenaAdapter(
             );
           return true;
         }
-        store.put(
-          'strategyExecutionRecord',
-          runId,
-          { record, fingerprint, createdAt: new Date().toISOString() },
-          0,
-        );
+        store.put('strategyExecutionRecord', runId, { record, fingerprint, createdAt }, 0);
         return false;
       },
       listRuns: () => [

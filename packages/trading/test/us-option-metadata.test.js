@@ -409,3 +409,106 @@ test('US option strict screening requires market and compute scopes and never re
   assert.equal((await s.run(bad, ctx)).status, 'BLOCKED');
   assert.deepEqual(s.calls, []);
 });
+
+test('US option rankings keep the winning later quote page and all original metrics without fetching again', async () => {
+  const s = sources({
+    respond: async (u, feed) => {
+      const response = reply(u, feed);
+      if (u.searchParams.get('page_token') !== 'NEXT-SNAPSHOT') return response;
+      const data = await response.json();
+      const winner = data.snapshots[symbolAt('TEST', 2)];
+      winner.latestQuote.ap = '1.001';
+      winner.impliedVolatility = '0.12345678912345678901';
+      winner.greeks.delta = null;
+      winner.greeks.gamma = '1.200e-9';
+      return Response.json(data);
+    },
+  });
+  const q = study();
+  q.optionScreening.maxResults = 1;
+  const result = await s.run(q, ctx);
+  const { optionScreening: screened, optionChain: first } = result.data;
+  assert.equal(screened.eligibleCount, 3);
+  assert.equal(screened.ranked.length, 1);
+  const winner = screened.ranked[0];
+  assert.equal(winner.contract, symbolAt('TEST', 2));
+  assert(!first.data.some((row) => row.contract === winner.contract));
+  assert.equal(winner.sourcePage, 2);
+  const m = winner.supplierMetrics;
+  assert.equal(m.impliedVolatility, '0.12345678912345678901');
+  assert.equal(m.greeks.delta, null);
+  assert.equal(m.greeks.rho, '0');
+  assert.equal(m.greeks.gamma, '1.200e-9');
+  assert.equal(m.greeksAsOf, null);
+  assert.equal(m.ivAsOf, null);
+  assert.equal(m.ivUnit, 'PROVIDER_NATIVE_UNVERIFIED');
+  assert.equal(m.greekUnits, 'PROVIDER_NATIVE_UNVERIFIED');
+  assert.equal(m.derivation, 'SUPPLIER_REPORTED');
+  assert.equal(m.reporting.terms.id, idAt(2));
+  assert.equal(m.reporting.feedReported, 'opra');
+  assert.match(m.reporting.quoteNativeTime, /456789Z$/);
+  assert.equal(m.quoteAsOf, winner.asOf);
+  assert.equal(m.openInterest.value, '98');
+  assert.doesNotMatch(JSON.stringify(screened), /must-be-omitted|opaque contract|sample-a-private/);
+  assert.equal(s.calls.length, 6);
+  assert(s.calls.every(({ init }) => init.method === 'GET'));
+  assert.deepEqual(result.effects, []);
+  assert.equal(result.submitted, false);
+});
+
+test('US option rankings quarantine both sides of a cross-snapshot contract ID conflict', async () => {
+  let secondPage = false;
+  const s = sources({
+    respond: (u, feed) => {
+      if (u.hostname === 'data.alpaca.markets') {
+        secondPage = u.searchParams.has('page_token');
+        return reply(u, feed);
+      }
+      const rows = secondPage
+        ? [{ ...metadata('TEST', 2), id: idAt(0).toUpperCase() }]
+        : [metadata(), metadata('TEST', 1)];
+      return Response.json({ option_contracts: rows });
+    },
+  });
+  const { optionScreening: screen } = (await s.run(study(), ctx)).data;
+  assert.deepEqual(
+    screen.ranked.map((row) => row.contract),
+    [symbolAt('TEST', 1)],
+  );
+  assert.deepEqual(
+    screen.excluded.map((row) => row.contract),
+    [symbolAt('TEST', 0), symbolAt('TEST', 2)],
+  );
+  assert(
+    screen.excluded.every(
+      (row) => row.disposition === 'REVIEW' && row.reasons.includes('DUPLICATE_CONFLICT'),
+    ),
+  );
+});
+
+test('US option ranked metrics reject broken evidence instead of silently treating it as a legacy row', async () => {
+  const { optionScreening: screen } = (await sources().run(study(), ctx)).data;
+  for (const change of [
+    (x) => delete x.ranked[0].sourcePage,
+    (x) => (x.ranked[0].sourcePage = 3),
+    (x) => (x.ranked[0].sourcePage = 2),
+    (x) => (x.ranked[0].supplierMetrics.greekUnits = 'PER_DAY'),
+    (x) => (x.ranked[0].supplierMetrics.ivAsOf = x.evaluatedAt),
+    (x) => (x.ranked[0].supplierMetrics.greeks.gamma = 'NaN'),
+    (x) => (x.ranked[0].supplierMetrics.reporting.terms.id = idAt(2)),
+    (x) => (x.ranked[0].asOf = x.evaluatedAt),
+    (x) => (x.ranked[0].quoteAgeSeconds = 0),
+    (x) => (x.mode = 'delayed'),
+    (x) => (x.symbol = 'OTHER'),
+  ]) {
+    const bad = structuredClone(screen);
+    change(bad);
+    assert(!OptionCandidateScreenSchema.safeParse(bad).success, String(change));
+  }
+  for (const row of screen.ranked) {
+    delete row.sourcePage;
+    const { source, feed, quoteAsOf, receivedAt, openInterest, reporting } = row.supplierMetrics;
+    row.supplierMetrics = { source, feed, quoteAsOf, receivedAt, openInterest, reporting };
+  }
+  assert.deepEqual(OptionCandidateScreenSchema.parse(screen), screen);
+});

@@ -11,6 +11,16 @@ export const OptionCandidateRulesSchema = z.strictObject({
   openInterestOnOrAfter: z.iso.date(),
   requireReportedEquity: z.boolean().optional(),
 });
+// Saved screenings used to contain only these liquidity fields. A damaged full
+// report must not silently fall back to that projection and lose its provenance.
+const legacyLiquidityMetrics = z.strictObject({
+  source: z.literal('alpaca'),
+  feed: z.enum(['opra', 'indicative']),
+  receivedAt: z.iso.datetime({ offset: true }),
+  quoteAsOf: z.iso.datetime({ offset: true }).nullable(),
+  openInterest: SupplierOptionMetricsSchema.shape.openInterest,
+  reporting: OptionReportingSchema.optional(),
+});
 export const OptionCandidateRowSchema = z.object({
   contract: z.string().min(1).max(80),
   underlying: z.string().min(1).max(24),
@@ -20,16 +30,10 @@ export const OptionCandidateRowSchema = z.object({
   bid: SupplierDecimalSchema.nullable(),
   ask: SupplierDecimalSchema.nullable(),
   asOf: z.iso.datetime({ offset: true }).nullable(),
-  supplierMetrics: z.object({
-    source: z.literal('alpaca'),
-    feed: z.enum(['opra', 'indicative']),
-    receivedAt: z.iso.datetime({ offset: true }),
-    quoteAsOf: z.iso.datetime({ offset: true }).nullable(),
-    openInterest: SupplierOptionMetricsSchema.shape.openInterest,
-    reporting: OptionReportingSchema.optional(),
-  }),
+  supplierMetrics: z.union([SupplierOptionMetricsSchema, legacyLiquidityMetrics]),
 });
 export const OptionCandidateRankedSchema = OptionCandidateRowSchema.extend({
+  sourcePage: z.number().int().min(1).max(5).optional(),
   relativeSpread: z.number().finite().nonnegative().max(2),
   quoteAgeSeconds: z.number().finite().nonnegative(),
 });
@@ -93,9 +97,50 @@ export const OptionCandidateScreenSchema = z
         v.contractCoverage.every((c, i) => c.page === i + 1) &&
         v.contractCoverage.reduce((sum, c) => sum + c.rows, 0) === v.rowsRead),
   )
+  .refine((v) => {
+    const ids = v.ranked.flatMap((row) => {
+      const id = row.supplierMetrics.reporting?.terms?.id;
+      return id ? [id.toLowerCase()] : [];
+    });
+    return (
+      new Set(ids).size === ids.length &&
+      new Set(v.ranked.map((row) => row.contract)).size === v.ranked.length &&
+      v.ranked.length === Math.min(v.eligibleCount, v.rules.maxResults) &&
+      v.contractCoverage?.every((page) => {
+        const ranked = v.ranked.filter((row) => row.sourcePage === page.page);
+        return (
+          ranked.length <= page.rows &&
+          (page.status === 'UNVERIFIED' ||
+            (ranked.length <= page.matched &&
+              ranked.every((row) => row.supplierMetrics.reporting?.pages === page.pages)))
+        );
+      }) !== false &&
+      v.eligibleCount <= v.rowsRead &&
+      v.pagesRead <= v.rules.maxPages
+    );
+  })
   .refine((v) =>
     v.ranked.every((row) => {
-      const r = row.supplierMetrics.reporting;
+      const m = row.supplierMetrics;
+      const r = m.reporting;
+      if (
+        ('schemaVersion' in m && row.sourcePage === undefined) ||
+        (row.sourcePage !== undefined && row.sourcePage > v.pagesRead) ||
+        row.underlying !== v.symbol ||
+        row.right !== v.right ||
+        row.expiration < v.from ||
+        row.expiration > v.to ||
+        !row.asOf ||
+        !m.quoteAsOf ||
+        Date.parse(row.asOf) !== Date.parse(m.quoteAsOf) ||
+        (Date.parse(v.evaluatedAt) - Date.parse(m.quoteAsOf)) / 1000 !== row.quoteAgeSeconds ||
+        row.quoteAgeSeconds > v.rules.maxQuoteAgeSeconds ||
+        Date.parse(m.receivedAt) < Date.parse(m.quoteAsOf) ||
+        Date.parse(m.receivedAt) > Date.parse(v.evaluatedAt) ||
+        (v.mode !== 'synthetic' &&
+          (v.source !== m.source || v.mode !== (m.feed === 'opra' ? 'live' : 'delayed')))
+      )
+        return false;
       if (v.rules.requireReportedEquity && !consistentReportedEquity(r)) return false;
       return (
         !r ||

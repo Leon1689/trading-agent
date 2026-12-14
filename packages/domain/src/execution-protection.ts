@@ -88,6 +88,12 @@ export function settledHistory(
   return true;
 }
 type Request = { order: BudgetOrder; assessment: BudgetAssessment; commissionMinor: bigint | null };
+/** The existing UTC expiration-day cutoff also bounds an otherwise fresh review. */
+export function protectionExpiry(value: Valuation, row: BudgetOrder): number {
+  if (row.fields.assetClass !== 'OPTION') return value.expires;
+  const cutoff = sourceTime(row.fields.expiration + 'T00:00:00Z');
+  return cutoff === null ? 0 : Math.min(value.expires, cutoff);
+}
 function additionalExposure(v: Valuation, row: BudgetOrder, issues: Set<ProtectionIssue>): bigint {
   const f = row.fields;
   if (
@@ -142,11 +148,7 @@ function additionalExposure(v: Valuation, row: BudgetOrder, issues: Set<Protecti
   const contract = v.options.get(instrument);
   const strike = notional(f.strike, units * mult);
   const premium = notional(f.limitPrice, units * mult);
-  if (
-    strike === null ||
-    premium === null ||
-    f.expiration <= new Date(v.received).toISOString().slice(0, 10)
-  ) {
+  if (strike === null || premium === null || protectionExpiry(v, row) <= v.checkedAt) {
     issues.add('TERMS');
     return 0n;
   }

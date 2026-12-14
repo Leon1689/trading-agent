@@ -222,6 +222,9 @@ test('read-only session evidence cannot turn LIVE into PAPER or a limited order 
   f.save(data);
   assert(f.inspect().issues.includes('SOURCE'));
   data.data.brokerSession.isPaper = true;
+  f.save(data, 'missing-position-time');
+  assert(f.inspect().issues.includes('TIME'));
+  for (const position of data.data.positions) position.asOf = instant;
   f.save(data, 'paper');
   const paper = f.inspect();
   assert.equal(paper.environment, 'PAPER');
@@ -260,6 +263,42 @@ test('funding decision invalidates on a stale cash timestamp even while the orde
   const preview = await f.prepare();
   f.bind();
   const card = f.humanReview(preview);
+  f.advance(2000);
+  await assert.rejects(f.confirm(card), { code: 'ALLOCATION_REVIEW_REQUIRED' });
+  assert.equal(f.calls.submit, 0);
+});
+
+test('funding refuses expired or conflicting position valuations even with current cash and funds', async (t) => {
+  const f = setup(t);
+  await f.prepare();
+  let n = 0;
+  for (const patch of [
+    { asOf: new Date(Date.parse(instant) - 86400001).toISOString() },
+    { asOf: new Date(Date.parse(instant) + 1).toISOString() },
+    { asOf: null },
+    { asOf: instant, valuationAt: '2026-12-12T05:59:59Z' },
+    { asOf: instant, marketValueAsOf: '2026-12-12T06:00:00.0001Z' },
+  ]) {
+    const s = fundingSnapshot();
+    Object.assign(s.data.positions[0], patch);
+    f.save(s, 'dated-' + ++n);
+    const view = f.inspect();
+    assert.equal(view.status, 'BLOCKED', JSON.stringify(patch));
+    assert(view.issues.includes('TIME'));
+    assert.throws(() => f.bind(view), { code: 'ALLOCATION_REVIEW_REQUIRED' });
+  }
+  assert.equal(f.store.list('strategyAllocationReview').length, 0);
+  assert.equal(f.calls.submit, 0);
+});
+
+test('funding checks the age of every position again after a review and before use', async (t) => {
+  const f = setup(t);
+  const s = fundingSnapshot();
+  s.data.positions[1].asOf = new Date(Date.parse(instant) - 86399000).toISOString();
+  f.save(s);
+  const row = await f.prepare();
+  f.bind();
+  const card = f.humanReview(row);
   f.advance(2000);
   await assert.rejects(f.confirm(card), { code: 'ALLOCATION_REVIEW_REQUIRED' });
   assert.equal(f.calls.submit, 0);
