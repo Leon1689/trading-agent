@@ -51,3 +51,8 @@ Keep runtime data outside the source checkout and back it up before migration. T
 ## Personal assistant integration (3.5)
 
 See [personal assistant design](personal-assistant.md) for the complete module graph, data structures, operation scopes, workflow and remaining gaps. The additions reuse the existing runtime, ledger and human-confirmed IBKR paper gateway.
+
+
+## 仿真与实际策略记录
+
+对话区打开策略研究榜单，再展开“导入仿真或实际记录”。粘贴绑定现有固定策略版本的记录JSON，先预览再确认；分类切换后刷新查看详情。实际记录另需“券商只读”范围，导入不会连接券商。未知现金流不显示未经调整的收益，止日持仓缺失不借用旧值。详见[记录格式](strategy-records.md)。

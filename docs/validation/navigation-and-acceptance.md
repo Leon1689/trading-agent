@@ -1,0 +1,17 @@
+# Navigation and acceptance protocol validation
+
+2026-12-06 · design v45 · S082. Empty local instance, no provider/broker connection.
+
+## Default navigation and acceptance protocol (2026-12-06, S082)
+
+Arena previously appeared only after a chat record existed, even though its data and permission needs do not depend on creating a conversation. It now belongs to the always-mounted research workspace. The workspace remains keyed by conversation/account/scopes, so changing context still unmounts private views. The Arena scope gate and human research behavior are unchanged; opening a navigation entry does not grant permission or run a task.
+
+An empty real Hono/React instance now exposes exactly three primary navigation buttons with conversation selected initially. Browser verification reaches research, strategy, backtest and prediction forms, Arena and settings without creating a conversation. Arena refuses private content without portfolio scope, exposes its form after explicit selection, and returns to the permission notice on revocation. Holdings presents the unconfigured account state, and inbox loads its own view. Keyboard activation works at 390px with no horizontal overflow. No task/turn or legacy-operation request occurred; the isolated business database remains empty with zero operation audit records. This proves navigation and permission presentation, not external data quality or all feature journeys.
+
+936 full tests and 76 focused render/design-checker tests pass; strict checks cover 349 TypeScript files with zero whole-service injections, and the 210-module Vite build passes. The added regression catches Arena disappearing from a fresh research workspace. Existing checker tests cover all 114 IDs, non-VERIFIED states, required implementation and verification evidence, stale hashes, unsafe paths, invalid flags and exit-code behavior. Complete fixtures prove declaration integrity only; they do not represent this project's completion.
+
+U02 is VERIFIED for its stated primary/secondary navigation acceptance. G07 is VERIFIED for the implemented development protocol, current start/end audits and tested completion gate. Its previous IN_PROGRESS note conflated verifying this protocol with guaranteeing all future agent behavior. No acceptance wording is weakened: every subsequent development task must still perform the audit, and the checker does not replace behavioral or external verification. No background rewriting automation is created. The real complete gate remains exit 1 while requirements are incomplete.
+
+The current architecture and technical design are rewritten as coherent present-state documents, replacing accumulated phase descriptions with an owner/dependency map, concrete interfaces and explicit remaining debt. Old documents are preserved in S082 before-snapshots, and phase validation records remain. Diagram markers distinguish reused native capability, added trading functions, changed integration and incomplete work; the remaining JS host is explicitly shown.
+
+Status is 34 VERIFIED / 60 IN_PROGRESS / 20 TODO, 80 incomplete. All original 114 acceptance conditions, 29 trace rows, 70 BOBBY capabilities and 122 compatibility operations remain. Ten trading tasks, native Pi abilities, independent permissions, READ_ONLY defaults, per-action PAPER human confirmation and the refusal of LIVE remain intact. Complete BOBBY journeys, remaining TypeScript migration and real external/OS integration still require work.

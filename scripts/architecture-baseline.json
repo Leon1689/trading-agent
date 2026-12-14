@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "description": "Temporary upper bounds for whole-service injection in the legacy packages/trading JavaScript files. New entries or raised bounds require an explicit architecture review; this file is never regenerated automatically.",
+  "legacyWholeServiceInjection": {}
+}

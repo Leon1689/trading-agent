@@ -1,0 +1,58 @@
+# trading agent · 云端开发交接
+
+2026-12-14 更新，基于设计 `2026-12-14.v225`。**114 项中 98 项已验收，16 项未验收**。最初的 52 项中已有 36 项通过验收。非 BOBBY 的 G05、G08 优先。另有 14 项 BOBBY 功能已实现，仍缺完整验收。此页是交接快照，每次接手都从[需求矩阵](agent-requirements.json)复核。
+
+## 新对话可以直接发送
+
+> 继续开发 trading agent。先读仓库根目录 AGENTS.md、agent.md、docs/cloud-handoff.md、docs/agent-design.md 和 docs/agent-requirements.json。核对工作分支、HEAD 和最新进度，先跑 npm run check:design。优先补齐非 BOBBY 的 G05、G08，随后按依赖处理其余未验收项。缺少授权的外部联调保持未验收，先做无需账户或设备的工作。全程使用隔离测试目录，保留本人逐笔确认和只读权限边界。不要读取个人密钥、接入实盘、发出订单或自行批准交易。收尾给出实际通过数、失败原因、剩余 ID 和证据。
+
+## 从干净的工作区开始
+
+仓库为 [Leon1689/trading-agent](https://github.com/Leon1689/trading-agent)，默认分支 `main`。先进入包含 `package.json` 和 `AGENTS.md` 的仓库根目录。云端工作区可能来自较早的环境快照。先检查是否已有改动，保留其他人的工作。清洁的旧版 main 可通过 `git pull --ff-only origin main` 同步。不要为追赶远端而丢弃本地修改。
+
+```bash
+git status --short --branch
+git log -1 --oneline
+bash scripts/cloud-setup.sh
+bash scripts/cloud-setup.sh -- npm run check
+bash scripts/cloud-setup.sh -- npm run check:publication
+```
+
+- 安装脚本适合干净检出。它会按锁文件重建依赖并构建前端，执行设计审计、隔离启动、迁移和重启检查。项目使用 `.nvmrc` 指定的 Node.js 26.11.1。Linux x64 和 arm64 缺少该版本时，脚本使用 npm 注册表中经 SHA-512 核验的运行时包，限于个人缓存目录。需有 Bash、curl、OpenSSL 和 GNU tar。已有依赖时可用 `bash scripts/cloud-setup.sh -- <命令>` 复用运行时。
+- 程序运行时不依赖个人知识库。只需使用仓库内的[设计镜像](agent-design.md)、[工程约定](../agent.md)、[功能对照](bobby-coverage.md)、[功能入口](feature-paths.md)及各项证据。不要将个人配置、数据库、会话、密钥或私有原始资料加入仓库。
+- Linux 可做代码开发、构建和适用的自动化测试。当前本机文件、Shell、原生进程和部分 PDF 隔离使用 macOS 的 `sandbox-exec`。完整验收在 macOS 上还需 ripgrep 和 fd。保留 macOS 全量回归，不得启用无沙箱回退。平台限制、未运行、失败和通过应分开记录。
+- 如需启动应用，请按[使用指南](workbench-usage.md)使用独立目录和合成数据。不要把带有认证信息的启动地址、券商接口或私人目录暴露到公开网络。
+
+## 优先处理的 2 项
+
+| ID | 状态与目标 | 下一步与证据 |
+| --- | --- | --- |
+| G05 | BLOCKED · 真实行为验收 | 补齐各真实部署、获准行情与券商环境的关键路径及失败反例。已有[本机真实模型与合成订单](validation/local-model-order-review.md)、[历史行情演示](validation/historical-us-options.md)和[多券商受控测试](validation/broker-probe-coverage.md)。按来源分别验收。 |
+| G08 | BLOCKED · 可复现运行与完整完成门槛 | 持续复验[干净安装与迁移](validation/clean-bootstrap-journeys.md)、构建、启动、全量行为及严格完成检查。依赖其余要求通过，不能先行勾选。 |
+
+## 仍需完整验收的 14 项 BOBBY 功能
+
+下表均为 `IMPLEMENTED`。所列链接记录当前已有证据。外部数据、个人操作和设备实测须另有对应授权。
+
+| ID | 功能 | 验收缺口与当前证据 |
+| --- | --- | --- |
+| F13 | [账户与交易查询](validation/account-environment-and-balances.md) | 逐账户核对现金、可用资金、持仓、委托、成交与来源时间。 |
+| F14 | [期权候选与报价](validation/historical-us-options.md) | 用获准行情验证到期、期限、数量和流动性过滤、精确合约及有效时点。 |
+| F15 | [供应商期权指标](validation/historical-us-options.md) | 核实 IV、Greeks、OI 的来源、单位、倍率和时点。推导值和未知项必须标明。 |
+| F31 | [通知中心](validation/notification-channel-delivery.md) | 核验实际操作系统展示、远端设备送达、撤权、超时与隐私。 |
+| F32 | [对话拟单与人工确认](validation/local-model-order-review.md) | 待本人在独立授权的 IBKR PAPER 环境逐笔操作，验证受理、回报与对账。 |
+| F34 | [条件单及复杂订单](validation/conditional-capability-and-leg-review.md) | 逐种核对券商条件、止盈止损、OCO、多腿和触发范围。不能证明支持时明确阻断。 |
+| F35 | [交易动作及换汇](validation/paper-fx-conversion.md) | 核对 PAPER 订单全生命周期、改单、换汇、资金和结算。LIVE 继续拒绝。 |
+| F46 | [移动端与语音](validation/mobile-voice.md) | 实机核验安装、权限、录音转写、人工校对与朗读。语音不提供审批。 |
+| F52 | [策略监控与名额](validation/strategy-paper-evidence.md) | 在获准 PAPER 环境验证暂停、恢复、结束、重启及配额，不自动发单。 |
+| F56 | [多券商接入](validation/broker-probe-coverage.md) | 逐家验证 IBKR、RockFlow、moomoo、Webull 的地区、许可、可用能力和错误。 |
+| F57 | [多账户选择](validation/account-environment-and-balances.md) | 核实不同账户身份及只读和执行能力，验证切换使旧审批失效。 |
+| F61 | [策略与收益历史](validation/strategy-history-and-reconciliation.md) | 使用经授权且可核对的真实记录验证 30 天与创建以来视图，分别核对收益、回撤、持仓和交易。 |
+| F66 | [策略资金与暂停线](validation/paper-funding-review.md) | 对照实际 PAPER 账户资金、费用、净值、挂单、暂停线和模拟差异，保留实盘限制。 |
+| F70 | [全策略执行限制](validation/execution-account-protection.md) | 核验真实 PAPER 数据下的仓位、资金、止损、频率、并发、失联、重启及对账。 |
+
+## 收尾判定
+
+1. 确认 114 条原验收条件、29 条追溯、70 项 BOBBY 对照仍完整。更新受影响的实现和行为证据及哈希，不得把已实现直接记为验收通过。
+2. 运行 `npm run check:design`、`npm run check`、`npm run build:web`、`npm run check:startup`、`npm test`、所需浏览器检查和 `npm run check:complete`。云端平台受限时保留失败记录，并补做相应平台验证。
+3. S264 基线在 macOS 上通过 1,923 项专项及 2,812 项全量测试。严格检查仍退出 1。只有实际行为证据完整、114 项均通过且严格检查退出 0，才能宣布全部完成。请在交接中写明版本、变更、命令结果和剩余 ID，供本地知识库同步。

@@ -1,0 +1,332 @@
+%% S167: current implementation; detailed diagnostics and owner contracts in diagnostic-contracts.md.
+  UI --> CorrectionReversal["新增 最近更正撤销预览<br/>原因 / 来源 / 本人确认"]
+  CorrectionReversal --> LedgerRevisionCheck["新增 原事件与完整状态核对<br/>最新版本 / 原预览摘要"]
+  LedgerRevisionCheck --> LedgerTransaction["复用 ledger/history/outbox<br/>新增 撤销引用 / 不删旧证据"]
+
+  BrokerRouter --> RockflowRead["RockFlow 仅单个模拟账户<br/>身份前后复查 / 只输出映射字段"]
+  RockflowRead --> RockflowMcp["独立 MCP 传输<br/>三项只读工具 / 摘要核对 / 无注册和写入"]
+  BrokerRouter --> WebullRead["新增 Webull固定签名GET<br/>显式端点 / 账户白名单 / 未知估值"]
+  WebullRead --> ReadTransport["复用 排队与限额<br/>新增 排队后签名 / 密钥不发送"]
+
+  UI --> BrokerInfo["新增 四券商能力说明<br/>配置不等于连接 / 地区权限未验证"]
+  HTTP --> BrokerGate["复用 全部broker读取持久门控<br/>人类连接 / 断开 / 配置指纹"]
+  BrokerGate --> BrokerRouter["新增 明确账户白名单路由<br/>IBKR身份保持 / MOOMOO前缀"]
+  BrokerRouter --> MoomooRead["新增 moomoo固定GET<br/>账户uint64文本 / 持仓 / 原币现金"]
+
+  UI --> ExposureUI["新增 固定材料敞口研究<br/>明确身份 / FX时点 / 未核实来源"]
+  ExposureUI --> HTTP
+  HTTP --> ExposureUse["新增 组合敞口用例<br/>portfolio + compute / 报告守恒"]
+  ExposureUse --> ExposureDomain["新增 BigInt底层聚合<br/>一层ETF / 缺项 / 精确门槛"]
+
+  UI --> OptionCandidates["新增 期权来源页筛选<br/>明确条件 / 续查 / 缺项"]
+  OptionCandidates --> HTTP
+  HTTP --> OptionScreenUse["新增 有界分页与来源核对<br/>market + compute / 30秒"]
+  OptionScreenUse --> OptionScreenDomain["新增 精确价差与OI排序<br/>BigInt / 不推断交易权限"]
+
+  UI --> RollTracking["新增 人工滚动双腿关联<br/>独立观测 / 当前版本 / 未过账"]
+  RollTracking --> HTTP
+  HTTP --> RollUse["新增 WheelRollService<br/>固定关联 / 来源变化 / 重新核对"]
+  RollUse --> RollDomain["新增 独立腿数量与情景费用<br/>部分成交 / 取消 / BigInt"]
+  RollUse --> Repo
+
+  UI --> HoldingsContributionUI["新增 本人收益材料<br/>固定简报 / 独立版本 / 未验证标记"]
+  HoldingsContributionUI --> HTTP
+  HTTP --> HoldingsContributionUse["新增 来源绑定服务<br/>账户scope / 报告与快照版本 / 取消"]
+  HoldingsContributionUse --> HoldingsContributionDomain["新增 精确分币种归因<br/>已知合计 / 未知 / 漏列 / 差额"]
+  HoldingsContributionUse --> Repo
+
+  Reads --> PredictionWindowRead["新增 预测价格窗口读取<br/>token身份 / 固定as_of / 有界取消"]
+  PredictionWindowRead --> PredictionWindowContract["新增 时点证据契约<br/>请求边界 / 实际观察 / 聚合精度"]
+  PredictionWindowContract --> PredictionWindowDomain["新增 24h请求窗口pp计算<br/>同窗口比较 / 300秒最大滞后"]
+  PredictionWindowDomain --> UI
+
+flowchart TB
+  UI --> ResolutionUI["人工成交裁决 / 原版本预览 / 本人确认 / 撤销"]
+  ResolutionUI --> ResolutionAPI["Human具名路由 / scope / 会话 / CSRF"]
+  ResolutionAPI --> ResolutionUse["版本摘要时效复核 / 事件-head-消费同事务"]
+  ResolutionUse --> ResolutionReport["仅新报告投影 / 人工依据 / 原证据保留"]
+  UI --> LanguageUI["新增 三语静态文案<br/>context / 764条类型字典 / 语音通知与订单 / 单次参数 / 原值保留"]
+  LanguageUI --> HTTP
+  Jobs --> ResponseLanguage["新增 每轮固定语言偏好<br/>原文历史和权限保留"]
+  ResponseLanguage --> NativeHost
+  UI --> DeliveryUI["新增 实际交割人工复核<br/>来源 / N-P-Q-C / 股票现金影响 / 双确认"]
+  DeliveryUI --> DeliveryAPI["新增 交割具名HTTP<br/>独立scope / 当前账户绑定锁"]
+  DeliveryAPI --> LedgerUse
+  LedgerUse --> DeliveryAudit["新增 交割事务审计<br/>完整摘要 / 状态历史outbox / 幂等投影"]
+  DeliveryAudit --> Events
+  UI --> BrokerReadControl["新增 IBKR只读连接控制<br/>状态 / 白名单检查 / 人工连接断开"]
+  BrokerReadControl --> HTTP
+  Reads -- "broker.*" --> ReadGate["新增 持久只读策略<br/>单调版本 / 旧响应拒绝 / 重启保持"]
+  ReadGate --> Repo
+  ReadGate --> Transport
+  LedgerPrecision["修改 账本精度边界<br/>严格整数分 / 精确汇总 / 写入前拒绝"] --> Domain
+  UI --> PersonalFields["新增 个人字段预览<br/>选择 / 导出 / 版本核对 / 人工清除"]
+  PersonalFields --> HTTP
+  U["用户"] --> UI["修改 React + Vite<br/>对话 · 持仓简报 · 收件箱"]
+  UI --> Secondary["新增 二级研究入口<br/>研究 / 策略 / 回测 / Arena / 预测 / 设置"]
+  Secondary --> SecurityViews["新增 证券资料视图<br/>价格 / 财务 / 新闻 · 独立报价时点"]
+  SecurityViews --> Chart["修改 共享交互图表<br/>指标 / 区间 / 放大 / 表 / CSV"]
+  Chart --> Projection["新增 财务原记录投影<br/>币种周期隔离 / 重复期末缺值 / 披露出处"]
+  UI --> DraftEditor["新增 草案差异复核<br/>精确字段 / 清空 / 输入变化失效"]
+  DraftEditor --> DraftPatch["修改 固定PATCH及订单应用<br/>同一字段合并 / 合约重核 / 版本校验"]
+  DraftPatch --> EditEvidence["新增 服务器最近差异<br/>同事务 / 预览与审批作废 / 不提交"]
+  UI --> PredictionContext["新增 预测结果引用与追问<br/>平台/ID/结果标签 / 草稿转交"]
+  PredictionContext --> PredictionTask["修改 research_prediction<br/>详情前核对 / 盘口后核对 / 不下注"]
+  UI --> CapabilityReport["新增 严格适配能力说明<br/>配置≠连接验证≠执行授权"]
+  CapabilityReport --> AdapterScopes["复用 六个独立适配范围<br/>只读数据 / PAPER人工确认 / 不探测"]
+  UI --> WheelEvidence["新增 Wheel时点与决策证据<br/>失败+未知 / 输入情景 / 不操作 / 人工状态"]
+  WheelEvidence --> WheelTTL["修改 明确TTL与费用<br/>服务器时钟 / 确认事务重新核对"]
+  UI --> TransactionBoundary["修改 同步事务与仓储一致性<br/>拒绝异步 / 原状态+版本+事件摘要核对"]
+  TransactionBoundary --> DurableEvents["复用 账本history+outbox / 审批消耗<br/>跨库幂等投影 / 网络在事务外"]
+  HTTP --> TaskDiagnostics["新增 任务诊断<br/>服务器trace / 预执行taskId / 账户环境证据"]
+  TaskDiagnostics --> TaskAudit["修改 task.start/end审计与结果卡<br/>来源元数据不授予执行 / 缺项不猜测"]
+  HTTP --> ChatTrace["修改 聊天原请求关联<br/>持久job / ChatTurn / Pi工具binding"]
+  ChatTrace --> ChatReplay["新增 轮次诊断与作用域读取<br/>重连不重跑 / task结果与事件同trace"]
+  HTTP --> AccountSelection["新增 浏览器账户选择服务<br/>单调版本 / 并发校验 / 撤销信号"]
+  AccountSelection --> SelectionGuard["修改 人工确认卡绑定<br/>切换失效 / 迟到拒绝 / 未知不重发"]
+  UI --> ResourceReview["新增 账户订单变化核对<br/>固定版本 / 同事务重读 / 旧卡失效"]
+  ResourceReview --> Orders
+  Domain --> CashReserves["修改 CSP现金口径<br/>已有Put逐项预留 / 同币种 / 一次费用缓冲"]
+  CashReserves --> UI
+  UI --> HTTP["修改 Hono显式路由<br/>人类会话 / Origin / CSRF / zod"]
+  subgraph Agent["复用 Pi原生能力；两种入口隔离运行"]
+    Jobs["新增 ChatJob / ChatTurn<br/>持久任务 / 取消 / 恢复读取"] --> NativeHost["修改 TS原生会话编排<br/>schema语义脱敏 / 协议校验 / SDK装配"]
+    NativeHost --> WebPi["复用 Web AgentSession<br/>SessionManager / Core / ModelRuntime"]
+    CLI["保留 官方原生入口<br/>TUI / Print / JSON / RPC"] --> NativeLaunch["修改 TS启动计划<br/>目录 / 设置 / scope / 网络 / 环境"]
+    NativeLaunch --> NativeProcess["修改 TS进程与IPC编排<br/>错误与关闭 / 清理代理 / 取消工具"]
+    NativeProcess --> NativePi["保留 独立原生进程<br/>扩展 / MCP / 技能 / 模板 / 原生命令"]
+    WebPi --> Guards["修改 TS运行支撑<br/>轮次校验 / 生命周期 / 模型流 / 工具桥 / 历史 / 事件"]
+    WebPi <--> JSONL["复用 官方JSONL树<br/>恢复 / 分支 / 导出 / 压缩"]
+    NativePi <--> NativeDir["保留 独立原生目录<br/>会话 / 资源 / 模型认证"]
+    Config["修改 显式配置与资源目录<br/>官方设置 / 发现 / 重试 / 思考"] --> WebPi
+    Config --> NativePi
+  end
+  ApiComposition["修改 TS API能力组装<br/>7组窄端口 / 审批端口单独绑定"] -. "组装" .-> HTTP
+  ConfigLoad["修改 TS应用配置装载<br/>原始键/层校验 · 明确浅合并"] -. "验证" .-> Config
+  CliHost["修改 TS命令行流程<br/>命令联合 / scope / 输出 / 退出清理"] -. "启动" .-> Standalone
+  CliHost -. "serve" .-> ApiHost
+  CliHost -. "native" .-> NativeLaunch
+  Standalone["修改 TS独立应用启动<br/>真实目录 / 配置 / 具名工厂 / 投影"] -. "装配" .-> Resources
+  Standalone -. "加载" .-> ConfigLoad
+  ConfigLoad -. "先于资源取得" .-> Resources
+  Resources["修改 TS运行时资源归属<br/>失败清理 / 共享关闭 / 逆序等待"] -. "持有资源" .-> ApiHost
+  ApiHost["修改 TS HTTP宿主<br/>资源快照 / 串行维护 / 关闭等待"] -. "启动与关闭" .-> HTTP
+  HTTP --> Jobs
+  NativePi --> ChildIPC["修改 TS子进程桥<br/>消息校验 / 取消 / 断线 / 历史scope"]
+  ChildIPC --> IPC["复用 TS父进程交易桥<br/>取消 / 预算 / 迟到结果隔离"]
+  Guards --> Registry["修改 唯一10交易任务registry<br/>原生基础工具另计；无确认/提交工具"]
+  IPC --> Registry
+  HTTP --> Registry
+  WebPi --> Builtins["保留 官方基础工具<br/>read / bash / edit / write 等8种定义"]
+  NativePi --> Builtins
+  Builtins --> Permissions["修改 独立权限与进程沙箱<br/>文件读 / 文件写 / Shell / 资源 / 网络"]
+  NativePi --> Proxy["修改 原生网络代理<br/>独立目标授权 / 排除券商执行目标"]
+  subgraph Trading["新增交易应用层与纯领域层"]
+    Tasks["修改 8类任务用例<br/>研究 / Wheel / 策略 / 回测 / 拟单 / 对账 / 预测 / 简报"]
+    Domain["修改 纯TS计算与规则<br/>Greeks / IV / N P Q C / CSP / 风险 / 回测"]
+    Workspace["新增 私人研究服务<br/>资料 / 收藏 / 记忆 / Arena / 搜索 / 分享"]
+    Monitor["修改 后台监控<br/>服务各自并发/事务/恢复边界<br/>并非全部拥有跨进程租约"]
+    Notices["新增 通知服务<br/>筛选 / 隐私 / 保留预览 / 归档 / 恢复"]
+    Tasks --> Domain
+    Workspace --> Domain
+    Monitor --> Drafts["仅提醒或草案<br/>不拥有确认提交端口"]
+  end
+  DomainChecks["新增 领域依赖与环境守卫<br/>静态环境I/O守卫 / 冻结输入 / 三时区复算"] -. "开发验收；非运行调用" .-> Domain
+  Orders --> Domain
+  Tasks --> OptionMetrics["新增 供应商期权指标<br/>原生单位 / 分离时点 / OI身份核对 / 分页"]
+  OptionMetrics --> UI
+  Transport -. "可选只读GET；独立凭据引用" .-> OIMetadata["新增 合约资料来源<br/>固定Alpaca Paper资料路径；无订单权限"]
+  Tasks --> Consolidation["新增 多账户固定快照汇总<br/>来源/时点/环境兼容 · 白名单回收 · 分户保留"]
+  Consolidation --> UI
+  Tasks --> Concentration["新增 持仓集中度视图<br/>单币种绝对市值 / 完整性 / 未穿透"]
+  Concentration --> UI
+  Domain --> Rebalance["新增 再平衡研究视图<br/>显式输入 / 守恒校验 / 无订单副作用"]
+  Rebalance --> UI
+  Domain --> Allocation["新增 研究组合预算分配<br/>精确金额 / 缺参与冲突 / 权重卡"]
+  Allocation --> UI
+  Domain --> BacktestView["新增 回测数据与交易明细<br/>声明来源 / 时点假设 / 全部CSV导出"]
+  BacktestView --> UI
+  Tasks --> Activity["新增 预测热度与异动投影<br/>当前页 / 结果身份 / 24h / pp / 未知单位"]
+  Activity --> UI
+  Registry --> Tasks
+  HTTP --> PdfImport["新增 PDF资料导入<br/>原字节 / SHA / 页码 / 错误信息"]
+  PdfImport --> PdfParser["新增 隔离文字解析<br/>无网络/写入/凭据 · 有界/可取消"]
+  PdfImport --> Workspace
+  HTTP --> Monitor
+  HTTP --> Notices
+  Notices --> Desktop["新增 显式桌面提醒<br/>仅身份只读feed / 通用消息 / 页面内"]
+  subgraph Execution["保留 独立人类执行边界"]
+    Human["人点击 Human in the loop<br/>固定订单版本 / 一次性challenge / TTL"] --> Orders["修改 OrderApplication<br/>联合状态 / 幂等 / 未知先对账"]
+    Orders --> Paper["修改 IBKR PAPER适配<br/>DU白名单 / 固定端点 / 写入不盲重试"]
+    Local["修改 本地模拟服务<br/>独立审批 / 现金和股份预留"]
+  end
+  HTTP --> Human
+  HTTP --> Local
+  Tasks --> Intent["未提交订单草案"]
+  Intent -. "人在收件箱重新核对" .-> Human
+  subgraph Persistence["复用持久数据；新增仓储与一致性边界"]
+    Repo["修改 TS仓储端口<br/>JSON边界 / 乐观版本 / 同库事务与审计"] --> DB[("业务SQLite")]
+    LedgerUse["修改 TS账本应用与纯领域<br/>命令联合 / N P Q / 行权 / 导入 / 撤销"] --> LedgerRepo["修改 TS账本repository<br/>存储校验 / 原元数据 / 原子事务"]
+    LedgerRepo --> Ledger[("复用原账本SQLite")] --> Outbox["新增outbox与幂等投影<br/>跨库最终一致 / 可重放"]
+    Outbox --> DB
+    DB --> Events["新增有序业务事件<br/>scope校验 / 只读SSE回放 / 结果卡"]
+  end
+  LedgerUse --> OpeningCoverage["新增 期初覆盖检查<br/>显式截止与来源 / 重叠拒绝 / 旧数据未知"]
+  OpeningCoverage --> UI
+  Tasks --> LedgerUse
+  HTTP --> LedgerUse
+  Tasks --> Repo
+  Workspace --> Repo
+  Notices --> Repo
+  Orders --> Repo
+  Local --> Repo
+  Events --> ViewState["修改 同步校验与呈现投影<br/>成功后推进游标 / 文本按帧 / 关键事件立即"] --> UI
+  Tasks --> Reads["修改只读provider ports<br/>账户 / 行情 / 财报 / 预测 / 单位与时点"]
+  Reads -- "market / predict" --> Transport["修改固定主机GET传输<br/>限额 / 超时 / 取消 / zod / 脱敏"]
+  Transport -. "配置与真实联调待完成" .-> External["未验收 外部行情与券商只读数据"]
+  Paper -. "真实模拟环境未联调" .-> Broker["未验收 IBKR PAPER<br/>LIVE未授权"]
+  CompatRunner["修改 TS兼容模型运行器<br/>完整输入 / AgentCore / 工具结果"] --> Guards
+  CompatRunner -. "旧API；不替换主会话" .-> Registry
+  Legacy["保留旧客户端兼容入口"] --> Compatibility["修改 TS兼容组装与边界<br/>13组 / 122操作；不作为模型工具表"]
+  Compatibility --> Workspace
+  ExecutionHost["修改 TS订单与模拟宿主<br/>同一旧类导出 / 具名应用端口"] -. "组装" .-> Orders
+  ExecutionHost -. "组装" .-> Local
+  TradingHost -. "创建" .-> ExecutionHost
+  TaskFactory["修改 TS任务工厂与共享契约<br/>只读/拟单端口 / ToolDefinition / Result"] -. "组装" .-> Registry
+  TaskFactory -. "组装" .-> Tasks
+  TradingHost -. "调用" .-> TaskFactory
+  TradingHost["修改 TS交易宿主<br/>具名工厂 / scope守卫 / 资源关闭"] -. "组装" .-> BusinessComposition
+  BusinessComposition["修改 TS业务组装三组<br/>研究与账户 / 工作区监控 / 会话任务"] -. "窄端口" .-> Tasks
+  BusinessComposition -. "窄端口" .-> Workspace
+  BusinessComposition -. "窄端口" .-> Jobs
+  Composition["保留 JS兼容/路径/进程绑定<br/>显式边界与退出计划"] -. "只装配窄端口" .-> Tasks
+  ConversationStrategies["新增 本会话关联策略<br/>来源版本 / 当前版本 / 实际监控状态"] --> UI
+  Repo --> ConversationStrategies
+  NativeExtension["修改 TS可选Pi扩展<br/>元数据分离 / 历史守卫 / 等待清理"] -.-> Registry
+  DailyBrief["新增 每日简报日历调度<br/>时区 / DST / 漏跑合并 / 固定快照"] --> Jobs
+  DailyBrief --> Repo
+  ReportRead["修改 简报只读入口<br/>当前账户授权 / 来源scope / 明确缺收益归因"] --> UI
+  Repo --> ReportRead
+  HTTP --> BudgetConfig["新增 人工账户分配额度<br/>版本 / 暂停 / 金额 / 股数 / 频率"]
+  BudgetConfig --> Repo
+  Orders --> BudgetGuard["新增 提交事务内额度复核<br/>原子占用 / 政策版本 / 重启保留"]
+  BudgetGuard --> Domain
+  BudgetGuard --> Repo
+  DataCLI["新增 离线备份/验证/恢复<br/>全根 / 哈希 / 版本 / 金额和事件键"] --> DataCopies["新增 全新目录发布<br/>原数据保留 / 不启动应用"]
+  Standalone --> HomeLock["新增 运行/维护互斥锁"]
+  DataCLI --> HomeLock
+  DataCLI -. "仅离线读取" .-> DB
+  DataCLI -. "仅离线读取" .-> Ledger
+  DataCLI -. "保留Web会话原字节" .-> JSONL
+  DataCLI -. "修改 纳入默认home-pi同级原生根" .-> NativeDir
+  HTTP --> FundingPlan["新增 跨策略资金计划<br/>单账户 / 固定版本 / 权重 / 暂停线"]
+  FundingPlan --> AllocationDomain["新增 整数分资金计算<br/>合并标的 / 当前现金 / 显式义务声明"]
+  FundingPlan --> Repo
+  Monitor --> FundingPlan
+  FundingPlan --> FundingReport["新增 到期核对清单<br/>同库去重 / 通知 / 版本 / 快照时点"]
+  FundingReport --> UI
+  UI -- "逐项转交；不审批" --> FundingDraft["新增 快照草稿去重"] --> Drafts
+  AllocationDomain -. "未实现 混合资产及券商实际占用" .-> External
+  UI --> Opportunities["新增 市场机会卡<br/>来源 / 时点 / 未知延迟"]
+  Opportunities --> ResearchContinuation["复用 研究任务与来源策略草案<br/>仅追加问题 / 显式预览保存"]
+  ResearchContinuation --> Tasks
+  Jobs --> Checkpoint["新增 显示快照与事件同事务<br/>有界 / 原scope / 完整性标记"]
+  Checkpoint --> Repo
+  Checkpoint -- "裁剪后只读恢复；不重跑" --> UI
+  UI --> Voice["新增 语音文字复核 / 选定消息朗读<br/>本次许可 / 取消 / 不自动发送"]
+  UI --> PWA["新增 显式PWA静态缓存<br/>保留登录 / 排除API / 可清除"]
+  Voice -. "未验收 实际设备与麦克风" .-> External
+  Secondary --> Revision["新增 策略修订与归档导航<br/>原值 / 差异预览 / expectedVersion / 不可变版本"]
+  Revision --> Registry
+  Secondary --> RuleReplay["新增 固定版本回测流程<br/>显式数据 / 资金费用 / 曲线与模拟成交 / 保存"]
+  RuleReplay --> Registry
+  Revision -. "复用 原版本订单 / 成交 / 回测" .-> Repo
+  RuleReplay -. "未验收 真实来源核验" .-> External
+  Secondary --> Overview["新增 市场总览<br/>交易时段 / 指数 / 利率 / 独立时点与延迟"]
+  Overview --> Registry
+  Tasks --> OverviewRead["新增 FMP总览适配<br/>固定GET / 逐来源失败 / 范围与身份校验"]
+  OverviewRead --> Transport
+  OverviewRead -. "未验收 真实订阅 / 单位 / 延迟" .-> External
+  UI --> WheelBrief["新增 Wheel分户简报<br/>N/P/Q/C、券商成本、短期权与到期、缺项"]
+  WheelBrief --> Tasks
+  Tasks --> WheelProjection["新增 只读领域投影<br/>账户归属、定点计算、覆盖与预留未知保护"]
+  WheelBrief --> WheelJump["新增 固定快照CC/CSP研究<br/>计算/行情分别授权，不提交订单"]
+  WheelJump --> Tasks
+  UI --> ReconUI["新增 收件箱对账工作区<br/>固定快照 / 差异 / 未决 / 导出 / 人工复核"]
+  ReconUI --> ReconAPI["新增 具名Hono对账路由<br/>账户 / 版本 / scope / CSRF"]
+  ReconAPI --> ReconService["复用 对账应用服务<br/>只写报告与复核，不写账本或订单"]
+  Revision --> Timing["修改 固定版本时间策略<br/>日/周、时区、下一开盘/收盘、独立每日风险"]
+  Timing --> RuleReplay
+  Secondary --> DelayedMonitor["修改 人工监控时间配置<br/>轮询 / 收盘后等待 / 重启去重 / 仅拟单"]
+  DelayedMonitor --> Monitor
+  Secondary --> ResearchFollow["新增 私有分享与比例跟踪<br/>字段白名单 / 固定源版本 / 精确金额 / 私有报告"]
+  HTTP --> ResearchFollow
+  ResearchFollow --> Repo
+  ResearchFollow -- "仅缺参草稿；无确认/提交" --> Intent
+  UI --> ReportExport["新增 三格式报告导出与回读<br/>固定当前结果 / 无损比对 / 本地文件核对 / 撤权清理"]
+  UI --> MarketAlerts["修改 股票/新闻/预测提醒<br/>显式币种和时区 / 当前页去重 / 本地通知 / 无订单权限"]
+  UI --> OpeningEditor["新增 期初范围人工编辑<br/>差异预览 / 版本与摘要复核 / 不改N-P-Q"]
+  OpeningEditor --> OpeningAPI["新增 人类范围预览/保存路由<br/>会话 / CSRF / 严格输入"]
+  OpeningAPI --> OpeningService["新增 窄范围编辑用例<br/>安全错误 / 严格输出"]
+  OpeningService --> LedgerUse
+  UI --> CashEvidence["新增 声明现金流核对<br/>CSV / 定点计算 / 全部冲突观测 / 不过账"]
+  CashEvidence --> ReconAPI
+  ReconService --> CashDomain["新增 现金核对纯领域<br/>1e-8整数 / ID去重 / 未决保护"]
+  ReconService --> Repo
+  Readability["修改 显式返回契约与可读性检查<br/>SDK / 窄端口 / 领域报表 · lint / format"] -. "开发检查；不授予运行权限" .-> Tasks
+  UI --> Corrections["新增 人工账本更正<br/>原值 / 差异 / 原因与来源 / 独立许可"]
+  Corrections --> CorrectionAPI["新增 具名人类接口<br/>只读上下文 / 固定预览 / 人工保存"]
+  CorrectionAPI --> LedgerUse
+  LedgerUse --> CorrectionAudit["修改 不可变更正审计<br/>状态 / history / outbox同事务"]
+  CorrectionAudit --> Events
+  UI --> ObservationUI["新增 跨快照成交证据<br/>声明范围 / 原版本 / 冲突 / 出处"]
+  ObservationUI --> ObservationUse["新增 窄观测用例<br/>稳定键 / 去重 / 缺项 / 冲突汇总排除"]
+  ObservationUse --> ObservationStore["新增 观测登记 + 固定报告 + 通知<br/>同事务 / 不过账 / 不下单"]
+  subgraph Governance["开发流程；不是应用运行时自动重写"]
+    Design["保留 114要求 / 70 BOBBY / 29原文追溯"] --> Audit["修改 开始与收尾全量审计<br/>证据hash / 行为测试 / 知识库同步"]
+    Audit --> Gate["整体完成门槛<br/>全部VERIFIED且check:complete为0"]
+  end
+  Missing["未完成 49项完整验收<br/>个人功能 / 浏览器 / 真实外部联调"] -.-> Gate
+  LegacyHost["修改 TS可选旧宿主<br/>任务注册 / 有界HTTP / 关闭等待"] -. "旧HTTP；独立认证" .-> Compatibility
+  LegacyHost -. "同一任务定义" .-> Registry
+  LegacyHost -. "kind权限 / 事务" .-> Repo
+  classDef reused fill:#e8f0ff,stroke:#3975d5,color:#15345c
+  classDef added fill:#e8f6eb,stroke:#338c4c,color:#173e23
+  classDef modified fill:#fff3cc,stroke:#bf8a1e,color:#503c10
+  classDef pending fill:#f0f1f3,stroke:#8892a2,color:#414959,stroke-dasharray:5 4
+  class WebPi,NativePi,JSONL,NativeDir,CLI,Builtins,Ledger reused
+  class AccountSelection,SelectionGuard,ChatTrace,TaskDiagnostics,TransactionBoundary,WheelEvidence,CapabilityReport,PredictionContext,DraftEditor,EditEvidence,SecurityViews,Projection,ObservationUI,ObservationUse,ObservationStore,Corrections,CorrectionAPI,CashEvidence,CashDomain,OpeningAPI,OpeningService,OpeningEditor,MarketAlerts,ReportExport,ResearchFollow,ReconUI,ReconAPI,WheelBrief,WheelProjection,WheelJump,Overview,OverviewRead,Revision,RuleReplay,Voice,PWA,Checkpoint,Opportunities,ResearchContinuation,FundingPlan,AllocationDomain,FundingReport,FundingDraft,BudgetConfig,BudgetGuard,DataCLI,DataCopies,HomeLock,DailyBrief,ConversationStrategies,OpeningCoverage,Consolidation,OptionMetrics,OIMetadata,Concentration,Rebalance,DomainChecks,Activity,PdfImport,PdfParser,Jobs,Secondary,Allocation,BacktestView,Workspace,Notices,Desktop,Outbox,Events added
+  class CorrectionAudit,Readability,Timing,DelayedMonitor,ReportRead,NativeExtension,Composition,LegacyHost,CompatRunner,ChildIPC,CliHost,Standalone,NativeLaunch,NativeProcess,LedgerUse,LedgerRepo,UI,ViewState,HTTP,ApiComposition,ApiHost,ConfigLoad,Resources,TradingHost,ExecutionHost,TaskFactory,BusinessComposition,NativeHost,Guards,Config,IPC,Registry,Permissions,Proxy,Tasks,Domain,Monitor,Orders,Paper,Local,Repo,Reads,Transport,Compatibility,Audit modified
+  class External,Broker,Missing pending
+
+  HTTP --> RequestScope["新增 请求诊断与审计关联<br/>可信ID / 注册路由 / 账户选择非认证"]
+  RequestScope --> ResponseAudit["新增 RESPONSE_READY<br/>不代表后台完成 / 失败保留业务响应"]
+
+  RequestScope --> LegacyOperation["新增 兼容操作关联<br/>宿主task / 未知账户环境 / 作用域失效"]
+  LegacyOperation --> OrderEventLink["修改 订单SQL事件关联<br/>显式任务优先 / 父请求保留 / 原审批不变"]
+
+  RequestScope --> LedgerOrigin["新增 账本来源快照<br/>活动操作/父请求 / 无凭据 / 选择账户≠归属"]
+  LegacyOperation --> LedgerOrigin
+  LedgerOrigin --> LedgerSourceTx["修改 源账本事务<br/>状态+历史+outbox原始origin / 旧记录不补造"]
+  LedgerSourceTx --> LedgerReplay["修改 跨库投影<br/>原始task/trace / 目标事件+去重标记同事务"]
+  LedgerReplay --> Events
+
+  RequestScope --> PublicErrors["修改 安全错误投影<br/>已知错误类型 / 原始消息不按name信任"]
+  PublicErrors --> UI
+  Monitor --> WorkerRun["运行诊断<br/>run / trace / 账户来源 / 明确事务边界"]
+  WorkerRun --> Repo
+
+  Secondary --> RecordImport["新增 策略记录预览与分类<br/>回测 / 仿真 / 实际"]
+  RecordImport --> HTTP
+  HTTP --> RecordService["修改 StrategyArena<br/>固定版本 / scope / 同期间只读"]
+  RecordService --> RecordChecks["新增 记录核对<br/>精确分值 / 日期 / 成交编号"]
+  RecordService --> RecordStore["新增 不可变来源记录<br/>指纹 / 幂等 / 同事务审计"]
+  RecordStore --> Repo
+  RecordImport -. "本人导入不等于券商验证" .-> Missing
+
+  UI --> ReplacementUI["新增 人类替代计划与原单依据<br/>总量含已成交 / 冻结卡只读"]
+  ReplacementUI --> HTTP
+  Orders --> ReplacementUse["新增 撤单后替代用例<br/>来源链 / 最终成交 / 草案与链接同事务"]
+  ReplacementUse --> ReplacementRules["新增 纯数量与身份检查<br/>完整撤单快照 / 不变执行条款"]
+  ReplacementUse --> Repo
+  ReplacementUse -. "两次独立人类审批" .-> Paper

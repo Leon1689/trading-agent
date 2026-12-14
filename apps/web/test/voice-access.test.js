@@ -1,0 +1,273 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createDictation,
+  appendDictation,
+  recognitionFactory,
+} from '../src/features/voice/dictation.ts';
+import { startReading } from '../src/features/voice/read-aloud.ts';
+import { cacheablePresentation } from '../src/shared/pwa-cache-policy.ts';
+
+function fixture(t) {
+  const states = [];
+  const sessions = [];
+  const controller = createDictation(
+    () => {
+      const session = {
+        start() {
+          this.onstart?.();
+        },
+        stop() {
+          this.stopped = true;
+        },
+        abort() {
+          this.aborted = true;
+        },
+      };
+      sessions.push(session);
+      return session;
+    },
+    (state) => states.push(state),
+  );
+  t.after(() => controller.dispose());
+  return { controller, states, sessions };
+}
+const result = (text, final) => ({ isFinal: final, 0: { transcript: text } });
+test('dictation preserves symbols/numbers for review, does not duplicate repeated results or send a draft', (t) => {
+  const { controller, states, sessions } = fixture(t);
+  controller.start('en-US');
+  const session = sessions[0];
+  assert.equal(session.lang, 'en-US');
+  assert.equal(session.continuous, true);
+  session.onresult({ results: [result('Buy AAPL 2 at 10.50', true), result('maybe', false)] });
+  session.onresult({
+    results: [result('Buy AAPL 2 at 10.50', true), result('no order approval', true)],
+  });
+  controller.stop();
+  assert.equal(session.stopped, true);
+  session.onend();
+  assert.equal(states.at(-1).phase, 'REVIEW');
+  assert.equal(states.at(-1).text, 'Buy AAPL 2 at 10.50 no order approval');
+  assert.equal(states.at(-1).interim, '');
+  assert.equal(
+    appendDictation('Existing draft', states.at(-1).text),
+    'Existing draft\nBuy AAPL 2 at 10.50 no order approval',
+  );
+});
+test('dictation abort detaches callbacks and ignores already queued results across sessions', (t) => {
+  const { controller, states, sessions } = fixture(t);
+  controller.start('zh-CN');
+  const old = sessions[0];
+  const late = old.onresult;
+  controller.cancel();
+  assert.equal(old.aborted, true);
+  assert.equal(old.onresult, null);
+  controller.start('zh-TW');
+  late({ results: [result('stale secret', true)] });
+  assert.equal(states.at(-1).text, '');
+  controller.dispose();
+  const count = states.length;
+  late({ results: [result('late', true)] });
+  controller.start('en-US');
+  assert.equal(states.length, count);
+  assert.equal(sessions.length, 2);
+});
+test('dictation handles browser denial, malformed/oversized results, unsupported language and draft overflow', (t) => {
+  const { controller, states, sessions } = fixture(t);
+  controller.start('zh-CN');
+  sessions[0].onerror({ error: 'not-allowed' });
+  assert.equal(states.at(-1).phase, 'ERROR');
+  assert.match(states.at(-1).error, /许可/);
+  controller.start('zh-CN');
+  sessions[1].onresult({ results: [result('x'.repeat(20001), true)] });
+  assert.equal(sessions[1].aborted, true);
+  assert.equal(states.at(-1).phase, 'ERROR');
+  controller.start('zh-CN');
+  sessions[2].onresult({ results: { length: Infinity } });
+  assert.equal(states.at(-1).phase, 'ERROR');
+  controller.start('xx');
+  assert.equal(sessions.length, 3);
+  assert.throws(() => appendDictation('x'.repeat(20000), 'a'), /20000/);
+  assert.throws(() => appendDictation('draft', ' '), /核对/);
+  assert.equal(recognitionFactory({}), null);
+  assert.equal(recognitionFactory({ webkitSpeechRecognition: class {} })() instanceof Object, true);
+});
+test('read aloud speaks only the chosen text, stops previous ownership and ignores late callbacks', () => {
+  const events = [];
+  const states = [];
+  const engine = {
+    speaking: false,
+    pending: false,
+    speak(value) {
+      events.push(value.text);
+    },
+    cancel() {
+      events.push('cancel');
+    },
+  };
+  const first = { text: 'AAPL 10.50', onend: null, onerror: null };
+  const stopFirst = startReading(engine, first, (state) => states.push(state));
+  const late = first.onend;
+  const second = { text: 'Only this message', onend: null, onerror: null };
+  const stopSecond = startReading(engine, second, (state) => states.push(state));
+  late();
+  stopFirst();
+  assert.deepEqual(events, ['AAPL 10.50', 'cancel', 'Only this message']);
+  stopSecond();
+  stopSecond();
+  assert.equal(events.filter((item) => item === 'cancel').length, 2);
+  assert.deepEqual(states, ['READING', 'STOPPED', 'READING', 'STOPPED']);
+});
+test('read aloud handles failure and rejects concurrent browser speech or oversized text', () => {
+  const states = [];
+  let cancellations = 0;
+  const engine = {
+    speaking: false,
+    pending: false,
+    speak() {
+      throw Error('fixture');
+    },
+    cancel() {
+      cancellations++;
+    },
+  };
+  const stop = startReading(engine, { text: 'test' }, (state) => states.push(state));
+  stop();
+  assert.deepEqual(states, ['READING', 'ERROR']);
+  assert.equal(cancellations, 1);
+  assert.throws(
+    () => startReading({ ...engine, speaking: true }, { text: 'test' }, () => {}),
+    /已有/,
+  );
+  assert.throws(() => startReading(engine, { text: 'x'.repeat(20001) }, () => {}), /20000/);
+});
+test('PWA policy never caches API/authentication/private paths, queries, cross-origin or mutations', () => {
+  const origin = 'http://127.0.0.1:3100';
+  for (const path of [
+    '/',
+    '/index.html',
+    '/icon.svg',
+    '/manifest.webmanifest',
+    '/assets/app-abc123.js',
+    '/assets/app-abc.css',
+  ])
+    assert.equal(cacheablePresentation({ url: origin + path, method: 'GET' }, origin), true, path);
+  for (const path of [
+    '/api/accounts',
+    '/api/chats',
+    '/auth',
+    '/auth?token=secret',
+    '/index.html?token=secret',
+    '/assets/account.json',
+    '/assets/nested/private.js',
+    '/service-worker.js',
+    '/download.csv',
+    '/assets/../auth',
+  ])
+    assert.equal(cacheablePresentation({ url: origin + path, method: 'GET' }, origin), false, path);
+  assert.equal(cacheablePresentation({ url: origin + '/', method: 'POST' }, origin), false);
+  assert.equal(
+    cacheablePresentation(
+      { url: 'https://outside.example/assets/app-x.js', method: 'GET' },
+      origin,
+    ),
+    false,
+  );
+});
+
+test('actual service worker bypasses private routes, caches only static resources and survives storage failure', async (t) => {
+  const originals = new Map(
+    ['self', 'caches', 'fetch'].map((name) => [
+      name,
+      Object.getOwnPropertyDescriptor(globalThis, name),
+    ]),
+  );
+  t.after(() => {
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  });
+  const handlers = new Map();
+  const stored = new Map();
+  const fetched = [];
+  let offline = false;
+  let storageFails = false;
+  let writeFails = false;
+  const origin = 'http://127.0.0.1:3100';
+  const key = (value) => new URL(typeof value === 'string' ? value : value.url, origin).href;
+  Object.defineProperty(globalThis, 'self', {
+    configurable: true,
+    value: { location: { origin }, addEventListener: (type, fn) => handlers.set(type, fn) },
+  });
+  Object.defineProperty(globalThis, 'fetch', {
+    configurable: true,
+    value: async (input, options) => {
+      fetched.push({ url: key(input), options });
+      if (offline) throw Error('offline');
+      return new Response('static presentation');
+    },
+  });
+  Object.defineProperty(globalThis, 'caches', {
+    configurable: true,
+    value: {
+      open: async () => {
+        if (storageFails) throw Error('storage denied');
+        return {
+          put: async (input, response) => {
+            if (writeFails) throw Error('quota');
+            stored.set(key(input), response);
+          },
+          match: async (input) => stored.get(key(input))?.clone(),
+        };
+      },
+    },
+  });
+  await import('../src/pwa-worker.ts');
+  let installed;
+  handlers.get('install')({
+    waitUntil(work) {
+      installed = work;
+    },
+  });
+  await installed;
+  assert.equal(stored.size, 3);
+  const handle = (path) => {
+    let response;
+    handlers.get('fetch')({
+      request: new Request(origin + path),
+      respondWith(value) {
+        response = value;
+      },
+    });
+    return response;
+  };
+  assert.equal(handle('/api/chats'), undefined);
+  assert.equal(handle('/auth?token=private'), undefined);
+  assert.equal(await (await handle('/assets/app-test.js')).text(), 'static presentation');
+  assert.ok(fetched.every((item) => item.options.credentials === 'same-origin'));
+  assert.ok([...stored.keys()].every((url) => !/api\/|auth|token/.test(url)));
+  offline = true;
+  assert.equal(await (await handle('/')).text(), 'static presentation');
+  assert.equal((await handle('/assets/missing.js')).status, 503);
+  offline = false;
+  writeFails = true;
+  assert.equal((await handle('/assets/new.js')).status, 200);
+  storageFails = true;
+  assert.equal((await handle('/assets/denied-cache.js')).status, 200);
+});
+
+test('dictation expires after sixty seconds and releases recording without auto-accepting text', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { controller, sessions, states } = fixture(t);
+  controller.start('zh-CN');
+  sessions[0].onresult({ results: [result('TEST 100', true)] });
+  const late = sessions[0].onresult;
+  t.mock.timers.tick(60000);
+  assert.equal(sessions[0].aborted, true);
+  assert.equal(states.at(-1).phase, 'REVIEW');
+  assert.equal(states.at(-1).text, 'TEST 100');
+  assert.match(states.at(-1).error, /60秒/);
+  late({ results: [result('late input', true)] });
+  assert.equal(states.at(-1).text, 'TEST 100');
+});

@@ -1,0 +1,561 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { OrderApplication } from '../../application/src/orders.ts';
+import { orderState, transitionOrder } from '../../domain/src/order-state.ts';
+import { OrderStateSchema } from '../../contracts/src/orders.ts';
+
+const fields = {
+  accountId: 'DU1',
+  symbol: 'AAPL',
+  assetClass: 'STOCK',
+  side: 'BUY',
+  positionEffect: 'OPEN',
+  quantity: 2,
+  type: 'LIMIT',
+  limitPrice: '100.00',
+  currency: 'USD',
+  timeInForce: 'DAY',
+  session: 'REGULAR',
+  conid: 100,
+};
+function fixture() {
+  const records = new Map();
+  let sequence = 0;
+  const state = {
+    now: Date.parse('2026-12-06T04:00:00.000Z'),
+    enabled: true,
+    submitCalls: 0,
+    replyCalls: 0,
+    cancelCalls: 0,
+    response: [{ order_id: '101', order_status: 'Submitted' }],
+    receipt: null,
+    throwSubmit: false,
+    preview: null,
+  };
+  const repository = {
+    accountOrders(accountId) {
+      return structuredClone(
+        [...records.values()].filter((row) => row.fields.accountId === accountId),
+      );
+    },
+    require(id) {
+      const row = records.get(id);
+      if (!row) throw Object.assign(new Error('Missing'), { code: 'NOT_FOUND' });
+      return structuredClone(row);
+    },
+    listIds(chatId) {
+      return [...records.values()]
+        .filter((row) => chatId === undefined || row.chatId === chatId)
+        .map((row) => row.id);
+    },
+    save(id, body, revision) {
+      assert.equal(records.get(id)?.revision ?? 0, revision, 'optimistic revision must be current');
+      const row = { ...structuredClone(body), id, revision: revision + 1 };
+      records.set(id, row);
+      return structuredClone(row);
+    },
+    pendingExcept(id) {
+      return [...records.values()]
+        .filter(
+          (row) =>
+            row.id !== id &&
+            ['SUBMITTING', 'UNKNOWN', 'AWAITING_BROKER_REPLY'].includes(row.status),
+        )
+        .map((row) => row.id);
+    },
+    transaction(work) {
+      return work();
+    },
+  };
+  const gateway = {
+    preview: async () => (state.preview ? state.preview() : { amount: '200 USD' }),
+    session: async (accountId) => {
+      assert.equal(accountId, 'DU1');
+    },
+    positionEffect: async () => {},
+    submit: async () => {
+      state.submitCalls++;
+      if (state.throwSubmit) throw new Error('uncertain');
+      return state.response;
+    },
+    reply: async () => {
+      state.replyCalls++;
+      return state.response;
+    },
+    cancel: async () => {
+      state.cancelCalls++;
+      return { accepted: true };
+    },
+    find: async () => state.receipt,
+  };
+  const app = new OrderApplication({
+    repository,
+    gateway,
+    ensureEnabled() {
+      if (!state.enabled)
+        throw Object.assign(new Error('disabled'), { code: 'EXECUTION_DISABLED' });
+    },
+    previewTtlMs: () => 300000,
+    now: () => state.now,
+    createId: () => `id-${++sequence}`,
+    createClientId: () => `client-${++sequence}`,
+    createToken: () => `token-${++sequence}`,
+    hash: (value) => `hash:${typeof value === 'string' ? value : JSON.stringify(value)}`,
+    analyzeWheel: () => ({ decision: 'ALLOW' }),
+    createError: (code, message, status) => Object.assign(new Error(message), { code, status }),
+  });
+  const preview = async () => {
+    const row = app.upsert({ fields }, { actor: 'model', chatId: 'chat-1' });
+    return app.prepare({ id: row.id, revision: row.revision });
+  };
+  const review = (row, action = 'SUBMIT') =>
+    app.human.review({ id: row.id, revision: row.revision, action });
+  const confirm = (row) =>
+    app.human.confirm({
+      id: row.id,
+      revision: row.revision,
+      confirmationToken: row.confirmationToken,
+    });
+  return { app, state, records, preview, review, confirm };
+}
+
+test('typed application runs independently of SQLite, HTTP, framework and TradingService through a real complete lifecycle', async () => {
+  const f = fixture();
+  let row = f.app.upsert({ fields: { symbol: 'aapl' } }, { actor: 'model', chatId: 'chat-1' });
+  assert.equal(row.state.kind, 'NEEDS_INPUT');
+  assert.equal(row.fields.symbol, 'AAPL');
+  row = f.app.upsert(
+    { id: row.id, revision: row.revision, fields },
+    { actor: 'model', chatId: 'chat-1' },
+  );
+  assert.equal(row.state.kind, 'READY');
+  row = await f.app.prepare({ id: row.id, revision: row.revision });
+  assert.equal(row.state.kind, 'PREVIEWED');
+  row = f.review(row);
+  assert.equal(row.state.kind, 'AWAITING_HUMAN');
+  assert.equal(row.state.previous.kind, 'PREVIEWED');
+  assert.equal(row.approval, undefined);
+  row = await f.confirm(row);
+  assert.equal(row.state.kind, 'ACKNOWLEDGED');
+  assert.equal(row.executionResultIsFill, false);
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Submitted',
+    filledQuantity: '1',
+    remainingQuantity: '1',
+    snapshot: true,
+  };
+  row = await f.app.refresh({ id: row.id });
+  assert.deepEqual(row.state, {
+    kind: 'PARTIALLY_FILLED',
+    filledQuantity: 1,
+    remainingQuantity: 1,
+  });
+  assert.equal(row.status, 'ACKNOWLEDGED', 'legacy monitor status remains compatible');
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Filled',
+    filledQuantity: '2',
+    remainingQuantity: '0',
+    snapshot: true,
+  };
+  row = await f.app.refresh({ id: row.id });
+  assert.deepEqual(row.state, { kind: 'FILLED', filledQuantity: 2, remainingQuantity: 0 });
+  assert.equal(row.executionResultIsFill, true);
+  assert.equal(OrderStateSchema.safeParse(row.state).success, true);
+  assert.equal(f.state.submitCalls, 1);
+  assert.throws(() => f.review(row, 'CANCEL'), { code: 'INTENT_STATE' });
+});
+
+test('state machine prevents preview/unknown/filled records from bypassing human reservation or being edited', () => {
+  assert.equal(transitionOrder({ kind: 'READY' }, { type: 'RESERVE' }), null);
+  assert.equal(transitionOrder({ kind: 'PREVIEWED' }, { type: 'RESERVE' }), null);
+  assert.equal(
+    transitionOrder({ kind: 'UNKNOWN', action: 'SUBMIT' }, { type: 'EDIT', complete: true }),
+    null,
+  );
+  assert.equal(
+    transitionOrder({ kind: 'UNKNOWN', action: 'SUBMIT' }, { type: 'REVIEW', action: 'SUBMIT' }),
+    null,
+  );
+  assert.equal(
+    transitionOrder(
+      { kind: 'FILLED', filledQuantity: 2, remainingQuantity: 0 },
+      { type: 'REVIEW', action: 'CANCEL' },
+    ),
+    null,
+  );
+  assert.equal(
+    transitionOrder(
+      { kind: 'SUBMITTING', action: 'CANCEL' },
+      { type: 'BROKER_RESPONSE', state: { kind: 'ACKNOWLEDGED' } },
+    ),
+    null,
+  );
+  assert.deepEqual(transitionOrder({ kind: 'PREVIEWED' }, { type: 'DISCARD' }), {
+    kind: 'DISCARDED',
+  });
+});
+
+test('cancel remains pending through partial observations and only a broker snapshot establishes cancellation', async () => {
+  const f = fixture();
+  let row = await f.confirm(f.review(await f.preview()));
+  row = await f.confirm(f.review(row, 'CANCEL'));
+  assert.equal(row.state.kind, 'CANCEL_PENDING');
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Submitted',
+    filledQuantity: 1,
+    remainingQuantity: 1,
+    snapshot: true,
+  };
+  row = await f.app.refresh({ id: row.id });
+  assert.equal(row.state.kind, 'CANCEL_PENDING');
+  f.state.receipt = { ...f.state.receipt, status: 'Cancelled', snapshot: false };
+  row = await f.app.refresh({ id: row.id });
+  assert.equal(row.state.kind, 'CANCEL_PENDING');
+  f.state.receipt.snapshot = true;
+  f.state.receipt.remainingQuantity = 0;
+  row = await f.app.refresh({ id: row.id });
+  assert.equal(row.state.kind, 'CANCELLED');
+  assert.equal(row.executionResultIsFill, false);
+  assert.equal(f.state.cancelCalls, 1);
+});
+
+test('unknown broker outcomes persist once and recovery only observes; another confirmation cannot resend', async () => {
+  const f = fixture();
+  f.state.throwSubmit = true;
+  const approval = f.review(await f.preview());
+  let row = await f.confirm(approval);
+  assert.deepEqual(row.state, { kind: 'UNKNOWN', action: 'SUBMIT' });
+  await assert.rejects(f.confirm(approval), { code: 'CONFIRMATION_REQUIRED' });
+  row = await f.app.refresh({ id: row.id });
+  assert.equal(row.state.kind, 'UNKNOWN');
+  assert.equal(row.reconciliation, 'NOT_FOUND_NOT_PROOF_OF_FAILURE');
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Submitted',
+    filledQuantity: 0,
+    remainingQuantity: 2,
+    snapshot: true,
+  };
+  row = await f.app.refresh({ id: row.id });
+  assert.equal(row.state.kind, 'ACKNOWLEDGED');
+  assert.equal(f.state.submitCalls, 1);
+});
+
+test('each broker warning requires a new human capability; decline is a separate terminal transition', async () => {
+  const f = fixture();
+  f.state.response = [{ id: 'warning-1', message: ['Review terms'] }];
+  let row = await f.confirm(f.review(await f.preview()));
+  assert.equal(row.state.kind, 'AWAITING_BROKER_REPLY');
+  assert.equal(f.state.replyCalls, 0);
+  assert.throws(() => f.review(row, 'SUBMIT'), { code: 'INTENT_STATE' });
+  const approval = f.review(row, 'REPLY');
+  f.state.response = [{ id: 'warning-2', message: ['Second warning'] }];
+  row = await f.confirm(approval);
+  assert.equal(row.state.kind, 'AWAITING_BROKER_REPLY');
+  await assert.rejects(f.confirm(approval), { code: 'CONFIRMATION_REQUIRED' });
+  row = await f.confirm(f.review(row, 'DECLINE'));
+  assert.equal(row.state.kind, 'DECLINED');
+  assert.equal(f.state.replyCalls, 2);
+  assert.equal(f.state.submitCalls, 1);
+});
+
+test('preview invalidation and actor/chat boundaries survive the typed migration', async () => {
+  const f = fixture();
+  let row = await f.preview();
+  const approval = f.review(row);
+  assert.throws(
+    () =>
+      f.app.upsert(
+        { id: approval.id, revision: approval.revision, fields: { quantity: 3 } },
+        { actor: 'model', chatId: 'other-chat' },
+      ),
+    { code: 'CHAT_MISMATCH' },
+  );
+  row = f.app.upsert(
+    { id: approval.id, revision: approval.revision, fields: { quantity: 3 } },
+    { actor: 'model', chatId: 'chat-1' },
+  );
+  assert.equal(row.state.kind, 'READY');
+  assert.equal(row.preview, null);
+  await assert.rejects(f.confirm(approval), { code: 'CONFIRMATION_REQUIRED' });
+  assert.equal(f.state.submitCalls, 0);
+});
+
+test('legacy observations migrate to canonical state without destroying unknown metadata or trusting a status string as fill', () => {
+  const f = fixture();
+  const row = {
+    id: 'legacy',
+    revision: 1,
+    fields,
+    status: 'ACKNOWLEDGED',
+    clientOrderId: 'legacy-client',
+    brokerOrderId: '101',
+    customLegacyMetadata: { retained: true },
+    receipt: {
+      orderId: '101',
+      status: 'Filled',
+      filledQuantity: 2,
+      remainingQuantity: 0,
+      snapshot: false,
+    },
+  };
+  f.records.set(row.id, row);
+  assert.equal(f.app.get(row.id).state.kind, 'ACKNOWLEDGED');
+  assert.equal(f.app.get(row.id).executionResultIsFill, false);
+  assert.deepEqual(f.app.get(row.id).customLegacyMetadata, { retained: true });
+  assert.equal(orderState({ ...row, receipt: { ...row.receipt, snapshot: true } }).kind, 'FILLED');
+});
+
+test('late preview after cancellation does not mutate the immutable draft revision', async () => {
+  const f = fixture();
+  let release;
+  let started;
+  const ready = new Promise((resolve) => {
+    started = resolve;
+  });
+  f.state.preview = () => {
+    started();
+    return new Promise((resolve) => {
+      release = resolve;
+    });
+  };
+  const draft = f.app.upsert({ fields }, { actor: 'model' });
+  let stale = false;
+  const pending = f.app.prepare({ id: draft.id, revision: draft.revision }, undefined, () => {
+    if (stale) throw Object.assign(new Error('Stale'), { code: 'STALE_RUN' });
+  });
+  await ready;
+  stale = true;
+  release({ amount: '200 USD' });
+  await assert.rejects(pending, { code: 'STALE_RUN' });
+  assert.equal(f.app.get(draft.id).revision, draft.revision);
+  assert.equal(f.app.get(draft.id).state.kind, 'READY');
+});
+
+test('broker-reported expiry/rejection are terminal only with an authoritative snapshot and cannot gain new approval', async () => {
+  const f = fixture();
+  let row = await f.confirm(f.review(await f.preview()));
+  f.state.receipt = { orderId: '101', status: 'Expired', snapshot: false };
+  row = await f.app.refresh({ id: row.id });
+  assert.equal(row.state.kind, 'ACKNOWLEDGED');
+  f.state.receipt = {
+    ...f.state.receipt,
+    snapshot: true,
+    filledQuantity: '0',
+    remainingQuantity: '0',
+  };
+  row = await f.app.refresh({ id: row.id });
+  assert.deepEqual(row.state, { kind: 'EXPIRED', reason: 'BROKER_REPORTED' });
+  assert.equal(OrderStateSchema.safeParse(row.state).success, true);
+  assert.throws(() => f.review(row, 'CANCEL'), { code: 'INTENT_STATE' });
+  assert.throws(() => f.review(row, 'SUBMIT'), { code: 'INTENT_STATE' });
+  const g = fixture();
+  let rejected = await g.confirm(g.review(await g.preview()));
+  g.state.receipt = {
+    orderId: '101',
+    status: 'Rejected',
+    snapshot: true,
+    filledQuantity: '0',
+    remainingQuantity: '0',
+  };
+  rejected = await g.app.refresh({ id: rejected.id });
+  assert.equal(rejected.state.kind, 'REJECTED');
+  assert.equal(g.state.submitCalls, 1);
+});
+
+test('late snapshots cannot reopen completed orders or erase already observed partial fills', () => {
+  const observed = (receipt) => ({
+    type: 'OBSERVE',
+    quantity: 2,
+    receipt: { snapshot: true, ...receipt },
+  });
+  const full = { kind: 'FILLED', filledQuantity: 2, remainingQuantity: 0 };
+  const partial = { kind: 'PARTIALLY_FILLED', filledQuantity: 1, remainingQuantity: 1 };
+  assert.equal(
+    transitionOrder(
+      full,
+      observed({ status: 'Submitted', filledQuantity: 0, remainingQuantity: 2 }),
+    ),
+    null,
+  );
+  assert.equal(
+    transitionOrder(
+      partial,
+      observed({ status: 'Submitted', filledQuantity: 0.5, remainingQuantity: 1.5 }),
+    ),
+    null,
+  );
+  assert.equal(
+    transitionOrder(
+      { kind: 'CANCELLED' },
+      observed({ status: 'Submitted', filledQuantity: 0, remainingQuantity: 2 }),
+    ),
+    null,
+  );
+  assert.deepEqual(
+    transitionOrder(
+      { kind: 'CANCELLED' },
+      observed({ status: 'Filled', filledQuantity: 2, remainingQuantity: 0 }),
+    ),
+    full,
+  );
+  assert.equal(
+    transitionOrder(full, observed({ status: 'Filled', filledQuantity: 2, remainingQuantity: 0 }))
+      .kind,
+    'FILLED',
+  );
+});
+
+test('invalid final snapshots cannot overwrite prior receipt, state, revision or approval; later valid observation recovers', async () => {
+  const f = fixture();
+  const row = await f.confirm(f.review(await f.preview()));
+  const original = structuredClone(f.records.get(row.id));
+  for (const receipt of [
+    { status: 'Cancelled', filledQuantity: '0', remainingQuantity: '3' },
+    { status: 'Expired' },
+    { status: 'Rejected', filledQuantity: '-1', remainingQuantity: '0' },
+    { status: 'Filled', filledQuantity: '2', remainingQuantity: null },
+    { status: 'Submitted', filledQuantity: '0.0000001', remainingQuantity: '1.9999999' },
+  ]) {
+    f.state.receipt = { orderId: '101', snapshot: true, ...receipt };
+    await assert.rejects(f.app.refresh({ id: row.id }), { code: 'ORDER_OBSERVATION_INVALID' });
+    assert.deepEqual(f.records.get(row.id), original);
+  }
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Cancelled',
+    filledQuantity: '0.000000',
+    remainingQuantity: '0.000000',
+    snapshot: true,
+  };
+  const recovered = await f.app.refresh({ id: row.id });
+  assert.equal(recovered.state.kind, 'CANCELLED');
+  assert.equal(recovered.executionResultIsFill, false);
+  assert.equal(f.state.submitCalls, 1);
+  assert.equal(f.state.cancelCalls, 0);
+  assert.equal(f.state.replyCalls, 0);
+});
+
+test('legacy malformed observations stay lossless and unknown; option fractions never establish final execution', async () => {
+  const f = fixture();
+  const row = await f.confirm(f.review(await f.preview()));
+  const stored = f.records.get(row.id);
+  stored.fields.assetClass = 'OPTION';
+  stored.receipt = {
+    orderId: '101',
+    status: 'Cancelled',
+    snapshot: true,
+    filledQuantity: '0.5',
+    remainingQuantity: '0',
+  };
+  stored.legacy = { source: 'unchanged' };
+  const before = structuredClone(stored);
+  const unknown = f.app.get(row.id);
+  assert.deepEqual(unknown.state, { kind: 'UNKNOWN', action: null });
+  assert.equal(unknown.executionResultIsFill, false);
+  assert.deepEqual(f.records.get(row.id), before);
+  assert.throws(() => f.review(unknown, 'CANCEL'), { code: 'INTENT_STATE' });
+  assert.throws(() => f.review(unknown, 'SUBMIT'), { code: 'INTENT_STATE' });
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Submitted',
+    snapshot: true,
+    filledQuantity: '1',
+    remainingQuantity: '1',
+  };
+  const recovered = await f.app.refresh({ id: row.id });
+  assert.equal(recovered.state.kind, 'PARTIALLY_FILLED');
+  assert.deepEqual(recovered.legacy, before.legacy);
+});
+
+test('complete partial cancellations retain known fills and exact stock fractions without tolerance-based fill claims', () => {
+  const partial = { kind: 'PARTIALLY_FILLED', filledQuantity: 1, remainingQuantity: 1 };
+  const observe = (filledQuantity) => ({
+    type: 'OBSERVE',
+    quantity: 2,
+    assetClass: 'STOCK',
+    receipt: { status: 'Cancelled', snapshot: true, filledQuantity, remainingQuantity: 0 },
+  });
+  assert.equal(transitionOrder(partial, observe(0)), null);
+  assert.deepEqual(transitionOrder(partial, observe(1)), { kind: 'CANCELLED' });
+  const base = {
+    id: 'stock',
+    revision: 1,
+    clientOrderId: 'stock',
+    status: 'ACKNOWLEDGED',
+    fields: { quantity: 1, assetClass: 'STOCK' },
+    receipt: {
+      status: 'Submitted',
+      snapshot: true,
+      filledQuantity: '0.1',
+      remainingQuantity: '0.9',
+    },
+  };
+  assert.deepEqual(orderState(base), {
+    kind: 'PARTIALLY_FILLED',
+    filledQuantity: 0.1,
+    remainingQuantity: 0.9,
+  });
+  assert.equal(
+    orderState({ ...base, receipt: { ...base.receipt, remainingQuantity: '0.900000001' } }).kind,
+    'UNKNOWN',
+  );
+  assert.equal(
+    orderState({ ...base, fields: { ...base.fields, assetClass: 'OPTION' } }).kind,
+    'UNKNOWN',
+  );
+});
+
+test('releasing the exact review restores each previous state and leaves no path to reserve', async () => {
+  const f = fixture();
+  const frozen = f.review(await f.preview());
+  const arg = {
+    id: frozen.id,
+    revision: frozen.revision,
+    confirmationToken: frozen.confirmationToken,
+  };
+  assert.throws(() => f.app.human.release({ ...arg, confirmationToken: 'wrong' }), {
+    code: 'CONFIRMATION_REQUIRED',
+  });
+  assert.throws(() => f.app.human.release({ ...arg, revision: arg.revision - 1 }), {
+    code: 'CONFIRMATION_REQUIRED',
+  });
+  assert.throws(() => f.app.human.release({ ...arg, accepted: true }), { code: 'INVALID_INPUT' });
+  const out = f.app.human.release(arg);
+  assert.deepEqual(out, {
+    id: frozen.id,
+    revision: arg.revision + 1,
+    reviewReleased: true,
+    orderSubmitted: false,
+  });
+  const restored = f.records.get(frozen.id);
+  assert.equal(restored.approval, null);
+  assert.equal(restored.previewHash, frozen.previewHash);
+  assert.equal(restored.status, 'PREVIEWED');
+  assert.equal(restored.expiresAt, frozen.expiresAt);
+  assert.throws(() => f.app.human.release(arg), { code: 'CONFIRMATION_REQUIRED' });
+  await assert.rejects(f.confirm(frozen), { code: 'CONFIRMATION_REQUIRED' });
+  assert.equal(f.state.submitCalls, 0);
+  const another = f.review(f.app.get(frozen.id));
+  assert.throws(() => f.app.human.release(arg), { code: 'CONFIRMATION_REQUIRED' });
+  assert.equal(f.records.get(frozen.id).revision, another.revision);
+  assert.equal((await f.confirm(another)).status, 'ACKNOWLEDGED');
+});
+test('release transition cannot rewind an order that was already reserved or submitted', () => {
+  for (const [previous, action] of [
+    [{ kind: 'PREVIEWED' }, 'SUBMIT'],
+    [{ kind: 'AWAITING_BROKER_REPLY' }, 'REPLY'],
+    [{ kind: 'AWAITING_BROKER_REPLY' }, 'DECLINE'],
+    [{ kind: 'ACKNOWLEDGED' }, 'CANCEL'],
+    [{ kind: 'PARTIALLY_FILLED', filledQuantity: 1, remainingQuantity: 1 }, 'CANCEL'],
+  ]) {
+    const frozen = transitionOrder(previous, { type: 'REVIEW', action });
+    assert.deepEqual(transitionOrder(frozen, { type: 'RELEASE_REVIEW' }), previous);
+    assert.equal(transitionOrder(previous, { type: 'RELEASE_REVIEW' }), null);
+    const pending = transitionOrder(frozen, { type: 'RESERVE' });
+    assert.equal(transitionOrder(pending, { type: 'RELEASE_REVIEW' }), null);
+  }
+});

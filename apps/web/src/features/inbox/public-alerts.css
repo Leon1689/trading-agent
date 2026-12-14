@@ -1,0 +1,34 @@
+.public-alerts fieldset {
+  margin: 0.65rem 0;
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.public-alerts .form-grid {
+  margin: 0.3rem 0;
+}
+.public-alerts fieldset > button {
+  justify-self: start;
+}
+.public-alert-details {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.public-alert-details p {
+  margin: 0.35rem 0;
+}
+.public-alert-details summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.public-alert-details li + li {
+  margin-top: 0.55rem;
+}
+.public-alert-details code {
+  white-space: normal;
+}
+.public-alert-details ol {
+  padding-inline-start: 1.35rem;
+}

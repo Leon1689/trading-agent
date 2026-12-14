@@ -30,3 +30,8 @@
 当前 UI 在 [client.js](client.js)，金额和 SQLite 在 [ledger.js](ledger.js)，HTTP 及模型工具定义在 [integration.js](integration.js)，期权模式中的工具注册在 [agent.js](agent.js)。新增工作台的[模块架构](../../docs/architecture.md)和[技术设计](../../docs/technical-design.md)单独维护；本插件原来的金额、账本及确认流程不变。
 
 1.2.3仅增加`@local/options-ledger-dashboard/core`模块导出供新工作台调用。账本schema仍为version2；新工作台默认仅可读取或产生修改提案，正式应用提案仍在本页面人工确认。本插件自身仍无券商连接或下单功能。
+
+
+## Typed accounting runtime
+
+The public `Ledger`/calculation exports remain in `ledger.js`; the workspace implementation is separated into strict TypeScript application, domain, contracts and SQLite adapters. Existing v2 databases are preserved. Use the repository-root `npm run pack` to compile a standalone ledger archive with its declared zod runtime dependency; the archive does not require sibling workspace source or TypeScript stripping. Directly archiving this source directory omits the compiled runtime.

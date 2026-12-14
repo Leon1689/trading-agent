@@ -1,0 +1,1149 @@
+{
+  "source": "S146",
+  "designVersion": "2026-12-09.v107",
+  "counts": {
+    "VERIFIED": 62,
+    "IN_PROGRESS": 45,
+    "IMPLEMENTED": 3,
+    "TODO": 4
+  },
+  "scope": "114原验收、29条追溯、70BOBBY保留；针对本地订单变化与现金预留的增量，不是52项完成。",
+  "requirements": [
+    {
+      "id": "T01",
+      "status": "VERIFIED",
+      "acceptanceSha256": "0042092e7f39acc5a29c2c166dbe9a83275a830c461c7a658f9d03f18869ab84",
+      "evidenceFiles": 7,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "T02",
+      "status": "VERIFIED",
+      "acceptanceSha256": "646348223ffa40fed915ca83d274f3bfd33fab6c7b204fd9e20baf785b1244ff",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "T03",
+      "status": "VERIFIED",
+      "acceptanceSha256": "180690ed58cd19826a2b1bd8581b009c3f3058288552a56d44882b19c9cf9158",
+      "evidenceFiles": 11,
+      "changedEvidence": [
+        "packages/trading/test/trading-tasks.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "T04",
+      "status": "VERIFIED",
+      "acceptanceSha256": "8b77f29c05d2840314c930d832c75a8d17cde9fd91b9ca6e5f424c38110eeb58",
+      "evidenceFiles": 3,
+      "changedEvidence": [
+        "packages/contracts/src/trading-tasks.ts"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "T05",
+      "status": "VERIFIED",
+      "acceptanceSha256": "cffdc65bae375b217b81b0684eed06b96ea85200ad033f2d87b6ed2989e55962",
+      "evidenceFiles": 19,
+      "changedEvidence": [
+        "apps/api/test/order-flow.test.js",
+        "apps/api/test/order-flow.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留VERIFIED；Hono一次性challenge、同步事务资源版本与旧卡拒绝实际行为通过，仍无模型确认工具或后台授权。"
+    },
+    {
+      "id": "T06",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "b8eb985a26eff5e7f6ffdc88eef3422192d83e8cbfd9ecb2e616b68dc95df6ec",
+      "evidenceFiles": 5,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "T07",
+      "status": "VERIFIED",
+      "acceptanceSha256": "044cab05d7431a10da81e869b3b92933b0f794e3a9ac8ec297ac40722fc3f3bf",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "A01",
+      "status": "VERIFIED",
+      "acceptanceSha256": "8ef248227b94cb1a8cc216a8387fdec3fdf0c39f6a95068fbcd9f19569817c86",
+      "evidenceFiles": 18,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "A02",
+      "status": "VERIFIED",
+      "acceptanceSha256": "b836dc35d92d428005fa4386094ae9af0f98bb84732ebfbc66aec12372a1dc49",
+      "evidenceFiles": 9,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "A03",
+      "status": "VERIFIED",
+      "acceptanceSha256": "9aaf833863a9201c51e27b394b14df4a49d85e9529b6c791e788a0277e192d9c",
+      "evidenceFiles": 39,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "A04",
+      "status": "VERIFIED",
+      "acceptanceSha256": "bb2603a957c019fea43f3df62d8bb25cf921a6f3f3ef1dbf991b73fc8a55baed",
+      "evidenceFiles": 14,
+      "changedEvidence": [
+        "packages/domain/src/wheel-analysis.ts",
+        "packages/domain/src/order-state.ts",
+        "packages/trading/test/order-state.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留VERIFIED；新账户状态投影与现金预留规则仅使用显式输入，领域隔离/依赖守卫及全量行为回归通过。"
+    },
+    {
+      "id": "A05",
+      "status": "VERIFIED",
+      "acceptanceSha256": "3aa7462a3dc63ad6be4c0fd7ff42f4cb6e261696be5bb82a919acfae5b0c8261",
+      "evidenceFiles": 14,
+      "changedEvidence": [
+        "packages/infrastructure/src/order-adapters.ts"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "A06",
+      "status": "VERIFIED",
+      "acceptanceSha256": "57c8d050913fad00c220338f07b5b7b1cdf3384cc92fe9cfbb047da25c22c74d",
+      "evidenceFiles": 21,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "A07",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "5f7beee03b5b7f4e4db2f1aea7248922a8aed040ea7f2b1f93f9a0c7fe06e1d5",
+      "evidenceFiles": 25,
+      "changedEvidence": [
+        "apps/api/src/http.ts"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "E01",
+      "status": "VERIFIED",
+      "acceptanceSha256": "d5500205025e18484e8a57f096b518847b6276691da2daa40057a71296ff6819",
+      "evidenceFiles": 137,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "E02",
+      "status": "VERIFIED",
+      "acceptanceSha256": "dbeab4c8d9c3eab007883c96641fddeaa2cb9c403dd185bac372799212e71316",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "E03",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "405ecc5a61f530fdaa3d3709893c5d374829d715fccc39b277408ebfb704470b",
+      "evidenceFiles": 37,
+      "changedEvidence": [
+        "packages/contracts/src/trading-tasks.ts",
+        "packages/trading/test/trading-tasks.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "E04",
+      "status": "VERIFIED",
+      "acceptanceSha256": "f5ce3f7f62173656e92f31f8e3115c315659b4c9534c6aa5f14beaeb276bb26d",
+      "evidenceFiles": 3,
+      "changedEvidence": [
+        "packages/domain/src/order-state.ts",
+        "packages/trading/test/order-state.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "E05",
+      "status": "VERIFIED",
+      "acceptanceSha256": "d8c5a912540a1fe27f420b2c58b252aedfbdd3e77f82963231486d39c56d6392",
+      "evidenceFiles": 15,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "E06",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "8ad4c86b73d3b9f355c6c88031059d7d878db612c3a97b0b7aebbae800642eb8",
+      "evidenceFiles": 18,
+      "changedEvidence": [
+        "apps/api/src/http.ts"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "U01",
+      "status": "VERIFIED",
+      "acceptanceSha256": "511867b6f9662ec59212174ed870ac23775cfb16cd78972c5bcc066346288bfe",
+      "evidenceFiles": 3,
+      "changedEvidence": [
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "U02",
+      "status": "VERIFIED",
+      "acceptanceSha256": "177ca312629f5c8af80b1aa75806339086a939cf4ba2496c6aeb5911fad65bc3",
+      "evidenceFiles": 5,
+      "changedEvidence": [
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "U03",
+      "status": "VERIFIED",
+      "acceptanceSha256": "f75fd0ee643ca0c206f9c982518e1ac34cf7a3890c34ce671ca09c0d6f161645",
+      "evidenceFiles": 7,
+      "changedEvidence": [
+        "apps/web/src/features/inbox/OrderCard.tsx",
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "U04",
+      "status": "VERIFIED",
+      "acceptanceSha256": "27a7fb4626f6273088d50cfd6a95318f17181036ed3fc8cb8553e0fff36e8824",
+      "evidenceFiles": 9,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "U05",
+      "status": "VERIFIED",
+      "acceptanceSha256": "0b5307a657ed243a29c0af90584e50f7e155bd2d4e073806e71e19b461babdca",
+      "evidenceFiles": 9,
+      "changedEvidence": [
+        "apps/web/src/features/inbox/OrderCard.tsx",
+        "apps/api/test/order-flow.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "U06",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "4002e24ffe578947396c393f59eac90a3958c7868e7dccbbbeb1dfad4ddf2b80",
+      "evidenceFiles": 2,
+      "changedEvidence": [
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "W01",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "4c71f19e4c171f149cafdd82c505ae234dad8ff641349ea703130a4288183a95",
+      "evidenceFiles": 2,
+      "changedEvidence": [
+        "packages/domain/src/wheel-analysis.ts"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "W02",
+      "status": "VERIFIED",
+      "acceptanceSha256": "c31a4c02aa47b5218ee7e6b701dfe7c357d874cd3fd2d8bcb09542b7f886a238",
+      "evidenceFiles": 3,
+      "changedEvidence": [
+        "packages/domain/src/wheel-analysis.ts"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "W03",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "e25bb65d0014480165bf92597b3ab4f3220f08d2a9228f434f5bd58a40d79aad",
+      "evidenceFiles": 10,
+      "changedEvidence": [
+        "packages/domain/src/wheel-analysis.ts",
+        "packages/application/src/orders.ts",
+        "packages/infrastructure/src/order-adapters.ts",
+        "packages/trading/test/execution-budget.test.js",
+        "packages/trading/test/trading-tasks.test.js",
+        "apps/api/test/order-flow.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "已有CC未知交割物保持未知；跨连接并发、状态变化和ABA使旧审批失效。未实现券商与本地全部股份预留的稳定关联/释放，保持IN_PROGRESS。"
+    },
+    {
+      "id": "W04",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "2d9a275bbab74c2d5d4e213d5f97f180eeea8edafd0e90d40d3f14f700308b31",
+      "evidenceFiles": 14,
+      "changedEvidence": [
+        "packages/domain/src/wheel-analysis.ts",
+        "packages/application/src/orders.ts",
+        "packages/contracts/src/trading-tasks.ts",
+        "apps/web/src/features/chat/CspCashCoverage.tsx",
+        "packages/trading/test/execution-budget.test.js",
+        "apps/web/test/wheel-evidence-policy.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "CSP可用现金按已有Put唯一ID/币种/已结算声明抵扣已扣预留；精确部分预留、费用/缓冲各一次及缺口反例通过。审批同时复核本地账户订单变化；完整账户现金/义务对账仍缺，保持IN_PROGRESS。"
+    },
+    {
+      "id": "W05",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "166fb00a603412834dd360953b6d9ebfb32b83a77d8f83ed622039398c85a1bd",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "W06",
+      "status": "VERIFIED",
+      "acceptanceSha256": "8b435fab198e2b0212c946e128809d541a3a52a1c5d8c4bcf1103ee8d5cc37fb",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "W07",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "9d940e4efa7d82b15d5e2d0c9fa1a3e866b2829a4ead17c49669ca7443083286",
+      "evidenceFiles": 42,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "W08",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "1c1dc844e718905a3ad114726472ceb30a72b1bd4a98e977bac5bae499edb370",
+      "evidenceFiles": 2,
+      "changedEvidence": [
+        "packages/domain/src/wheel-analysis.ts"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "部分买回后的旧CC交割物未知不再产生已核验覆盖；订单观察变化作废旧卡。完整双腿成交/取消/交割资源闭环未完成。"
+    },
+    {
+      "id": "W09",
+      "status": "VERIFIED",
+      "acceptanceSha256": "25525a3f5745130ef2dd38a2f1f3345671d010a22124289e8466d49ae83f2009",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "W10",
+      "status": "VERIFIED",
+      "acceptanceSha256": "27c96a9d2a0940bc4956d505ae702be87c230ac8628e80d67d022f6374de7ff7",
+      "evidenceFiles": 13,
+      "changedEvidence": [
+        "packages/domain/src/wheel-analysis.ts",
+        "packages/application/src/orders.ts",
+        "apps/web/test/wheel-evidence-policy.test.js",
+        "packages/trading/test/execution-budget.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "G01",
+      "status": "VERIFIED",
+      "acceptanceSha256": "9b73ab85b119c6d93b665e41bcda74df38a0d19b3ad7871e6d78219942079a40",
+      "evidenceFiles": 53,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "G02",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "72c7705b5df5b7cadda68f50e10d9778ea3c9f21ff39e1007b22433175ac90f3",
+      "evidenceFiles": 2,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "G03",
+      "status": "VERIFIED",
+      "acceptanceSha256": "cb1bb5c8c46861d2b0d8bee30922d365df454266795e397044ce18927e6705aa",
+      "evidenceFiles": 10,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "G04",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "72bbd70baad08b04599ed0f41cf1a731a404c37107d5173504351c9ad3c1713e",
+      "evidenceFiles": 2,
+      "changedEvidence": [
+        "docs/bobby-coverage.md"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "G05",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "72dd527108a1146c172515b5a0ea6010cdefdfcadf02c77e0c904232a49aca69",
+      "evidenceFiles": 2,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "G06",
+      "status": "VERIFIED",
+      "acceptanceSha256": "fb14b646e0b51027067080222e849ebf35d48531f4a76dafd78ac8df28249770",
+      "evidenceFiles": 11,
+      "changedEvidence": [
+        "docs/architecture.md",
+        "docs/technical-design.md",
+        "docs/bobby-coverage.md",
+        "README.md",
+        "README.en.md"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "G07",
+      "status": "VERIFIED",
+      "acceptanceSha256": "afc60a353da3b4184ca5bf2d6787b82a9138a8a16ba6cb6ac89726dfd6e905af",
+      "evidenceFiles": 5,
+      "changedEvidence": [
+        "agent.md"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "G08",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "5291149ea45228f78570917a0d813df70da9feb612b4564f41b3863e528bae7a",
+      "evidenceFiles": 5,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F01",
+      "status": "VERIFIED",
+      "acceptanceSha256": "49cbc9b238e4f909dd2a676bf2cbf8b2167f406ae912fe640d9f0f266e1c304c",
+      "evidenceFiles": 4,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F02",
+      "status": "IMPLEMENTED",
+      "acceptanceSha256": "42f83bfb06ab917c935244d122e1c396ea679344c2c6019c071f231131cd6961",
+      "evidenceFiles": 6,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F03",
+      "status": "VERIFIED",
+      "acceptanceSha256": "dc8cb55aaf4b2ed19b4e9c349e25e85380be489ba56cc4c39625514b9728ee72",
+      "evidenceFiles": 4,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F04",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "1cca05f94b52e6c131297b00418b70cfc78d31045e765009b12cd3605d665e27",
+      "evidenceFiles": 2,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F05",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "d3be6aea4e0a4cfbdd4fce9d5c87b203af5f4981704d277e653db52a04a3b7a6",
+      "evidenceFiles": 2,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F06",
+      "status": "VERIFIED",
+      "acceptanceSha256": "e21aa930f1691671a20ba844f1eeb33a7bb43ed9a70fa68c5a82a1af6aeee6c6",
+      "evidenceFiles": 9,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F07",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "21aebe50894b1085e5a7c17d6c188223f1f2dc50c14b5804edb522ed0fdb2d90",
+      "evidenceFiles": 2,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F08",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "3c6d48753f0a78be4038a41fc7ec9997b6f8f3c9c6e562670c03d3d5d216e4cd",
+      "evidenceFiles": 2,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F09",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "66760b55ec8bc0724e43098322dc4408e1e2a0df104527bf27d46cda65856a03",
+      "evidenceFiles": 2,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F10",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "3865650b6096e0a4ce0da520e3ff2fbb1c76e77c65a8d835acced0e93e8c8f01",
+      "evidenceFiles": 2,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F11",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "f450a8a06f54dc03c29292de82af9724cdf31d6f79a3cd69fef4c612bbc3e1e0",
+      "evidenceFiles": 11,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F12",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "1b586ba5c7f7ad6f8272aba4951c5aa3c13405f9395e5a3e019716487b8daa24",
+      "evidenceFiles": 12,
+      "changedEvidence": [
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F13",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "3b60d9c097db6092cae5f47faa91bd88ce49eb50a12d60a2848e708e84d1fdee",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F14",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "c0fb74e41e88a3565cbdabeb4c582cfdf48631fa2d9ca1fa0b741645231da170",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F15",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "9df9dfdfde4ceaa9d57aa23ed2f586a55770b8e7abfc03362d66db53c4ecfee2",
+      "evidenceFiles": 12,
+      "changedEvidence": [
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F16",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "7b728ce57bf9a398d3ac3e1408106d26c478959ab99bfed7c6afbad9563de856",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F17",
+      "status": "VERIFIED",
+      "acceptanceSha256": "2f5c42fe57dad653a75c5a29db2ce6e4de30a90dc17655cb3edd943e3e3d5722",
+      "evidenceFiles": 13,
+      "changedEvidence": [
+        "packages/domain/src/wheel-analysis.ts",
+        "packages/contracts/src/trading-tasks.ts",
+        "apps/web/src/features/chat/CspCashCoverage.tsx",
+        "apps/web/src/features/chat/wheel-scenario.ts",
+        "apps/web/test/render.test.js",
+        "apps/web/test/wheel-evidence-policy.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原确定性研究验收，新增可用现金已扣预留输入、明细、精确导出与未知/缺口浏览器场景；不扩展为券商资金验收。"
+    },
+    {
+      "id": "F18",
+      "status": "VERIFIED",
+      "acceptanceSha256": "ff51bdd1368f650a4329753a5e8827c404bb2d8b112bd13b2b67820a5e158c29",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F19",
+      "status": "VERIFIED",
+      "acceptanceSha256": "5c2eb161db18dfdec2ddbe8281910fa6eff64e2dc98916d45e46c7db9f0b8a68",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F20",
+      "status": "VERIFIED",
+      "acceptanceSha256": "996340364472f332ebb81ac4b63361d639839b0c197a37a144a3deab23d71d05",
+      "evidenceFiles": 9,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F21",
+      "status": "VERIFIED",
+      "acceptanceSha256": "d6665af59ac301f56ab1a0050ded0289be11cbcef0478bc028435cab31e73c67",
+      "evidenceFiles": 9,
+      "changedEvidence": [
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F22",
+      "status": "VERIFIED",
+      "acceptanceSha256": "a65b4a5a29592a17f8d5490c2e687febcb4472fd08e1084ecd84820c85137d25",
+      "evidenceFiles": 12,
+      "changedEvidence": [
+        "packages/trading/test/trading-tasks.test.js",
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F23",
+      "status": "VERIFIED",
+      "acceptanceSha256": "9fbd418b3ec5d2593a8d59a978253ac28c1812b99be3dafac907068b7aeeecf4",
+      "evidenceFiles": 11,
+      "changedEvidence": [
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F24",
+      "status": "VERIFIED",
+      "acceptanceSha256": "1cbea53d7e7b8c1d973a65091d74fa6c91ad109674e0893f8b5e0f7545aa4949",
+      "evidenceFiles": 11,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F25",
+      "status": "VERIFIED",
+      "acceptanceSha256": "8dd704a872d40ffc66b174865062927f57ca7c62040ce0fb760599a96472cb0d",
+      "evidenceFiles": 10,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F26",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "ac690e81b24a06667c4864650317e0c7882a5aacf8386ad802dd8e15c48a702d",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F27",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "a32b0f5b04d89d548425200cd1db2da35a4d2065e939ed06aba3b518de0bd48b",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F28",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "f31403695164ac4734def01bbf773c7cf1310c15815982e2bb850559eb0c901f",
+      "evidenceFiles": 5,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F29",
+      "status": "VERIFIED",
+      "acceptanceSha256": "4fabdc27868eddb7539cbbaf8695807570f612130b63cbeb59058ca5f84b3022",
+      "evidenceFiles": 5,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F30",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "374f9d775aa25fff7282118e7a3bd09280c6bffa118a47db5f7de94004ced923",
+      "evidenceFiles": 18,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F31",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "eb95fcf90ad2c853e458918258a89c7e22c427dd9fc749fca3596097757cf35e",
+      "evidenceFiles": 10,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F32",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "b51ac4f66a3b233b24653eef13a6a66c1b24fe5083325a42dd336f1a8e4371c9",
+      "evidenceFiles": 3,
+      "changedEvidence": [
+        "apps/api/test/order-flow.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F33",
+      "status": "VERIFIED",
+      "acceptanceSha256": "7ac6229c41f0e27e70fd095dcd30e1eed277742c0b8ea27e54df99e4a7f5a9d1",
+      "evidenceFiles": 12,
+      "changedEvidence": [
+        "packages/application/src/orders.ts",
+        "packages/contracts/src/orders.ts",
+        "packages/infrastructure/src/order-adapters.ts",
+        "apps/api/test/order-flow.test.js",
+        "apps/web/test/order-draft-editor.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F34",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "34166a22a8f8a5e32d844525bef4f6721f6b0c6da815a8b98b81cf791e4bffb7",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F35",
+      "status": "TODO",
+      "acceptanceSha256": "08513a30f5addf9e6d3303c496bab817450a2bb4d542a4441d196c53ff1b708a",
+      "evidenceFiles": 0,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F36",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "f5a7f634dee49d0a946f11b8c8236eba0223053d452bc15c5b6af5f80b972e10",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F37",
+      "status": "VERIFIED",
+      "acceptanceSha256": "dfb254cd27334b12c9b7e06bdc23c4c2eba26c7ba71e2ef4def9282a12e89499",
+      "evidenceFiles": 5,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F38",
+      "status": "VERIFIED",
+      "acceptanceSha256": "c010f8c888e7594556574e2a21d867eaa4884b70f73ec7369aba32a04a0c70b7",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F39",
+      "status": "VERIFIED",
+      "acceptanceSha256": "91dc0b7985a1fca795b47cbcd96180236fbf3c6dea24b5a620572e230363b2a4",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F40",
+      "status": "VERIFIED",
+      "acceptanceSha256": "265beb3c5efc28e9dd3fce1b388042f5df5cef4c54033429940bbc8c6c7e4549",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F41",
+      "status": "VERIFIED",
+      "acceptanceSha256": "0f46b45d39005de11b6dac91d5094151e67102dc8db8ba28a7a25fd70fd7f71b",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F42",
+      "status": "VERIFIED",
+      "acceptanceSha256": "0ca9a791dca42f83e41eeec54e5f90be0a3c6db084f002287a7616e48f5867fa",
+      "evidenceFiles": 21,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F43",
+      "status": "TODO",
+      "acceptanceSha256": "9bb57e5f2cd5a25706cc29beacf5990c56968bc0c66250bb94fd189c56e3f33b",
+      "evidenceFiles": 0,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F44",
+      "status": "VERIFIED",
+      "acceptanceSha256": "e7f959a01fe83bcf5a51b43217b67649f3c125ae8743528acf52b9e6d6ee0c01",
+      "evidenceFiles": 5,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F45",
+      "status": "TODO",
+      "acceptanceSha256": "c63861e31f1a15d3e6db747338433a318ef6b53778cf2fbcf0848d66495eeb4b",
+      "evidenceFiles": 0,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F46",
+      "status": "IMPLEMENTED",
+      "acceptanceSha256": "f2defd24515d531853c3c9351d852fe8d6f91acd3cec5fd6107ac069189a987a",
+      "evidenceFiles": 10,
+      "changedEvidence": [
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F47",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "c5120c87733b3b221fdde94be8dcfc1f390ba2abceb228d80aafb403038a25c1",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F48",
+      "status": "VERIFIED",
+      "acceptanceSha256": "b46b7072a33bf24b96ad76688f45e562c23d7db09547219d66ce7512ab533475",
+      "evidenceFiles": 7,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F49",
+      "status": "VERIFIED",
+      "acceptanceSha256": "493752b6fbee297a85489a02b9a67b05695285a824149427860da87ff4e826d0",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F50",
+      "status": "VERIFIED",
+      "acceptanceSha256": "59f6fc2f437691c13229acbd1a83d5a8fcbd5c97a8462274844374e8c20f25cd",
+      "evidenceFiles": 11,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F51",
+      "status": "VERIFIED",
+      "acceptanceSha256": "fabf1fc18e8b35e028c1d4155bd4e114fd7fbd5ce80d9ccecaac40d184e8a915",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F52",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "64c6d855f9dcbb31ea60f31e3d64ef352d30dbbaa46032e570ed8fdbc17aaa84",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F53",
+      "status": "VERIFIED",
+      "acceptanceSha256": "43e820b9e1ac2d2e6ae56fdcc688aa2be4762c717e8bbf4b47a0deaa9c673dd3",
+      "evidenceFiles": 10,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F54",
+      "status": "VERIFIED",
+      "acceptanceSha256": "8356661c1df6e5a6268675f99d2fc8ac811fe15f2bcd1b2bfaa2380c1c0f753c",
+      "evidenceFiles": 11,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F55",
+      "status": "VERIFIED",
+      "acceptanceSha256": "7de349ed91c67341cf597fc0bf2e9a875319778d8acfe56bc24215f0f13290ed",
+      "evidenceFiles": 9,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F56",
+      "status": "TODO",
+      "acceptanceSha256": "a720ea9a4c1ca3d652a31ca739bb02b7a2f64a1b4ee3d1631aa807bf100f3f63",
+      "evidenceFiles": 0,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F57",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "64a1e8cd2cca7cda881dcc3716a0ced273844b432cf60e92596e1a087c95b401",
+      "evidenceFiles": 14,
+      "changedEvidence": [
+        "apps/api/test/order-flow.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F58",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "4b84348c8ca2f2ef15acbe84d431b43729291b8417a4747228964fbba9f464d9",
+      "evidenceFiles": 6,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F59",
+      "status": "VERIFIED",
+      "acceptanceSha256": "e82c0e073aff87334ab074b918b70dda30d7ecd3aa34bb55d0ef2d66a5dc0d43",
+      "evidenceFiles": 7,
+      "changedEvidence": [
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F60",
+      "status": "VERIFIED",
+      "acceptanceSha256": "d2a75ce29129fe9b3aab452736c48483de3f6ec4cf6e7ca1fee7d27475f304c9",
+      "evidenceFiles": 8,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F61",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "471fbe93912a22ef88f873203c96a85c877b8d55e8cb9cad63ed8afa34bdcbd4",
+      "evidenceFiles": 8,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F62",
+      "status": "VERIFIED",
+      "acceptanceSha256": "86137e52200d1969d3d3a0b02141354eeba10b87dbfa49e3b9d58306907580f2",
+      "evidenceFiles": 8,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F63",
+      "status": "IMPLEMENTED",
+      "acceptanceSha256": "7e22c1c7f49fb122bfcee7ede2394781829651a897aa85ec18c953fc50412b2d",
+      "evidenceFiles": 8,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F64",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "8134f38c8c11b5c53357d38784e7638977d96a41176bfddd50d2762538762faa",
+      "evidenceFiles": 9,
+      "changedEvidence": [
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F65",
+      "status": "VERIFIED",
+      "acceptanceSha256": "c66ec1e751f638afbe995bb4e5a0d926664e93d9001e61a28a9fa24e26b84560",
+      "evidenceFiles": 12,
+      "changedEvidence": [
+        "packages/contracts/src/trading-tasks.ts",
+        "apps/web/test/render.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F66",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "d357b072e3b204465e04a30839df39221c0a349c997030ad54f64ede2c24bbf0",
+      "evidenceFiles": 9,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F67",
+      "status": "VERIFIED",
+      "acceptanceSha256": "f73f45592da26df78e96da450a9a3eaea207b6b5cf41a807ce94d5a6adba4f3b",
+      "evidenceFiles": 3,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F68",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "16dbb2acef1b788b5818163409b57ec1b54040b6a4a8d3a824c33c8b5d1f02ad",
+      "evidenceFiles": 9,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F69",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "917edb7d908df31ee5b69d55b8d5adb7e0355f004efcc9c7cc45d086b98bccb2",
+      "evidenceFiles": 5,
+      "changedEvidence": [],
+      "reviewScope": "原声明/验收不变、文件完整性与全量回归；非重新完成该项全旅程人工验收",
+      "conclusion": "保留原状态和现有缺项；无新完成声明，未把合成回归升级为外部联调。"
+    },
+    {
+      "id": "F70",
+      "status": "IN_PROGRESS",
+      "acceptanceSha256": "7196e53707acc8aab9efaeec1ec00ca9b88bf6e867f393d58356b193fb530c39",
+      "evidenceFiles": 12,
+      "changedEvidence": [
+        "packages/application/src/orders.ts",
+        "packages/trading/test/execution-budget.test.js"
+      ],
+      "reviewScope": "本批行为复核及全量回归",
+      "conclusion": "未配置个人额度也检查审批后账户订单变化；额度与券商资源仍分开。全策略估值/止损/占用与真实对账仍未完成。"
+    }
+  ]
+}

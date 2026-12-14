@@ -1,0 +1,909 @@
+{
+  "scope": "Changed runtime and test sources; comments/types erased, multi-variable statements normalized without reordering, no runtime execution or external accounts.",
+  "files": [
+    {
+      "path": "apps/api/src/cli.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/api/src/composition-root.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/api/src/http.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/api/src/routes/chat-jobs.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/api/src/routes/local-paper.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/api/src/standalone-runtime.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/api/test/cli.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/api/test/ledger-opening.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/api/test/reconciliation-workspace.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/server.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/test/desktop-notifications.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/test/server.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/test/ui-dom.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/test/ui-model.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/web/app.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/web/conversations.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/web/investment-plans.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/web/ledger.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/web/reconciliation.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/trading-agent/web/trades.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/ChatFeature.tsx",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/ResearchFollow.tsx",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/StrategyArena.tsx",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/image-attachments.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/opportunity-cards.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/research/PredictionWatchButton.tsx",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/research/PredictionWatchlist.tsx",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/research/ResearchResult.tsx",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/research/research-origin.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/research/watchlist-input.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/strategy-revision.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/task-input.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/turn-projection.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/chat/useChatTurn.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/inbox/market-alert-input.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/inbox/order-presentation.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/inbox/prediction-alert-input.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/inbox/reconciliation-input.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/positions/LocalPaperWorkspace.tsx",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/positions/PortfolioConcentration.tsx",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/positions/StrategyAllocation.tsx",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/positions/consolidation-input.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/features/voice/dictation.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/shared/chart-data.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/src/shared/sse.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/cash-reconciliation.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/conversation-strategies.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/execution-budget.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/holdings-report.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/market-overview.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/opening-coverage.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/opening-editor.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/reconciliation-workspace.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/research-follow.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/strategy-schedule.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/strategy-workflow-render.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/task-report.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/voice-access.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "apps/web/test/wheel-brief.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/compatibility-runner.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/compatibility-turn-input.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/computer-tools.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/model-credentials.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-child-bridge.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-config.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-event-relay.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-launch.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-model-projection.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-model-stream.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-session-runtime.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-session-store.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-tool-bridge.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-tool-dispatcher.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-turn-input.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/native-turn-lifecycle.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/runtime-support.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/session-history.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/agent-runtime/src/task-tools.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/accounts.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/assistant-jobs.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/chat-jobs.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/chat-turn.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/conditional-paper.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/deployment-config.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/ledger-bindings.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/ledger-opening.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/local-paper.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/option-strategy.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/options-ledger.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/portfolio-analysis.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/research-analysis.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/research-follow.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/share-preview.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/strategy-allocation.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/strategy-arena.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/strategy-controls.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/tasks/prediction.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/tasks/wheel.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/trading-library.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/watchlist.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/application/src/workspace-features.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/application-config.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/cash-movement-csv.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/chat-task-results.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/computer-execution.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/deployment-config.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/investment-assistant.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/legacy-catalog/assistant-catalog.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/legacy-catalog/extended-catalog.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/legacy-catalog/trade-catalog.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/native-ipc.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/option-pricing.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/option-strategy.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/pi-runner-config.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/portfolio-analysis.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/prediction-depth.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/research-analysis.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/contracts/src/wheel-analysis.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/accounts.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/cash-reconciliation.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/compounding.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/local-paper.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/news-classification.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/option-pricing.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/option-screening.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/option-strategy.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/options-ledger.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/portfolio-backtest.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/portfolio-risk.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/prediction-activity.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/prediction-comparison.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/rebalance.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/rule-backtest.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/snapshot-consolidation.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/strategy-arena.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/technical-indicators.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/wheel-analysis.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/domain/src/wheel-brief.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/account-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/alert-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/application-config-loader.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/assistant-job-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/broker-read-adapter.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/chat-feedback-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/chat-job-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/chat-turn-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/conditional-paper-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/data-archive.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/file-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/home-maintenance.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/ibkr-paper-gateway.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/ibkr-paper-transport.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/investment-assistant-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/ledger-binding-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/legacy-data-migration.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/local-paper-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/market-data-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/market-overview-adapter.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/news-classification.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/notification-retention-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/options-ledger-sqlite.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/order-host.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/personal-workspace-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/portfolio-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/prediction-read-adapter.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/read-transport.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/reconciliation-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/research-follow-adapter.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/research-memory-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/share-preview-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/standalone-home.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/strategy-allocation-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/strategy-arena-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/strategy-control-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/task-capability-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/task-record-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/task-runtime.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/trading-host.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/trading-library-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/trading-store.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/watchlist-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/workspace-features-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/infrastructure/src/workspace-search-adapters.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/ledger/client.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/ledger/test/ledger.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/ledger/test/opening-coverage.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/permissions/src/computer-execution.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/permissions/src/computer-policy.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/permissions/src/computer-worker-io.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/permissions/src/native-extension-config.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/permissions/src/native-launch-plan.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/permissions/src/native-process.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/permissions/src/native-session-files.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/permissions/src/pdf-parser-plan.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/permissions/src/pdf-text-reader.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/permissions/src/pdf-text-worker.ts",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/client.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/client.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/compatibility-host.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/computer-tools.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/conditional-paper.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/conversation-strategies.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/ibkr-paper-boundary.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/native-child-bridge.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/native-event-relay.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/native-extension.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/native-turn-lifecycle.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/option-metrics.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/paper-history.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/pdf-fixture.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/personal-assistant.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/pi-native-launcher.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/pi-runtime.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/pi-session-runtime.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/prediction-alert.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/quant.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/reconciliation-monitor.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/research-features.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/service.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/standalone-composition.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/trade-flow.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/watchlist-boundary.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/wheel-brief.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "packages/trading/test/workspace-features.test.js",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "scripts/check-runtime-boundaries.mjs",
+      "equalExecutableAst": true
+    },
+    {
+      "path": "scripts/install.mjs",
+      "equalExecutableAst": true
+    }
+  ]
+}

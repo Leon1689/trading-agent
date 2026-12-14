@@ -1,0 +1,13 @@
+# Localized notification workflows
+
+S156 · 2026-12-10 · design v117. F43 and F31 remain IN_PROGRESS.
+
+Four components (notification list, retention/review, item and delivery controls) use the typed three-language dictionary, now588 entries with67 additions. Feedback is stored as a message key with values, so switching language updates an already shown archive result. Original notification/source text, URLs, symbols, decimal strings, UTC timestamps and operation enums remain unchanged; raw braces are not reinterpreted. Named count/time placeholders match all locales.
+
+The desktop adapter reads the latest translator through a ref when constructing its fixed generic notification body. The existing delivery instance, deduplication, explicit consent, feed window and stop behavior persist across language changes. The six fixed failure messages and status explanations are translated. No account, amount, symbol or notification content enters the desktop message. Remote delivery remains unconfigured, with the30-second/latest200 boundary and no background guarantee disclosed. Archive remains reversible and does not erase ledgers, orders, audits, disk backups or previous answers.
+
+Executed:24 targeted tests (language, desktop delivery, notification retention),1579 full tests,types/architecture/lint/build. Three new locale regressions cover immutable original IDs/versions/UTC and reversible preview; original notification content and hidden DOM/action state; unchanged filters and explicit opt-in/error-state disclosures. Placeholder consistency spans all588 dictionary entries.
+
+Browser: fresh synthetic home,2 notifications with original text AAPL USD123.4500 Asia/Shanghai {count}. English7-day rule save/preview archived exactly one old read notice; Traditional switch translated the existing success feedback. Restore once, mark read once, unread filter empty, hide/show removed/restored original content and news source in DOM. Returned to English; two active read notifications at revisions3/2, preferencesrevision3, original source metadata/text/timestamps retained. Desktop and390px screenshots inspected (document390, notice358). Desktop permission not requested, alerts not enabled, no model/broker/device or order. Server stopped. Browser diagnostic initially read the first delivery status instead of retention feedback; the scoped notification-center snapshot directly verified translated feedback.
+
+All114 original acceptances/29 traces/70 BOBBY and statuses retained:63verified/51incomplete. Remaining language coverage includes nested trading/research/reconciliation and server copy; actual OS/remote delivery and real model language adherence unverified. No actual repository staging/commit/push.

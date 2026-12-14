@@ -1,0 +1,15 @@
+# Optional legacy host migration
+
+2026-12-06 · design v73 · S110.
+
+The optional legacy host now delegates task registration, bounded HTTP parsing, operation lifetime and kind-scoped repositories to four strict TypeScript modules. agent.js is 22 lines (from 75), integration.js 36 (from 123), and module-repositories.js two (from 45). These preserve historical exports; the primary application still uses AgentSession, explicit Hono routes and three React views. No generic operation tool or human approval tool was added.
+
+The HTTP boundary validates a strict operation/args envelope with zod, reads within an actual-byte budget, rejects invalid UTF-8 and nonfinite/overdeep JSON, and cancels a blocked read. Trace IDs, no-store and safe error mapping remain. Legacy Connection authentication and Host/Origin enforcement are prerequisites; this handler is not a standalone public server. Its upstream buffered transport was not changed into an end-to-end streaming memory guarantee.
+
+Operation lifetime captures synchronous failures, stops admission and scheduling, drains started tasks, awaits service shutdown, then closes the ledger. Cleanup is idempotent, aggregates failures, attempts ledger disposal even when service disposal fails, and also runs after registration failure. Maintenance remains serial. Aborted tools cannot return late success; cancellation does not claim to roll back completed effects. The optional agent retains the same market/compute/predict scopes and ten task definitions. Kind-scoped repositories copy grants and retain optional capabilities and transactional rollback.
+
+Validation: 1160 full tests, 19 focused tests, strict types/lint/format, 426 scoped TS files with zero whole-service injection, and the 228-module build. Nine new tests cover bounded reads, cancellation, malformed data, ordered/failing cleanup, registration, serial maintenance and actual SQLite permissions/rollback. An initial new test expected searchChats to return an array; it was corrected to the existing paginated items field, without altering the production contract. The compiled tarball, without sibling sources or TS stripping, executes real pricing through the old HTTP export and registers ten tools through the old agent export.
+
+Independent AgentSession/Hono/React browser regression uses synthetic responses: official write/edit/read/bash, assess_position, 14 tools, six fixture model calls and price 10.450584. Desktop/390px and refresh plus explicit reauthorization pass without replay; only one chat and one job are stored. No external model, market or broker requests, orders or approvals occurred. Optional-host behavior is established by adapter and compiled-package tests, not by claiming that the browser runs the legacy host.
+
+All 114 original acceptances, 29 trace entries, 70 BOBBY items and 122 compatibility operations remain. Statuses stay 38 VERIFIED/61 IN_PROGRESS/15 TODO (76 incomplete). Pi capabilities, independent permissions and per-order human UI confirmation for IBKR PAPER remain. LIVE is not authorized; full external validation and remaining personal workflows are incomplete.

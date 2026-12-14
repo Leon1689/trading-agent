@@ -1,0 +1,16 @@
+# Native tool bridge validation
+
+2026-12-06 · design v40 · S077. Real local SDK and sandbox, no external provider.
+
+
+## Native tool execution bridge (2026-12-06, S077)
+
+The primary Pi host now delegates tool wrapping to a separate TypeScript bridge. It receives selected tool definitions, an immutable per-turn call limit, a turn signal and narrow redaction/failure/closed-state ports. Registration, names, schemas and independent scope decisions remain with the existing host; the bridge is not a new tool registry, authorization source or generic execution API. It preserves sequential execution and distinguishes attempted calls from actual executions. The host shrinks from 605 to 568 JS lines.
+
+An already aborted per-tool signal, aborted turn, closed host or existing turn failure cannot invoke the tool implementation. Cancellation is checked again after argument projection, before the execution count is incremented. Budget exhaustion latches a terminal failure and never permits a later call. In-flight cancellation suppresses late progress and results, but does not claim a tool already started was rolled back. The selected execute function and basic descriptor fields are bound for the turn; original upstream parameter schemas are retained.
+
+A shared strict field contract validates native/domain result text, images, optional usage and finite numeric usage fields while preserving SDK metadata and structured content. Arguments, progress and final values are redacted through the existing host callback. Malformed progress is dropped; malformed final results become explicit INVALID_TOOL_RESULT failures. Progress callback failures still reach the tool failure path. A validated BLOCKED TaskResult retains actionable missing-input details only when its task name matches the invoked tool; arbitrary error diagnostics are reduced to public codes. The initial new test fixture used a string instead of the existing structured missing-field object and was corrected without relaxing the contract.
+
+900 full tests and 48 focused tests pass, including nine new bridge cases covering pre-cancellation, closure, projection cancellation, budgets, metadata/image preservation, redaction, invalid results, blocked task identity, late updates and progress failures. Strict checks cover 333 TypeScript files, zero whole-service injections and a 202-module Vite build. The actual local Pi SDK/Hono/React browser executes official write, edit, read and bash plus assess_position in six synthetic responses, displays ten trading tasks plus four native tools, and reloads without rerunning a tool or model request. Desktop and 390px layouts are inspected. The isolated business database contains one chat and one completed job, no orders. Real model/broker calls are zero.
+
+Status remains 32 VERIFIED / 61 IN_PROGRESS / 21 TODO, 82 incomplete. All 114 original acceptance conditions, 29 trace rows, 70 BOBBY capabilities, 122 compatibility operations and historical text are retained. Pi native abilities, independent permissions, READ_ONLY defaults and UI-only PAPER confirmation remain; LIVE is unauthorized. Remaining session/history orchestration, legacy runtime/host, complete personal features and external integration continue to require work.

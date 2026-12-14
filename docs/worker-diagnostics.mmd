@@ -1,0 +1,34 @@
+flowchart LR
+  Human[Authenticated Hono request] -->|server traceId| Claim[Job claim / alert evaluation]
+  Scheduler[Local scheduler] -->|new run identity| Claim
+  Claim -->|traceId + taskId, no authority| Read[Broker and market read ports]
+  Read -->|validated identity and explicit environment| Result[Run result or safe failure code]
+  Result --> Atomic[State + report + notification + terminal audit transaction]
+  Claim --> Start[Durable STARTED audit]
+  Result --> Discard[Cancelled or superseded audit, no late business result]
+  Atomic --> UI[Authorized monitoring view / historical report]
+  Start --> Correlation[Same run IDs across audit]
+  Discard --> Correlation
+  Atomic --> Correlation
+  Native[Official native launch] -->|host-generated launch traceId| Tasks[Ten task tools, distinct taskId per call]
+  Tasks --> Existing[Existing task start/end audit and result diagnostics]
+  Boundary[No approval, submission, credentials or added scope in diagnostic metadata]
+  Strategy[Strategy monitor lease claim] -->|RunDiagnostics, no authority| StrategyRead[Immutable rule data / copied provider context]
+  StrategyRead --> StrategyCommit[Monitor + signal + optional incomplete draft + notification + audit transaction]
+  StrategyRead --> StrategyWait[Waiting / failed / aborted / superseded diagnostic event]
+  StrategyCommit -->|taskId + payload traceId| OrderEvent[Order business event, clientOrderId unchanged]
+  Poll[Read-only order monitor claim] -->|RunDiagnostics| OrderRead[Guarded order refresh]
+  OrderRead --> Observation[Order receipt and state event transaction]
+  Observation --> OrderEvent
+  OrderRead --> PollCommit[Watch + notification + terminal audit transaction]
+  Poll --> PollStart[Lease and STARTED audit transaction]
+  PollCommit --> UI
+  StrategyCommit --> StrategyUI[Authorized strategy detail]
+  Brief[Legacy research run / process-local guard] --> BriefStart[Separate STARTED audit]
+  Brief --> BriefRead[Narrow copied research correlation]
+  BriefRead --> BriefCommit[SQLite file + state + notification + OK transaction]
+  Allocation[Manual or scheduled allocation / synchronous transaction] --> AllocationCommit[STARTED + plan + report + notification + OK]
+  Allocation --> AllocationFailure[Rollback then separate FAILED audit attempt]
+  AllocationCommit --> UI
+  NewDraft[Human draft transfer / fresh request and run] --> OrderEvent
+  Contracts[Current ownership and failure contracts: diagnostic-contracts.md]

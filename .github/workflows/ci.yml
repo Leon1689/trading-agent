@@ -7,6 +7,20 @@ on:
 permissions:
   contents: read
 jobs:
+  cloud-startup:
+    name: Linux cloud startup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned dependencies, build and test isolated startup
+        run: bash scripts/cloud-setup.sh
+      - name: Verify portable source and run engineering checks
+        run: |
+          bash scripts/cloud-setup.sh -- npm run check:publication
+          bash scripts/cloud-setup.sh -- npm run check
   test:
     runs-on: macos-15
     timeout-minutes: 15
@@ -23,6 +37,8 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - run: npm run build:web
+      - run: npm run check:startup
       - run: node scripts/check-publication.mjs
       - run: npm test
       - run: node examples/option-pricing.mjs

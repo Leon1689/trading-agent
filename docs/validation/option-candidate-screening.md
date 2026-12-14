@@ -1,0 +1,9 @@
+# Option candidate screening validation
+
+S174 · 2026-12-11 · design v135.56 focused /1718 full tests passed,9 new tests; zero failed/skipped. Build and final check results are archived separately. Completion remains1 with65/114 verified.
+
+Seven domain/service/task tests cover exact ratios beyond display precision, large OI, invalid decimal/zero/crossed prices, identity and expiry, source timestamps and OI dates, mixed feed/mode, duplicate/conflicting observations, page caps, partial failures, loops, cancellation and independent permissions. One production Alpaca adapter-to-task test and one SSR test cover normalized source evidence, ranked/excluded rows and safe text rendering. The initial task error test was corrected to the existing BLOCKED result contract, without weakening production validation.
+
+A synthetic standalone runtime uses production Alpaca adapters with injected fixed HTTP responses, no actual network, model or account. Browser UI reads2pages/6rows,2eligible/1shown and4explained exclusions. One-page cap and continuation each run through the UI; continued result declares earlier pages excluded and no next button at source end. Revoking compute unmounts the workbench/results; reopening with screening blocks reads, disabling screening restores market-only querying. Logout removes result DOM.390px document remains390;280px region scrolls1000px table. Screenshots inspected. Four market.options calls produce8syntheticGETs to the two fixed Alpaca hosts, zero model/order calls, unchanged ledger. Server stopped.
+
+Browser harness corrections reflect hidden details controls and inherited fieldset disabled state; no production permission boundary changed. See S174 source manifest, test logs and browser JSON/screenshots. Actual subscribed market data, whole-chain coverage and source-unit completeness were not verified.

@@ -1,0 +1,18 @@
+# Local strategy research validation
+
+2026-12-06 · design v26 · S063. Synthetic task-generated archives and real temporary SQLite; no external integration.
+
+
+## Local strategy research ranking and follows (2026-12-06, S063)
+
+The conversation workspace now opens a local research ranking. It reads immutable saved backtests bound to exact strategy versions, choosing the latest saved visible run per strategy. A common explicitly selected date interval is used for positive/negative return filtering, followed-only filtering, descending-return/name sorting and pagination. Missing exact endpoint valuations stay missing rather than being forward-filled or ranked as zero. A snapshot hash detects changes between pages. This is a personal local ranking, with no external leaderboard or live return claim.
+
+The flow is React StrategyArena → authenticated Hono named routes → a TypeScript application service → a narrow archive/follow repository and pure interval calculations. Zod validates all HTTP inputs, normalized archives and outputs. Archive input/output/series hashes are rechecked. Scope filtering precedes totals/pagination; exact record reads and follows require the same grant. The service holds no model, monitor, funding or broker execution capability. No trading tool or compatibility operation was added.
+
+Detail view pins the same run and supports the ranking interval, 30 calendar days ending at the selected date, and the entire saved backtest. Returns, peak drawdown, end holdings and interval trades use that record. Close-to-close windows exclude first-day trades; full-backtest windows include initial allocation costs. Rule replay quantities are shares of the actual traded symbol; portfolio replay quantities are adjusted units, explicitly not broker share counts. Missing currency remains unknown. Simulated-account and actual-broker performance adapters and a complete strategy-lifetime view remain unfinished; F61 stays IN_PROGRESS.
+
+Following and unfollowing use optimistic revisions, idempotent same-state responses and an atomic record/audit transaction. List and detail refresh together, persistence survives reopening, and changed pagination snapshots require a refresh. Following does not allocate capital, run a strategy or create an order. Session/account/scope changes unmount the view and abort reads; delayed responses cannot restore prior private details. UI cancellation does not claim to roll back a mutation already accepted by the server.
+
+798 full tests, eight focused arena/HTTP tests, strict type/lint/format checks, a 295-file architecture check with zero whole-service injections and a 187-module Vite build pass. Tests use saved task-generated allocation/rule backtests and real temporary SQLite storage. They cover common-window calculations, missing endpoints, integrity errors, scopes, pagination, filters, idempotency, conflicts, persistence, audit rollback, cancellation and strict HTTP rejection. Browser verification uses seven synthetic archives (six visible without the files scope): sorted 35%–20% returns, 25% drawdown, two pages, positive/negative filtering, consistent list/detail follows, refresh persistence, interval/full-run trades, unfollow, delayed response after revocation and 390px layout. No model request, external connection or order occurred.
+
+F60 and F62 are VERIFIED for the existing personal research acceptance. F61 is IN_PROGRESS. The matrix is 29 VERIFIED / 61 IN_PROGRESS / 24 TODO, with 85 requirements incomplete. All original 114 acceptance texts, 29 trace rows, 70 BOBBY capabilities and 122 compatibility operations remain, as do native Pi capabilities and the four basic tools. PAPER execution remains exclusively behind human UI confirmation; LIVE is unauthorized.

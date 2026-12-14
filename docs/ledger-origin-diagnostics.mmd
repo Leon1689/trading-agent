@@ -1,0 +1,14 @@
+flowchart LR
+  Human["Human UI / authenticated Hono request"] --> Request["TradingStore request scope<br/>host trace + request task<br/>session selection ≠ ledger account"]
+  Legacy["Compatibility operation<br/>validated scope / host task"] --> Operation["TradingStore operation scope<br/>child correlation / no approval"]
+  Request --> Origin["Infrastructure origin reader<br/>narrow parsed snapshot"]
+  Operation --> Origin
+  Command["Validated ledger use case<br/>original calculations / human review"] --> Source["Ledger SQLite transaction<br/>state + history + outbox"]
+  Origin --> Source
+  Source --> Durable["Immutable source event<br/>optional origin + source ID/revision<br/>old origin absent"]
+  Durable --> Project["Infrastructure projector<br/>original correlation on replay"]
+  Project --> Target["Business DB transaction<br/>event + deduplication marker"]
+  Target --> Read["Scoped SSE/read<br/>ledger + broker when account present"]
+  Failure["Projection failure<br/>source commit already durable"] --> Project
+  Model["Model proposal only"] --> Legacy
+  Model -. "no confirm/submit capability" .-> Human

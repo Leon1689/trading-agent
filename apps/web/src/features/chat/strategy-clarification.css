@@ -1,0 +1,50 @@
+.strategy-clarification,
+.parameter-origins {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.strategy-clarification {
+  border: 1px solid #b7c9c0;
+  background: #fbfdfa;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.strategy-clarification textarea {
+  width: 100%;
+}
+.strategy-clarification ol {
+  padding-inline-start: 1.4rem;
+}
+.strategy-clarification li > p {
+  white-space: pre-wrap;
+  margin: 0.5rem 0;
+}
+.parameter-origins dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  gap: 8px;
+}
+.parameter-origins dl > div {
+  padding: 10px;
+  background: #f1f5f2;
+  border-radius: 8px;
+  min-width: 0;
+}
+.parameter-origins dt {
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+.parameter-origins dd {
+  margin: 0;
+}
+.parameter-origins dd p {
+  margin: 0.15rem 0;
+  font-size: 0.88rem;
+}
+.parameter-origins q {
+  white-space: pre-wrap;
+}
+.clarification-questions {
+  padding-inline-start: 1.3rem;
+}

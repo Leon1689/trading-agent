@@ -1,0 +1,15 @@
+# Research turn status display validation
+
+2026-12-06 · design v49 · S086. Independent local offline SDK instance.
+
+The conversation UI previously kept the QUEUED metadata returned by start until the event stream ended, even after the server had committed `chat.turn.running`. `TurnView` now records a validated lifecycle observation with its committed event sequence. A display projection combines that observation with the existing HTTP job metadata; the conversation label and public failure text update during the stream.
+
+Only queued/running/completed/failed/cancelled business-event types affect this display. Queued/running payloads must match their event type; failure codes are bounded public identifiers. Model text, tool inventory, task completion and order-like prose cannot manufacture a job state. Cross-chat/turn checks, cursor dedupe and context/scope bindings remain. Illegal backward lifecycle transitions fail rather than regress the display.
+
+HTTP metadata that covers the observation's sequence takes precedence, and an authoritative terminal record cannot be overwritten by replayed or contradictory observations. Revoking/changing a view binding clears its private projected observations. The projection returns status/failureCode only: it does not fabricate a revision, lease, cursor, ownership or approval. Existing action controls and cancel/recover inputs still use authoritative HTTP metadata; no polling, model request, order command or new backend endpoint is added.
+
+968 full tests and 47 focused stream/render/job/API tests passed, including four new lifecycle/display regressions. They cover QUEUED→RUNNING display while keeping command metadata unchanged, replay/terminal precedence, binding reset, model text rejection, valid failure projection and malformed/regressing events. Strict types/lint/format, architecture (355 typed source files, zero direct whole-service injections) and the 210-module Vite build pass.
+
+The actual Hono/React browser starts a deliberately stalled offline SDK stream. The task panel shows 研究中 and no longer shows 等待研究 while the stream is open; the committed cursor is 3. A person stops it, and the UI shows 已停止研究/USER_CANCELLED. Only an explicit next question starts a new turn; write/edit/read/bash and assess_position succeed with 14 tools and a deterministic card. Reload plus explicit scope regrant reads the saved result without another provider call. Desktop and 390px views were inspected. The isolated database has one chat and two jobs, CANCELLED/COMPLETED, with no orders. No real model, market or broker is contacted.
+
+The streaming label issue identified in S085 is fixed; the broader streaming/API acceptance item remains incomplete. All 114 original conditions, 29 trace mappings, 70 BOBBY entries and 122 compatibility operations remain, with 34 VERIFIED / 60 IN_PROGRESS / 20 TODO and full-completion exit 1. Pi native abilities, ten task tools plus separately authorized builtins, READ_ONLY default, independent permissions and per-action human UI confirmation for configured IBKR PAPER are unchanged. LIVE remains unauthorized.

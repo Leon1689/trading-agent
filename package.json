@@ -4,18 +4,41 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test packages/ledger/test/*.test.js packages/trading/test/*.test.js apps/trading-agent/test/*.test.js",
-    "check": "node scripts/check.mjs",
+    "test": "node --test packages/ledger/test/*.test.js packages/trading/test/*.test.js apps/trading-agent/test/*.test.js scripts/check-agent-design.test.mjs scripts/check-architecture.test.mjs scripts/check-publication.test.mjs scripts/package-trading.test.mjs apps/api/test/*.test.js apps/web/test/*.test.js scripts/check-runtime-boundaries.test.mjs scripts/check-feature-traces.test.mjs",
+    "check": "node scripts/check.mjs && npm run check:types && npm run check:architecture && npm run check:runtime && npm run check:design && npm run check:features && npm run check:lint && npm run check:format",
     "pack": "node scripts/pack.mjs",
     "install:harness": "node scripts/install.mjs",
-    "start": "node apps/trading-agent/cli.js serve",
+    "start": "npm run build:web && node apps/trading-agent/cli.js serve",
     "agent": "node apps/trading-agent/cli.js run",
     "doctor": "node apps/trading-agent/cli.js doctor",
     "native": "node apps/trading-agent/cli.js native",
-    "check:publication": "node scripts/check-publication.mjs"
+    "check:startup": "node --test scripts/clean-start.smoke.mjs",
+    "check:publication": "node scripts/check-publication.mjs",
+    "check:design": "node scripts/check-agent-design.mjs --audit",
+    "check:features": "node scripts/check-feature-traces.mjs",
+    "docs:features": "node scripts/check-feature-traces.mjs --write",
+    "check:complete": "node scripts/check-agent-design.mjs --complete",
+    "test:design": "node --test scripts/check-agent-design.test.mjs",
+    "check:types": "tsc --project tsconfig.json",
+    "check:architecture": "node scripts/check-architecture.mjs",
+    "test:architecture": "node --test scripts/check-architecture.test.mjs",
+    "dev:api": "node apps/trading-agent/cli.js serve",
+    "dev:web": "vite --config apps/web/vite.config.ts",
+    "build:web": "node scripts/build-web.mjs",
+    "check:format": "prettier --check \"packages/**/*.{ts,js,mjs}\" \"apps/**/*.{ts,tsx,js,mjs,css,html}\" \"scripts/*.{mjs,js}\" \".pi/**/*.js\" \"eslint.config.mjs\"",
+    "format": "prettier --write \"packages/**/*.{ts,js,mjs}\" \"apps/**/*.{ts,tsx,js,mjs,css,html}\" \"scripts/*.{mjs,js}\" \".pi/**/*.js\" \"eslint.config.mjs\"",
+    "check:lint": "eslint packages apps/api/src apps/api/test apps/web/src apps/web/test apps/trading-agent scripts .pi --max-warnings 0",
+    "check:runtime": "node scripts/check-runtime-boundaries.mjs",
+    "data:archive": "node scripts/data-archive.mjs"
   },
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "1.6.0"
+    "@earendil-works/pi-coding-agent": "1.6.0",
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.23",
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
   },
   "description": "Options research, strategy ledger, and human-confirmed IBKR paper trading.",
   "license": "MIT",
@@ -36,5 +59,15 @@
     "greeks",
     "ibkr",
     "paper-trading"
-  ]
+  ],
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.16.0",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.1"
+  }
 }

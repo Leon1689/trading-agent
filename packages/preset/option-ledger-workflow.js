@@ -13,8 +13,15 @@ export function analyzeWheelSnapshot(snapshot) {
     ...trade,
     realizedPnl: trade.realizedPnl ?? optionTradePnl(trade),
   }));
-  const symbols = [...new Set([...Object.keys(snapshot.positions || {}), ...trades.map((t) => t.symbol)])];
-  const summaries = Object.fromEntries(symbols.map((symbol) => [symbol, summarizeSymbol({ symbol, trades, position: snapshot.positions?.[symbol] || {} })]));
+  const symbols = [
+    ...new Set([...Object.keys(snapshot.positions || {}), ...trades.map((t) => t.symbol)]),
+  ];
+  const summaries = Object.fromEntries(
+    symbols.map((symbol) => [
+      symbol,
+      summarizeSymbol({ symbol, trades, position: snapshot.positions?.[symbol] || {} }),
+    ]),
+  );
   const symbol = snapshot.symbol;
   if (!symbol) return { decision: 'MANUAL_REVIEW', summaries, reason: 'symbol is required' };
   const summary = summaries[symbol] || summarizeSymbol({ symbol, trades, position: {} });
@@ -32,10 +39,14 @@ export function analyzeWheelSnapshot(snapshot) {
         availableShares: summary.shares,
       })
     : null;
-  const decision = cc
-    ? cc.pass && csp.pass ? 'ALLOW' : 'BLOCK'
-    : csp.pass ? 'ALLOW' : 'BLOCK';
+  const decision = cc ? (cc.pass && csp.pass ? 'ALLOW' : 'BLOCK') : csp.pass ? 'ALLOW' : 'BLOCK';
   return { decision, symbol, summary, checks: { csp, cc }, noBrokerConnection: true };
 }
 
-export { actualCostBasis, optionTradePnl, remainingNominalCostAfterPartialCall, validateCoveredCall, validateCspCashCoverage };
+export {
+  actualCostBasis,
+  optionTradePnl,
+  remainingNominalCostAfterPartialCall,
+  validateCoveredCall,
+  validateCspCashCoverage,
+};

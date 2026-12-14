@@ -1,6 +1,25 @@
 # Runtime capabilities
 
-Application 3.4.0 exposes configurable runtime settings and commands; [runtime integration](runtime-integration.md) records the dependency and module boundaries. The Web UI and isolated native CLI have distinct loading and permission boundaries. Machine-readable settings are in [runtime-capabilities.json](runtime-capabilities.json).
+Application 3.5.0 exposes configurable runtime settings and commands; [runtime integration](runtime-integration.md) records the dependency and module boundaries. The Web UI and isolated native CLI have distinct loading and permission boundaries. Machine-readable settings are in [runtime-capabilities.json](runtime-capabilities.json).
+
+## S224 原生进程与研究授权
+
+交易任务目录仍有 10 个任务。原生工具单独统计，实际可见数取本轮清单。市场、计算和预测研究保持默认选择。私有数据、写入、资源、电脑工具与执行各有独立判断。
+
+| 操作 | 最低授权或前提 |
+|---|---|
+| 保存 Markdown 研究报告 | `files` 与 `researchWrite`，并显式传入 `saveReport`。请求行情或计算时仍要相应权限。 |
+| 保存未运行的策略版本 | `portfolio` 与 `researchWrite`，显式设置 `previewOnly=false`，保留历史版本原来的数据可见范围。 |
+| 归档回测 | `compute`、`portfolio`、`researchWrite` 与 `saveRun=true`。使用行情或旧策略还需满足原始访问条件。 |
+| 旧接口的模型调用 | 研究组合、收藏、计划草案、报告、账本提议各自的原权限加 `researchWrite`。本地模拟订单预览需要 `compute` 与 `trade`。账本提议不改持仓，申请人不能自行审批。 |
+| 查看已保存的研究与历史 | 按原私人读取范围核对。撤销写入不要求用户为了回看而重新授权保存。已入队命令保留原始范围，回放不触发新命令。 |
+| 人工订单操作 | 独立的会话、来源、CSRF、账户与逐笔确认。仅既有 IBKR PAPER 的 DU 白名单。模型没有提交、确认、改撤或资金划转工具。 |
+
+Web 在本轮权限中勾选「研究写入」。CLI 在 `--scopes` 中明确列出 `researchWrite`。显式扩展配置可在 `extension.allowedScopes` 中列出它，扩展的执行模式仍固定为 `READ_ONLY`。后台计划不会自动取得新权限。人工页面中直接发起的操作仍按各自的人类入口核对，不把模型勾选框当作通用授权。
+
+原生 CLI 的完整进程隔离限支持系统沙箱的 macOS。执行进程需要 `processExecution`、`shell` 和部署允许。读写工作目录分别检查 `localRead` 与 `localWrite` 和相应文件配置。独立的 `readPaths` 和启用类别的显式资源是对这些路径的读取授权。列出整个工作区作资源也要文件读取权限。原生资源目录、系统库、桥接代码与所需运行时文件仍可按用途访问。用户资源授权不包含业务数据。显式外部资源根目录须与受保护数据分离。Web SDK 只取得经检查的文本资源，用户扩展和 MCP 保留在隔离入口。
+
+macOS 同用户的本地 Web 服务在私有目录 `/private/tmp/trading-agent-listeners-<uid>` 中保留随机命名的端口记录。正常关闭监听后释放，异常退出残留时该端口继续被拒绝。记录不保存用户、口令、会话或审批数据。原生代理每次连接重新检查保留端口，拒绝配置的券商网关、常用本地网关端口、项目采用的券商 API 主机和本地人类入口。启用网络的第三方工具仍需独立只读凭据。宿主只能约束自身提供的能力及获准连接，无法核实远端服务器另行持有的第三方权限。
 
 ## 逐项能力与差异
 
@@ -87,7 +106,7 @@ Application 3.4.0 exposes configurable runtime settings and commands; [runtime i
 | IPC工具调用 | `{type:"tool",id,name,args}` / `{type:"result",id,result}` | 父进程按真实工具Map执行，4MiB边界/工具预算/安全错误，不能注入actor或直接DB方法 |
 | `pi-network-proxy.js` | `createNativeNetworkProxy([{host,port,address}]) -> {port,url,close}` | HTTP/CONNECT仅授予目标，拒绝其他目标，退出关闭连接 |
 | `computer-tools.js/worker.js` | 官方8工厂、原参数schema，names选择 | 独立文件/Shell范围与进程沙箱；不是自写替代read/bash语义 |
-| 原交易Service/Providers | 107项操作与scope | 研究、计算、账本与独立IBKR模拟确认流程 |
+| 原交易Service/Providers | 122项兼容操作与scope | 研究、计算、账本与独立IBKR模拟确认流程 |
 
 ## 使用入口
 
@@ -105,3 +124,8 @@ npm run native -- --home /absolute/path/trading-data --scopes compute,resources 
 ## Validation
 
 The tests run actual SDK and CLI components with synthetic model responses and local MCP fixtures. Remote providers, OAuth logins, paid services, device-specific UI behavior, and non-macOS isolation require separate validation. See [verification](verification.md).
+
+
+## S115: explicit optional-extension configuration repair
+
+The original SDK remains pinned at 1.6.0 with all existing native capability entries. Explicit extension files now separate `dataDir`/`extension` metadata before strict deployment validation; previously these keys prevented a configured extension from starting. Actual ExtensionLoader, 14 tool registration, isolated file denial, calculation and awaited shutdown are tested. Extension READ_ONLY, independent computer scopes, original active tools and native CLI configuration remain. Damaged private-scope history is rejected. This preservation acceptance is not a real provider OAuth or broker connection claim.

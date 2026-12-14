@@ -1,0 +1,17 @@
+# Typed options ledger and compatible packaging
+
+2026-12-06 · design v61 · S098. Isolated local validation.
+
+The 536-line ledger.js implementation is now an eight-line compatibility export. Six strict TypeScript modules separate historical accounting types and pure Wheel calculations, application commands, zod boundaries, SQLite persistence and a small composition root. The application receives repository/clock/ID/hash ports; domains own no IO. Public constructor, exports, legacy plugin entry points and historical accounting semantics remain.
+
+The SQLite version and tables are unchanged. Read validation returns the original parsed object so unknown historical metadata and property order are retained. Opening a valid existing database does not rewrite its body, history or original events. Unsupported/corrupt states are refused without clearing data; constructor failure closes the connection. A pre-outbox database starts event observation at its current revision instead of fabricating historical observations. State/history/outbox commit atomically with optimistic revision, cancellation and rollback checks. Integer cents, same-symbol premiums, CC loss transfer, CSP stock delivery and undo remain personal accounting, not tax basis or verified broker positions.
+
+Command actions form a zod discriminated union. Stored state, history, undo, metadata and event inputs are validated. Malformed imported entries are rejected; legacy metadata is preserved. No automatic repair is attempted. The existing public database handle remains for legacy diagnostics and tests; no new model tool or browser database capability is exposed.
+
+Root npm run pack now produces an independently compiled ledger tarball with its declared zod dependency. Compilation happens in a temporary directory and only includes ledger transitive dependencies. Existing exports resolve to package-local JavaScript with no sibling source tree or TypeScript loader. The trading tarball compilation remains covered as well.
+
+1046 full tests, 46 focused tests, strict types/lint/format, 388 scoped TypeScript files/zero direct whole-service injections and a 217-module production build pass. Seven new tests cover metadata and original body retention, corrupt/unsupported state preservation, invalid undo, command/import boundaries, independent Wheel assignment expectations, corrupted events and the isolated ledger tarball. Existing transaction failure, concurrency, idempotency and projection replay regressions pass. The unpacked archive runs with TypeScript stripping disabled, yielding the expected synthetic $90/share cost and two outbox events.
+
+The isolated official-SDK/Hono/React browser test completes read/bash/edit/write and assess_position: fourteen registered tools, five successful tools and six synthetic provider calls. An isolated CC assignment displays N=5601, P=498, Q=100 and computes 51.03/share, with three ledger events. Inspected desktop/390px screenshots, amount hiding and page reload readback pass. Business storage contains only one chat and one job; no order/approval record or external broker/model request. Browser accounting data is deliberately synthetic.
+
+No acceptance status is promoted: 36 VERIFIED, 60 IN_PROGRESS, 18 TODO; 78 incomplete. Ten trading tasks, 122 compatibility operations, native capabilities, independent permissions and human-only PAPER order approval remain. LIVE is unauthorized. Remaining JS entry/runtime paths and BOBBY/external acceptance remain open.

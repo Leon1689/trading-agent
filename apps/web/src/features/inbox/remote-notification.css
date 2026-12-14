@@ -1,0 +1,48 @@
+.remote-notice {
+  margin-top: 0.85rem;
+  max-width: 42rem;
+  min-width: 0;
+}
+.remote-notice button {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.push-review,
+.push-receipt {
+  border-inline-start: 3px solid #537366;
+  padding: 0.4rem 1rem;
+  background: #f2f6f4;
+  border-radius: 0.3rem;
+  margin-block: 0.7rem;
+  overflow-wrap: anywhere;
+}
+.push-review blockquote {
+  margin: 0.5rem 0;
+  padding: 0.7rem;
+  background: white;
+  border: 1px solid #d8e1d4;
+  border-radius: 0.45rem;
+}
+.push-review label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-block: 0.8rem;
+}
+.push-review input[type='checkbox'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  margin: 0.25rem 0;
+}
+.push-review .actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 650px) {
+  [data-feature-target='notices'] .notification:has(.remote-notice) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.8rem;
+  }
+}

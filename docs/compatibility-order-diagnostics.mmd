@@ -1,0 +1,21 @@
+flowchart TD
+  LegacyHost[Embedding legacy host: authentication and Host/Origin] --> LegacyHTTP[Optional fixed HTTP adapter, not mounted in Hono]
+  LegacyHTTP --> Request[Fresh request trace/task, STARTED and RESPONSE_READY]
+  Direct[Direct legacy invocation] --> Boundary[122-operation boundary, scope and input validation]
+  Request --> Boundary
+  Boundary --> Operation[Fresh operation task, trusted trace, request-only UNKNOWN accounts]
+  Operation --> Scope[Per-store parsed operation scope, expires on completion]
+  Scope --> Audit[Audit retains operationContext and optional parent request]
+  Scope --> Handler[Narrow existing feature handler]
+  Handler --> OrderRepo[SqliteOrderRepository]
+  Hono[Authenticated Hono order route] --> OrderRepo
+  Explicit[Explicit task or worker context] --> OrderRepo
+  OrderRepo --> Resolve[Explicit context then operation then request; no mismatched task borrowing]
+  Resolve --> Event[State and event transaction; taskId and payload trace]
+  Request -. ancestor request IDs .-> Event
+  Event --> Ref[Current clientOrderId remains correlationId; existing edit policy preserved]
+  Model[Model can only prepare/read] --> Boundary
+  Human[Separate human confirmation] --> Approval[Existing version, token and single-use approval boundary]
+  Approval --> OrderRepo
+  Scope --> LedgerOrigin[Ledger source transaction persists origin; replay preserves it]
+  LedgerOrigin --> LedgerProjection[Separate destination transaction; source event ID remains identity]

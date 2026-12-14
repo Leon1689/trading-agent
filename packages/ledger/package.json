@@ -17,7 +17,8 @@
     "client.js",
     "cordis.patch.yml",
     "README.md",
-    "agent.js"
+    "agent.js",
+    "runtime"
   ],
   "dsh": {
     "bundle": {
@@ -36,5 +37,8 @@
   "scripts": {
     "test": "node --test test/*.test.js"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "zod": "4.6.7"
+  }
 }

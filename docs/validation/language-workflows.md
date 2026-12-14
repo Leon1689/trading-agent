@@ -1,0 +1,21 @@
+# Localized settings and conversation workflows
+
+S152 · 2026-12-09 · design v113. Continues S151; F43 remains IN_PROGRESS.
+
+Thirteen settings/conversation components now use the typed dictionary, expanded from 170 to 399 unique messages. This includes profile, capability limits and integrations, broker read-only connection, personal-field export/clear previews, PWA instructions, unified search, message feedback and branching, native conversation management, turn status/failure/recovery/diagnostics. Static mappings live in their owning components; hooks run only at component level. Request enums, raw user fields, source constraints, downloads and financial/identity values remain unchanged. Unknown server-origin text is retained, not guessed or translated as user content.
+
+Risk translations preserve configuration-versus-verification, independent PAPER execution permissions, per-order human confirmation, retained ledgers/audits/backups, read-only disconnect semantics, research stop versus order cancellation, and no replay when reading history.
+
+Validation: 1563/1563 full tests; 7 targeted UI tests including two new localized consent/enum/retained-data/capability/research-state regressions. Initial full run hung in an unchanged compatibility-host process and was interrupted; its 9 tests passed independently and a complete rerun passed. Root cause was not established. No test was removed or weakened.
+
+Browser used a separate synthetic home. English profile save exported exact CUSTOM_个人资料 AAPL 123.4500 and America/New_York <original notes>; clear preview did not clear it. Explicit read-only disconnect/reconnect ended enabled at revision 2 with synthetic DU1 evidence. One research turn kept its raw text; one feedback row retained its raw note. Conversation trash/restore ended undeleted at revision 5 with both messages. Unified search found the original text. Traditional Chinese settings fit viewport/document390 and dialog352; screenshot inspected, raw profile/time zone preserved, no orders. p1 renderer hung during a snapshot; it was closed and the existing p2 in the same TaskSpace was used for readback and continuation without repeated writes. Corrected selectors were inspected before retrying. Device/PWA activation was not performed.
+
+Remaining: voice/presets, nested research/trading workflows, some server-generated presentation text, full interface accessibility/layout, actual model language compliance. Original 114 acceptances,29 user traces,70 BOBBY requirements and all states remain unchanged. No actual repository staging/commit/push.
+
+## Recovery and revalidation · 2026-12-10
+
+An interruption removed the unarchived S152 temporary logs, screenshots, synthetic home and pre-change vault copies. The code and edited documents survived, as did the complete immutable S151 archive. Earlier execution descriptions above are historical observations, not retained raw evidence. This archive contains newly executed evidence dated 2026-12-10. The exact pre-S152 source is recovered from S151; the recovery-checkpoint vault is the surviving post-implementation state, not a reconstructed pre-S152 vault.
+
+Revalidation: build and full 1563/1563 tests passed (0 failures/skips), 7 targeted UI tests passed, and npm run check passed. Fresh synthetic browser evidence confirms profile revision 1 and exact downloaded values, CLEAR preview without clearing, read-only disconnect revision 1 then reconnect revision 2, one English research turn, one feedback row, trash/restore at chat revision 5 with two original messages, and one search match. Traditional Chinese settings measured viewport/document 390 and dialog 354 CSS pixels; screenshot inspected. No orders, actual credentials, external service or device activation. Test server stopped.
+
+Browser retries: non-existent success/restore labels, collapsed controls, a stale ref and a post-save closed dialog were inspected before continuing; successful writes were not repeated. The first width readback was desktop after an emulation round ended; the final same-round 390px measurement and screenshot are the retained mobile evidence. Source-generated exclusion text and search punctuation still need localization; F43 remains IN_PROGRESS.

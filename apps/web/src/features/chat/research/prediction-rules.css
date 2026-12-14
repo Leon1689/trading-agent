@@ -1,0 +1,94 @@
+.prediction-receipt {
+  padding: 10px 12px;
+  border: 1px solid #c2d4ca;
+  background: #f2f8f4;
+  color: #29483a;
+  border-radius: 8px;
+  line-height: 1.48;
+  font-size: 0.9rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.prediction-receipt p,
+.prediction-receipt ul {
+  margin: 0.4rem 0;
+  white-space: normal;
+}
+.prediction-receipt ul {
+  padding-inline-start: 1.25rem;
+}
+.prediction-boundary {
+  font-weight: 600;
+}
+.prediction-boundary .fine-print {
+  font-weight: 400;
+}
+.prediction-rules {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin: 12px 0 18px;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+.prediction-rules .prediction-terms {
+  border-inline-start: 3px solid #397965;
+  padding: 8px 12px;
+  background: #f5f9f5;
+}
+.prediction-rules .prediction-terms p {
+  white-space: pre-wrap;
+  margin: 6px 0 12px;
+}
+.prediction-rules summary {
+  cursor: pointer;
+}
+.prediction-rules details {
+  padding: 4px;
+  margin: 6px 0;
+}
+.prediction-rules ul {
+  padding-inline-start: 1.25rem;
+  margin: 6px 0;
+}
+.prediction-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.prediction-sources a {
+  display: inline-block;
+  padding: 6px 0;
+}
+.prediction-rules dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(216px, 100%), 1fr));
+  gap: 6px;
+}
+.prediction-rules dl > div {
+  padding: 8px;
+  border: 1px solid #d1dfda;
+  border-radius: 8px;
+  min-width: 0;
+}
+.prediction-rules dt {
+  font-size: 0.81rem;
+  color: #496053;
+}
+.prediction-rules dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.prediction-percent li {
+  font-variant-numeric: tabular-nums;
+}
+.prediction-rules aside {
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #fff7eb;
+  color: #543917;
+}
+.prediction-rules aside li + li {
+  margin-top: 4px;
+}

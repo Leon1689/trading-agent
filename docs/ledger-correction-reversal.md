@@ -1,0 +1,15 @@
+# Reviewed reversal of the latest ledger correction
+
+S178 / design v139 / 2026-12-11. Positions → manual ledger account attribution → correction workspace now offers a separately reviewed reversal. Grant ledger access, load the latest candidate, enter a reason and rechecked source, compare the exact differences, then confirm in the human form. Changing input, revoking permission, hiding values or unmounting removes the preview and cancels pending display work.
+
+Only the current latest ledger change may be reversed, and it must be an audited applyCorrection for the selected symbol. Any subsequent mutation, even to another symbol, blocks the shortcut. Earlier history remains available through the existing manual correction process; arbitrary historical selective undo is not implemented. The original whole-state undo remains unchanged and is not this feature.
+
+The application verifies source/event identity, revision, event kind/entity, full current/before-state hashes and reconstructed original correction digest. It extracts only the original permitted correction fields and re-runs domain rules; restored state must match the prior state except revision. Unknown metadata, unrelated records, contract/assignment identity and opening coverage are not overwritten from arbitrary input. Historical inputs outside the supported correction constraints fail rather than being coerced.
+
+The new preview binds full state, original audit, entered reason/source and exact before/after totals. Save rechecks inside the existing synchronous ledger transaction and appends state, history and outbox atomically. The original correction is retained. Replays, changed values/digests/metadata, other-database IDs, stale versions and cancellation fail. A success reports its committed revision even if a later writer changes the ledger immediately afterwards. This is a local personal USD accounting operation, not cancellation of broker trades or a verified balance change. Account attribution is rechecked after the revision change.
+
+Routes: POST /api/human/ledger-corrections/reversal/context, /preview, /save. Context accepts {symbol}; preview accepts {symbol,revision,sourceEventId,reason,sourceRef}; save also requires digest and humanReviewed:true. Each body wraps input and allowedScopes:['ledger']; cookie, Origin and CSRF remain mandatory. The model proposal union excludes this operation. No broker or execution port is supplied.
+
+New event payload correctionReversal references reversedEventId and keeps reason/source/previewDigest. Projection preserves source HTTP diagnostic context, uses ledger scope (plus existing account-origin scope when present) and is idempotent. Original ledger commits are not rolled back by later cross-database projection failure.
+
+[Validation](validation/ledger-correction-reversal.md). W07 remains IN_PROGRESS for real event/complete cash/identity reconciliation and other original requirements. The new controls are currently Chinese; F43 full translation is still pending.

@@ -1,5 +1,7 @@
 # Reconciliation and order monitoring
 
+> **Internal implementation:** Monitoring now uses narrow read-only ports in TypeScript, a zod-validated SQLite adapter, and executable import boundaries. Existing watch states, opt-in behavior, leases, notifications and reconciliation remain unchanged. See [design analysis](reference-projects.md) and [validation](validation/reference-refactor.md).
+
 Application 3.4 adds saved comparisons and per-order background queries. Both work without a model. The example below uses synthetic data and makes no network requests:
 
 ```sh

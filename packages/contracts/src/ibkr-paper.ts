@@ -1,0 +1,146 @@
+import { z } from 'zod';
+import { accountIdSchema, UniqueSessionAccountsSchema } from './account-id.ts';
+import { OrderFieldsSchema } from './orders.ts';
+const number = z.number().finite();
+const scalar = z.union([z.string().max(4000), number]);
+const conid = z.union([z.number().int().positive().safe(), z.string().regex(/^[1-9]\d{0,14}$/)]);
+export const PaperAccountSchema = z.string().regex(/^DU\d{1,18}$/);
+export const PaperOrderIdSchema = z
+  .union([z.string().regex(/^\d{1,30}$/), z.number().int().nonnegative().safe()])
+  .transform(String);
+export const PaperReplyIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,100}$/);
+export const ClientOrderIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
+export const PaperOrderSchema = OrderFieldsSchema.required({
+  accountId: true,
+  symbol: true,
+  assetClass: true,
+  side: true,
+  positionEffect: true,
+  quantity: true,
+  type: true,
+  limitPrice: true,
+  currency: true,
+  timeInForce: true,
+  session: true,
+  conid: true,
+}).refine(
+  (v) =>
+    v.assetClass !== 'OPTION' ||
+    (v.expiration !== undefined &&
+      v.right !== undefined &&
+      v.strike !== undefined &&
+      v.multiplier !== undefined),
+);
+export const PaperOptionsSchema = z
+  .strictObject({
+    symbol: OrderFieldsSchema.shape.symbol.unwrap(),
+    underlyingConid: z.number().int().positive().safe(),
+    month: z.string().regex(/^(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\d{2}$/),
+    expiration: z.iso.date().optional(),
+    right: z.enum(['CALL', 'PUT']).optional(),
+    strike: OrderFieldsSchema.shape.strike.optional(),
+  })
+  .refine((v) => v.strike === undefined || v.right !== undefined);
+export const PaperSessionSchema = z.object({
+  accounts: UniqueSessionAccountsSchema,
+  selectedAccount: accountIdSchema,
+  isPaper: z.boolean(),
+});
+export const PaperSearchSchema = z.array(
+  z.object({
+    conid,
+    symbol: z.string(),
+    description: z.string().optional(),
+    companyName: z.string().optional(),
+    sections: z.array(z.object({ secType: z.string(), months: z.string().optional() })).optional(),
+  }),
+);
+export const PaperStrikesSchema = z
+  .object({
+    call: z.array(number.positive()).optional(),
+    put: z.array(number.positive()).optional(),
+  })
+  .refine((v) => v.call !== undefined || v.put !== undefined);
+export const PaperOptionsResultSchema = z.array(
+  z.object({
+    conid,
+    symbol: z.string(),
+    secType: z.string(),
+    maturityDate: z.string(),
+    right: z.string(),
+    strike: scalar,
+    multiplier: scalar,
+    currency: z.string(),
+    tradingClass: z.string().optional(),
+  }),
+);
+export const PaperInstrumentSchema = z.object({
+  con_id: conid,
+  symbol: z.string(),
+  currency: z.string(),
+  instrument_type: z.string(),
+  local_symbol: z.string().optional(),
+  multiplier: scalar.optional(),
+  company_name: z.string().optional(),
+});
+export const PaperPortfolioAccountsSchema = z.array(
+  z.object({ accountId: z.string().optional(), id: z.string().optional() }),
+);
+export const PaperPositionsSchema = z.array(
+  z.object({ acctId: z.string().optional(), conid, position: scalar }),
+);
+export const PaperOrdersSchema = z.object({
+  snapshot: z.boolean().optional(),
+  orders: z.array(
+    z.object({
+      account: z.string().optional(),
+      acct: z.string().optional(),
+      accountId: z.string().optional(),
+      conid: conid.optional(),
+      status: z.string().optional(),
+      side: z.string().optional(),
+      totalSize: scalar.optional(),
+      orderId: scalar.optional(),
+      order_ref: z.string().optional(),
+      filledQuantity: scalar.nullable().optional(),
+      remainingQuantity: scalar.nullable().optional(),
+      avgPrice: scalar.nullable().optional(),
+    }),
+  ),
+});
+export const PaperQuotesSchema = z.array(
+  z.object({
+    conid,
+    '31': scalar.optional(),
+    '84': scalar.optional(),
+    '86': scalar.optional(),
+    '6509': scalar.optional(),
+    _updated: scalar.optional(),
+  }),
+);
+export const PaperWhatIfSchema = z.object({
+  error: z.json().optional(),
+  amount: z.record(z.string(), z.json()).optional(),
+  initial: z.json().optional(),
+  maintenance: z.json().optional(),
+  equity: z.json().optional(),
+  position: z.json().optional(),
+  warn: z.string().max(100000).optional(),
+});
+export const PaperPayloadSchema = z
+  .strictObject({
+    acctId: PaperAccountSchema,
+    conid: z.number().int().positive().max(1e12),
+    secType: z.string().regex(/^[1-9]\d*:(STK|OPT)$/),
+    cOID: ClientOrderIdSchema,
+    orderType: z.literal('LMT'),
+    side: z.enum(['BUY', 'SELL']),
+    tif: z.enum(['DAY', 'GTC']),
+    quantity: z.number().int().positive().max(1000000),
+    price: number.positive(),
+    outsideRTH: z.literal(false),
+  })
+  .refine((v) => Number(v.secType.split(':')[0]) === v.conid);
+export type PaperOrder = z.infer<typeof PaperOrderSchema>;
+export type PaperOptions = z.infer<typeof PaperOptionsSchema>;
+export type PaperPosition = z.infer<typeof PaperPositionsSchema>[number];

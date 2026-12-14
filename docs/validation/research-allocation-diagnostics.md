@@ -1,0 +1,15 @@
+# Research brief and allocation run diagnostics
+
+S163 · design v124 · A07 remains IN_PROGRESS. [Flow](../worker-diagnostics.mmd).
+
+Legacy research runs receive host-generated run IDs and trusted correlation; scheduled runs get a new trace, while authenticated compatibility calls pass their request trace. Providers see parsed narrow copies. File import, notification, brief result and OK audit commit in the existing SQLite transaction. Start-audit failure prevents work; terminal-audit failure rolls successful artifacts back. Safe failures, aborted and superseded runs are recorded without late artifacts. The original activeSet is process-local; no durable cross-process lease was added.
+
+Allocation evaluation rereads and validates the plan inside the existing synchronous transaction, writes STARTED, and commits plan/report/notification/OK together. On exception the transaction rolls back and a separate FAILED/ABORTED audit is attempted; it can have no durable STARTED. An unavailable audit store cannot guarantee a terminal record. BLOCKED/PAUSED reports are successful business evaluations, distinct from technical failure. Configuration and user-confirmed snapshots only produce UNKNOWN/REQUEST_ONLY account diagnostics. New draft transfers use a fresh manual run and current request trace linked to the actual order business event; duplicate draft behavior, client references and human confirmation remain unchanged.
+
+Optional persisted diagnostics preserve legacy records without invented history. Corrupt metadata rejects before persistence. Actual Hono response trace matches report metadata; caller headers and extra business-body trace cannot forge it. React renders authorized report diagnostics and removes them when permission is withdrawn. Management save/snapshot/pause/resume correlation remains incomplete.
+
+46 focused /1632 full tests passed (4 concurrency, zero failures/skips),9 new behavioral tests: two SQLite connections, manual/scheduled IDs, copied provider contexts, cancel/concurrent pause, start/end auditing faults, invalid metadata, actual legacy provider composition, actual Hono report/draft business-event correlation, and SSR legacy compatibility. Initial missing AllocationHumanContext.traceId type was corrected. An initial trace-count script read a nonexistent matrix field; corrected to design section1.2, preserving29traces/70BOBBY/114acceptance texts.
+
+Synthetic browser evidence: one allocation report generated through actual UI and one legacy scheduled brief run through backend composition;1file/2notifications/2run IDs and0orders. Reload preserved the report ID without execution, revoke/logout removed private DOM, keyboard Enter expanded diagnostics. Two screenshots inspected;390px document,266px diagnostics and wrapped IDs. Ledger unchanged; owned server stopped. Locator mistakes were observed and corrected without repeating business operations. No real provider/model/broker, device permission or actual trade.
+
+64verified/50incomplete remain. Management correlation, complete diagram contracts, Chinese-only new copy and other original gaps continue; no overall completion claim.

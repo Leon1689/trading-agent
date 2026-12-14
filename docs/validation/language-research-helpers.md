@@ -1,0 +1,13 @@
+# Localized voice, presets and research helpers
+
+S154 · 2026-12-10 · design v115. F43 remains IN_PROGRESS.
+
+The dictionary expands399→521 unique messages. Five components cover voice input, reading aloud, question starters, cross-conversation preferences and local share previews. Known local voice errors use an explicit message-key allowlist; transcript and unknown source text remain original. Named parameters are replaced once, own-properties only; inserted braces are not interpreted again. Tests compare placeholder sets across all locales.
+
+Seven generated question presets translate at selection, including the optional explicitly selected account context. Existing drafts, source records, notes, financial values, model text and language-code/category/hour request values are preserved. No preset auto-send or financial default is added. CC K>C, future-premium exclusion, non-atomic legs, CSP obligations/cash assumptions and human authorization constraints retain their meaning. Share scope stays a reviewed local snapshot, not internet publication. Existing independent device consent and memory selection remain.
+
+Executed:24 targeted tests (language,question-presets,voice-access,research-memory),1566 full tests,types/architecture/lint/build. Three added regression tests cover placeholder consistency/raw substitution, locale consent and request values/no automatic effect, and translated draft/account/no-submit constraints. Final combined check/design/complete results are in the fixed archive.
+
+Browser uses a fresh synthetic home: English CC preset appended to USER_原文 AAPL USD123.4500 Asia/Shanghai, locale switch preserved exact draft, Traditional CSP appended next, and only one turn sent after an explicit click. English memory add/edit/delete ended at revision3 with0 entries, original source and text retained in preview evidence. One share was previewed, created after explicit review and revoked. Voice and read-aloud consent remained unchecked with start controls disabled. No microphone, speech service, external model/broker or order. English and Traditional390px screenshots inspected with document width390. Test server stopped. Initial old TaskSpace was absent; inventory confirmed closure and a replacement goal space was created. Locator retries inspected current state: plural Save preferences, summary role not button, share summary just below viewport, and a revoked value embedded in a combined text node. Successful writes were not repeated.
+
+Remaining: nested research/trading/inbox workflows, server-generated copy, full accessibility and actual model/device language behavior. Original114 acceptances/29 traces/70 BOBBY and all states preserved (63verified,51incomplete). No actual repository staging/commit/push.

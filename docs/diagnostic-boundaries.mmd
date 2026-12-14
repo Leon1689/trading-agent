@@ -1,0 +1,50 @@
+flowchart TB
+  subgraph Untrusted["外部输入与独立权限"]
+    Browser["用户浏览器 / 输入 / 响应游标"]
+    Model["官方Pi / 模型 / 扩展 / MCP输出"]
+    Provider["只读供应商 / 账户快照"]
+  end
+  subgraph Host["本应用宿主边界"]
+    Security["Hono安全与解析<br/>新traceId + requestTaskId"]
+    Request["HTTP请求scope<br/>STARTED / RESPONSE_READY<br/>选择账户仅UNKNOWN"]
+    Chat["ChatJob / ChatTurn<br/>持久原请求 / 只读恢复"]
+    Tasks["十任务registry<br/>每次独立taskId / 结果与审计"]
+    Workers["人工/调度run<br/>明确trigger / 独立run ID"]
+    Reads["校验的读取端口<br/>快照证据决定账户环境"]
+    Errors["安全错误投影<br/>未知消息不外泄 / 类名不构成信任"]
+    Approval["独立人工确认<br/>会话 / 版本 / 账户 / TTL / 一次性消费"]
+    Orders["订单应用<br/>显式任务优先 / 父请求保留"]
+    Store["业务SQLite<br/>版本 / 审计 / scope事件"]
+    Origin["原账本事务<br/>state + history + outbox origin"]
+    Replay["跨库幂等投影<br/>原task/trace / 目标event+marker事务"]
+  end
+  Browser --> Security --> Request
+  Request --> Chat --> Model
+  Model -->|只研究、计算、拟单、查询| Tasks
+  Request --> Tasks
+  Request --> Workers
+  Tasks --> Reads
+  Workers --> Reads
+  Reads --> Provider
+  Provider -->|严格响应校验| Reads
+  Reads -->|独立来源/时点| Tasks
+  Tasks --> Store
+  Workers --> Store
+  Request -. 父上下文 .-> Store
+  Browser -->|本人操作| Approval --> Orders --> Store
+  Tasks -->|未提交草稿| Orders
+  Workers -->|无确认提交端口| Orders
+  Orders -->|仅批准后PAPER白名单| Broker["独立券商执行<br/>LIVE未授权 / 外部联调待验收"]
+  Request --> Origin --> Replay --> Store
+  Chat --> Store
+  Store -->|全部requiredScopes / 原ID只读回放| Browser
+  Request --> Errors --> Browser
+  Tasks --> Errors
+  subgraph Native["独立原生与旧入口"]
+    Launch["原生启动trace / 校验IPC"] --> Tasks
+    Permission["文件读写 / Shell / 资源 / 网络各自授权"] --> Launch
+    Legacy["旧宿主认证 / 122兼容操作"] --> Child["独立操作task + 父请求"]
+    Child --> Origin
+    Child --> Orders
+    Child --> Store
+  end

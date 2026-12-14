@@ -1,0 +1,24 @@
+flowchart TD
+  Browser[Browser request: untrusted headers, URL, body] --> Security[BrowserSessions: Host / Origin / auth / CSRF]
+  Security --> Denied[Denied: fresh response IDs, no private audit]
+  Security --> API[Authenticated named API route]
+  API --> Envelope[Strict request envelope: fresh trace + task ID, registered template]
+  Selection[Session selection: request-only UNKNOWN, not target identity] --> Envelope
+  Envelope --> Start[Private SQLite STARTED audit]
+  Start -->|failure| Block[503 before operation]
+  Start --> Scope[Per-store async scope: parsed copy, no authority]
+  Scope --> Ports[Narrow management / task / chat ports]
+  Ports --> Writes[Existing business transactions and append events]
+  Scope -. ancestor request envelope only .-> Writes
+  Writes --> Response[Original HTTP response prepared]
+  Response --> End[RESPONSE_READY audit: not job or broker completion]
+  End -->|audit failure| Incomplete[Preserve response, audit-status incomplete, no retry]
+  Response --> Close[Deactivate request scope]
+  Close --> Background[Detached stream / job uses its own durable run IDs]
+  Scope --> Task[Task / chat / worker diagnostics preserve their IDs and account evidence]
+  Metadata[No raw body, parameters, query, cookies, CSRF or error text in envelope]
+  Native[Official Pi model and native tools] --> Task
+  Human[Separate human confirmation] --> Approval[Existing approval/version/scope boundary]
+  Scope -. grants no capability .-> Approval
+  Legacy[Optional legacy HTTP and operation IDs: compatibility-order-diagnostics.mmd]
+  Ledger[Durable source origin and replay: ledger-origin-diagnostics.mmd]

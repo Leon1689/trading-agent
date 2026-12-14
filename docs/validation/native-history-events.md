@@ -1,0 +1,18 @@
+# Native history and event relay validation
+
+2026-12-06 · design v42 · S079. Local SDK and controlled interruption fixture, no real provider.
+
+
+## Native history preparation and event relay (2026-12-06, S079)
+
+Native history preparation and the awaited AgentCore event subscriber now live in separate strict TypeScript modules. The primary host decreases from 522 to 408 JS lines. History receives selected SessionManager methods, a narrowly named legacy import callback, redaction and a clock. The relay receives only a signal, closed-state predicate, redaction, event sink and stop callback. Neither module has a tool execution, database, approval or broker port. The legacy transcript envelope is explicitly a migration contract, not a claim that incomplete legacy records satisfy the full current SDK message union; its existing host append bridge remains to be migrated.
+
+Historical private scopes are checked before any change, including unknown future scopes. An existing native transcript is authoritative over the old UI cache. A first import validates and redacts the complete message batch before appending its origin marker or messages; system messages are excluded from the imported policy context. This fixes partial imports caused by a later projection failure. The SDK writes themselves are not claimed to be an atomic multi-message transaction. Extra message metadata and caller inputs are retained. Context budgets refuse without truncation when compaction is disabled; configured native compaction remains available.
+
+Crash recovery records only unresolved calls in the latest assistant batch, only when subsequent entries are tool results. Completed results are untouched; a later user turn prevents inventing a recovery for an older batch. An INTERRUPTED_TOOL_RESULT is an error marker with UNKNOWN outcome, never evidence of execution or failure and never permission to retry. Reopening does not duplicate it. Required private scopes are retained and accumulated.
+
+AgentCore awaits event persistence; the relay preserves accumulated finite token/cost observations and returns isolated snapshots. Incremental events contain text deltas without the partial message or reasoning delta. Existing final-event content semantics remain unchanged. Closed/cancelled turns do not start a new sink call, including cancellation during projection. Projection/persistence errors stop with public AUDIT_FAILURE; cancelling a pending sink releases the SDK wait and ignores late rejection without claiming persistence rollback.
+
+917 full tests and 50 focused tests pass, including six real-SDK history tests and five relay tests. Checks cover 337 TypeScript files with zero whole-service injections and a 202-module Vite build. Local SDK/Hono/React uses six synthetic responses for the four official tools plus assess_position, then a controlled interrupted-tail fixture is appended while the server is stopped. After restart, one response observes the UNKNOWN marker and executes no tool. The original JSONL prefix is byte-identical, exactly one marker is recorded, the workspace file is unchanged, and reload leaves the response count at seven. Desktop/390px displays are inspected; the database has one chat and two completed jobs, no orders. The fixture does not represent a real crash, provider or broker integration.
+
+Status remains 32 VERIFIED / 61 IN_PROGRESS / 21 TODO, 82 incomplete. All 114 acceptance conditions, 29 trace rows, 70 BOBBY capabilities and 122 compatibility operations are retained. Native abilities, independent grants, READ_ONLY defaults and per-action PAPER human UI confirmation remain. LIVE is unauthorized. Remaining primary/compatibility hosts, complete personal features and real external integrations still require work.

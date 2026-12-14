@@ -1,0 +1,140 @@
+.daily-workspace,
+.daily-report,
+.daily-credit,
+.daily-list li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.daily-workspace {
+  margin-block: 1rem;
+}
+.daily-workspace fieldset {
+  margin: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--line, #d3ddd6);
+  border-radius: 0.8rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  min-inline-size: 0;
+  gap: 0.7rem;
+}
+.daily-workspace fieldset label {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 0.4rem;
+}
+.daily-workspace fieldset label.daily-check {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-direction: row;
+}
+.daily-workspace fieldset .daily-check input[type='checkbox'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  accent-color: var(--accent, #1e583f);
+}
+.daily-workspace fieldset :is(select, input:not([type='checkbox'])) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.daily-actions,
+.daily-pager,
+.daily-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+.daily-badge,
+.daily-tags span {
+  display: inline-block;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.5rem;
+  font-size: 0.86rem;
+}
+.daily-report :is(.daily-list, .daily-meta, .daily-hours, .daily-index, .daily-curve, dl) {
+  font-variant-numeric: tabular-nums;
+}
+.daily-report p {
+  margin-block: 0.45rem;
+  line-height: 1.45;
+}
+.daily-report dl,
+.daily-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 0.8rem;
+  list-style: none;
+  padding: 0;
+}
+.daily-report dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+  margin-block: 0.7rem 0.25rem;
+  gap: 0.4rem;
+}
+.daily-report .daily-list li,
+.daily-index,
+.daily-curve {
+  border: 1px solid var(--line, #d3ddd6);
+  padding: 0.8rem;
+  border-radius: 0.8rem;
+}
+.daily-curve {
+  margin-top: 1rem;
+}
+.daily-report .daily-list h5,
+.daily-index h4,
+.daily-curve h4 {
+  font-size: 1.05rem;
+  margin: 0.1rem 0;
+}
+.daily-report .daily-list h5 span {
+  font-weight: 500;
+  margin-right: 0.7rem;
+}
+.daily-report dl > div {
+  padding: 0.25rem;
+  min-width: 0;
+}
+.daily-report dl .daily-active {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: 0.45rem;
+}
+.daily-report dt,
+.daily-meta,
+.daily-method,
+.daily-hours {
+  font-size: 0.86rem;
+}
+.daily-report dd {
+  margin: 0.15rem 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+.daily-points {
+  font-size: 1.4rem;
+  letter-spacing: -0.02em;
+}
+.daily-hours,
+.daily-method,
+.daily-credit {
+  padding: 0.7rem 0;
+  border-block-start: 1px solid var(--line, #d3ddd6);
+  margin-block: 0.8rem;
+}
+.daily-report a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.daily-method summary {
+  font-weight: 600;
+  cursor: pointer;
+}

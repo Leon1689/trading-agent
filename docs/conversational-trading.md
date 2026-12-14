@@ -2,6 +2,21 @@
 
 Application 3.4.0. The paper adapter supports structured trade preparation and human-confirmed actions. Model and Gateway connections require local configuration. Protocol tests use controlled responses rather than live brokerage access.
 
+## 单笔查单与历史回放（S264）
+
+在对话里勾选“交易需求与订单”，并明确一个 DU 账户和一笔已有订单的应用记录编号。例如“请查询 DU1 账户的订单 history-101，核对最新状态、累计成交和剩余数量。不要提交。”示例为合成数据。可在收件箱的订单卡找到记录编号。券商订单编号另列，不可混用。
+
+- 当前 Pi 入口使用 `draft_order`。查单输入仅需 `accountId`、`draftId` 和 `refreshExisting: true`。不要在查单里附加交易条件或合约查询。选择账户不会自动授予订单权限，切换账户后须重新核对。
+- 明确的单笔查单只显示这一轮经核对的回执摘要。成交数量按股票股数、期权合约数显示。已接收、部分成交、全部成交分别显示。多份、缺失、错配或矛盾的回执不能确认当前状态。未查到时先向券商核对原单，避免重复提交。
+- 这类单笔查单保留 Pi 原始会话与审计，界面省略模型自由文本增量，最后展示核对结果。附件、多笔、混合指令和一般问答沿用普通对话流程，请核对实际结果卡。刷新页面只恢复历史记录。订单明细回放须有本轮相应权限。需要新回执时主动查单。
+- 新建或编辑草案走独立预览流程。即使模型声称已经确认，也不能代替本人核对并点击 Human in the loop。退出核对会释放本次确认。没有将发送、批准或撤单权限授予模型。
+
+### 可选本地复核
+
+使用隔离的空用户目录、已核验的本地引擎及指定的 Qwen3 权重，运行 `node scripts/validate-local-order.mjs <llama-server路径> <引擎SHA256> <权重路径> all`。可把 `all` 换成 `preview`、`partial` 或 `absent`。只使用本机回环推理和合成网关。输出中 `answer` 为需复核的模型原文，`receiptSummary` 为查单核对摘要，`checked` 记录工具及持久化断言。此命令不需要真实账号或行情订阅，不能证明已与券商联调。
+
+以下为既有协议与版本说明，历史工具名用于解释原有流程。当前实现及限制见[单笔查单验收记录](validation/local-model-order-review.md)。
+
 ## 使用流程与职责
 
 1. 在Pi对话中勾选“交易需求与订单”，说出交易需求。该范围允许模型读取交易需求与回执、查询合约和准备预览，不授予提交权限。

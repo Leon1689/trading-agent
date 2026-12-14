@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Hono } from 'hono';
+import { registerAssets } from '../server.js';
+
+test('a running HTTP server serves one coherent HTML/chunk snapshot across a new frontend build', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'trading-web-assets-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'assets'));
+  await writeFile(join(root, 'index.html'), '<script src="/assets/v1.js"></script>');
+  await writeFile(join(root, 'assets/v1.js'), 'console.log("v1")');
+  const app = new Hono();
+  await registerAssets(app, root);
+  await rm(join(root, 'assets/v1.js'));
+  await writeFile(join(root, 'index.html'), '<script src="/assets/v2.js"></script>');
+  await writeFile(join(root, 'assets/v2.js'), 'console.log("v2")');
+  assert.match(await (await app.request('/')).text(), /v1.js/);
+  const oldChunk = await app.request('/assets/v1.js');
+  assert.equal(oldChunk.status, 200);
+  assert.equal(oldChunk.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  assert.equal(await oldChunk.text(), 'console.log("v1")');
+  assert.equal((await app.request('/assets/v2.js')).status, 404);
+  const restarted = new Hono();
+  await registerAssets(restarted, root);
+  assert.match(await (await restarted.request('/')).text(), /v2.js/);
+  assert.equal((await restarted.request('/assets/v2.js')).status, 200);
+});

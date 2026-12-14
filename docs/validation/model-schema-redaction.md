@@ -1,0 +1,13 @@
+# Model tool schema redaction
+
+2026-12-06 · design v72 · S109.
+
+The S108 schema-property redaction defect is fixed. A shared bounded traversal recognizes schemas only within top-level system.toolsAdded declarations. Both primary AgentSession model projection and compatibility transcript preparation now preserve sensitive-named property definitions, schema maps, combinations, conditions, array tuples and dependencies. User/tool data shaped like system declarations receives no exception.
+
+Ordinary data, schema literal data and unrelated metadata retain the original secret-field and exact-key redaction. Direct literal defaults/const/enum/examples beneath sensitive-named properties are refused rather than disclosed or silently replaced by a different constraint. Native and compatibility tool preflight checks this before SDK creation/history writes. This is a confidentiality/bounds check, not a full JSON Schema validator or arbitrary reference resolver; the SDK owns complete schema semantics. Existing 500000-node, 128-level and cycle limits remain. Original JSONL bytes are not rewritten and already damaged historical schemas are not guessed back into existence.
+
+1151 full tests and 86 focused tests pass, with strict types/lint/format, 422 scoped TS files/zero whole-service injections and the 228-module build. Ten new test counts cover generic-policy equivalence, narrow schema contexts, standard nested shapes, literal data, sensitive defaults, forged contexts, actual native execution/resume and compatibility construction/refusal/resume. S108's original authorization-field fixture is restored and passes. Native resume preserves the original JSONL prefix byte-for-byte; sensitive defaults are rejected with zero SDK sessions and zero provider calls. Native capabilities and compiled-package regressions remain passing.
+
+Independent primary SDK/Hono/React browser QA uses synthetic provider responses only: write/edit/read/bash and assess_position, 14 disclosed tools, six fixture requests and price 10.450584. Desktop/390px and explicit reauthorization after refresh pass without replay. One chat and one completed job are stored; there are no orders/approvals or real model/market/broker requests. Special schema behavior is established by actual SDK tests, not claimed from the browser alone.
+
+Design v72 retains all 114 original acceptances, 29 trace entries, 70 BOBBY items and 122 compatibility operations. No state is promoted: 38 VERIFIED, 61 IN_PROGRESS, 15 TODO (76 incomplete). E03 remains in progress for its other boundaries. Pi abilities and independent permissions remain; each IBKR PAPER action needs human UI confirmation, and LIVE stays unauthorized.
