@@ -13,31 +13,21 @@ import {
   reject,
   string,
   decimal,
-  instant,
   rows,
   upstreamObject,
   scrub,
   envelope,
-  isObject,
 } from './provider-values.ts';
 import type { ReadArguments, ProviderRow, ProviderEnvelope } from './provider-values.ts';
+import {
+  assertIbkrOwner,
+  sourceAccount,
+  ibkrContractId,
+  ibkrInstant,
+  ibkrPosition,
+  ibkrOrder,
+} from './ibkr-read-fields.ts';
 
-function sourceAccount(row: ProviderRow): string | null {
-  const ids = [
-    row.account,
-    row.acct,
-    row.accountId,
-    row.acctId,
-    row.acctcode,
-    row.accountCode,
-    row.account_id,
-  ].filter((x) => x != null);
-  if (!ids.length) return null;
-  const id = ids[0];
-  if (typeof id !== 'string' || !/^[A-Za-z0-9-]{1,40}$/.test(id) || ids.some((x) => x !== id))
-    reject('UPSTREAM_SCHEMA', 'Broker row account aliases are inconsistent', 502);
-  return id;
-}
 /** Read-only gateway snapshots: explicit accounts, no account selection or execution methods. */
 export function createBrokerReadAdapter(
   settings: ProviderSettings,
@@ -57,6 +47,8 @@ export function createBrokerReadAdapter(
   ): Promise<ProviderEnvelope> {
     const connection = settings.ibkr;
     if (!connection) reject('UNCONFIGURED', 'IBKR read-only gateway is not configured', 503);
+    if (operation !== 'broker.accounts' && operation !== 'broker.snapshot')
+      reject('UNSUPPORTED', 'Only IBKR account reads are implemented', 501);
     if (operation === 'broker.snapshot') {
       const id = string(args.accountId, 'accountId', /^[A-Za-z0-9-]{1,40}$/, 40);
       if (!connection.accountIds.includes(id))
@@ -67,6 +59,11 @@ export function createBrokerReadAdapter(
     );
     if (!list.success)
       reject('UPSTREAM_SCHEMA', 'Broker account list contains ambiguous identities', 502);
+    for (const account of list.data) {
+      const owner = sourceAccount(account);
+      if (owner && owner !== (account.id ?? account.accountId))
+        reject('UPSTREAM_SCHEMA', 'Broker account list aliases are inconsistent', 502);
+    }
     const accounts = list.data.filter((account) =>
       connection.accountIds.includes(String(account.id ?? account.accountId)),
     );
@@ -91,35 +88,24 @@ export function createBrokerReadAdapter(
         403,
       );
     const summary = upstreamObject(await get('ibkr', `/portfolio/${id}/summary`, {}, {}, signal));
+    if (!BrokerSummarySourceSchema.safeParse(summary).success)
+      reject('UPSTREAM_SCHEMA', 'Broker account summary is malformed', 502);
+    assertIbkrOwner(summary, id);
     const ledger = upstreamObject(await get('ibkr', `/portfolio/${id}/ledger`, {}, {}, signal));
-    if (
-      !BrokerSummarySourceSchema.safeParse(summary).success ||
-      !BrokerCashSourceSchema.safeParse(ledger).success
-    )
-      reject('UPSTREAM_SCHEMA', 'Broker account identity fields are malformed', 502);
-    const reportedAccount = isObject(summary.accountcode) ? summary.accountcode.value : undefined;
-    if (reportedAccount && reportedAccount !== id)
-      reject('UPSTREAM_SCHEMA', 'Broker summary account does not match requested scope', 502);
-    if (
-      Object.entries(ledger).some(([key, value]) => {
-        const entry = upstreamObject(value);
-        const owner = sourceAccount(entry);
-        return (
-          (owner !== null && owner !== id) ||
-          (key !== 'BASE' && entry.currency != null && entry.currency !== key)
-        );
-      })
-    )
-      reject('UPSTREAM_SCHEMA', 'Broker cash account does not match requested scope', 502);
+    const cashSource = BrokerCashSourceSchema.safeParse(ledger);
+    if (!cashSource.success) reject('UPSTREAM_SCHEMA', 'Broker cash records are malformed', 502);
+    assertIbkrOwner(ledger, id);
+    for (const [code, row] of Object.entries(cashSource.data)) {
+      if (code !== 'BASE' && row.currency != null && row.currency !== code)
+        reject('UPSTREAM_SCHEMA', 'Broker cash currency does not match its ledger entry', 502);
+    }
     const fundTimes: ProviderRow = {};
     for (const key of ['availablefunds', 'buyingpower']) {
       const row = summary[key];
-      if (!isObject(row)) continue;
-      const owner = sourceAccount(upstreamObject(row));
-      if (owner !== null && owner !== id)
-        reject('UPSTREAM_SCHEMA', 'Account summary metric identity mismatch', 502);
-      fundTimes[key] = instant(row.timestamp);
+      if (row && typeof row === 'object' && !Array.isArray(row))
+        fundTimes[key] = ibkrInstant(row.timestamp);
     }
+    const contracts = new Set<string>();
     const positions: ProviderRow[] = [];
     let complete = false;
     let pages = 0;
@@ -128,14 +114,21 @@ export function createBrokerReadAdapter(
       if (!BrokerPositionSourceSchema.safeParse(part).success)
         reject('UPSTREAM_SCHEMA', 'Broker position identity fields are malformed', 502);
       pages++;
-      if (part.some((row) => (sourceAccount(row) ?? id) !== id))
-        reject('UPSTREAM_SCHEMA', 'Broker position account does not match requested scope', 502);
-      positions.push(...part);
+      assertIbkrOwner(part, id);
+      for (const row of part) {
+        const position = ibkrPosition(row);
+        const contract = position.instrumentId;
+        if (contract && contracts.has(contract))
+          reject('DUPLICATE_POSITION', 'Overlapping IBKR contract positions', 502);
+        if (contract) contracts.add(contract);
+        positions.push(position);
+      }
       if (part.length < 100) {
         complete = true;
         break;
       }
-      if (positions.length >= settings.limits.maxItems) break;
+      // At the exact limit a final empty page can still prove full coverage.
+      if (positions.length > settings.limits.maxItems) break;
     }
     if (positions.length > settings.limits.maxItems) complete = false;
     const missing = [
@@ -175,10 +168,8 @@ export function createBrokerReadAdapter(
       );
       const orderRows = rows(response.orders);
       const owned = orderRows.filter((row) => sourceAccount(row) === id);
-      orders = owned.slice(0, settings.limits.maxItems).map((row) => ({
-        ...upstreamObject(scrub(row)),
-        asOf: instant(row.lastExecutionTime_r ?? row.asOf),
-      }));
+      assertIbkrOwner(owned, id);
+      orders = owned.slice(0, settings.limits.maxItems).map(ibkrOrder);
       if (response.snapshot !== true) missing.push('orders_not_confirmed_as_snapshot');
       if (orderRows.some((row) => !sourceAccount(row)))
         missing.push('unattributed_orders_excluded');
@@ -192,18 +183,19 @@ export function createBrokerReadAdapter(
     try {
       const response = rows(await get('ibkr', '/iserver/account/trades', {}, {}, signal));
       const owned = response.filter((row) => sourceAccount(row) === id);
+      assertIbkrOwner(owned, id);
       executions = owned.slice(0, settings.limits.maxItems).map((row) => ({
         accountId: id,
         orderRef: row.order_ref ?? null,
         executionId: row.execution_id ?? null,
-        instrumentId: row.conid === undefined ? null : String(row.conid),
+        instrumentId: ibkrContractId(row.conid),
         symbol: row.symbol ?? null,
         side: row.side ?? null,
         quantity: decimal(row.size),
         price: decimal(row.price),
         commission: decimal(row.commission),
         netAmount: decimal(row.net_amount),
-        asOf: instant(row.trade_time_r),
+        asOf: ibkrInstant(row.trade_time_r),
         currency: row.currency ?? null,
         raw: scrub(row),
       }));
@@ -226,29 +218,10 @@ export function createBrokerReadAdapter(
           ...(entry.netliquidationvalue == null
             ? {}
             : { netLiquidation: decimal(entry.netliquidationvalue) }),
-          asOf: instant(entry.timestamp),
+          asOf: ibkrInstant(entry.timestamp),
           semantic: 'broker_cash_balance_not_csp_available_cash',
         };
       });
-    const normalizedPositions = positions.slice(0, settings.limits.maxItems).map((row) => ({
-      instrumentId: row.conid === undefined ? null : String(row.conid),
-      symbol: row.ticker ?? row.contractDesc ?? null,
-      quantity: decimal(row.position),
-      currency: row.currency ?? null,
-      brokerCostBasis: decimal(row.avgCost),
-      costBasisUnit: 'broker_avgCost_native',
-      averagePrice: decimal(row.avgPrice),
-      marketPrice: decimal(row.mktPrice),
-      marketValue: decimal(row.mktValue),
-      ...(row.asOf == null ? {} : { asOf: instant(row.asOf) }),
-      assetClass: row.assetClass ?? null,
-      multiplier: decimal(row.multiplier),
-      expiration: row.expiry ?? null,
-      strike: decimal(row.strike),
-      right: row.putOrCall ?? null,
-      exerciseStyle: row.exerciseStyle ?? null,
-      raw: scrub(row),
-    }));
     if (!complete) missing.push('positions_incomplete');
     return envelope(
       'ibkr',
@@ -258,7 +231,7 @@ export function createBrokerReadAdapter(
         fundTimes,
         brokerSession,
         cash,
-        positions: normalizedPositions,
+        positions: positions.slice(0, settings.limits.maxItems),
         orders,
         executions,
         coverage: {

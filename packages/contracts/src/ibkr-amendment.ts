@@ -4,6 +4,9 @@ import {
   PaperOrderIdSchema,
   PaperPayloadSchema,
   PaperAccountSchema,
+  PaperOwnerSchema,
+  PaperOrderBookSchema,
+  paperOwnerMatches,
   PaperReplyIdSchema,
 } from './ibkr-paper.ts';
 import { AmendmentMessageSchema, AmendmentPriceSchema } from './amendment-state.ts';
@@ -26,21 +29,15 @@ export const AmendmentPayloadSchema = PaperPayloadSchema.refine(
     x.price < 1e8 &&
     AmendmentPriceSchema.safeParse(String(x.price)).success,
 );
-export const AmendmentOrdersSchema = z.object({
-  snapshot: z.boolean().optional(),
+export const AmendmentOrdersSchema = PaperOrderBookSchema.extend({
   orders: z
     .array(
-      z
-        .object({
-          orderId: PaperOrderIdSchema,
-          order_ref: z.string().optional(),
-          conid: whole,
-          account: z.string().optional(),
-          acct: z.string().optional(),
-          accountId: z.string().optional(),
-          status: z.string(),
-        })
-        .passthrough(),
+      PaperOwnerSchema.extend({
+        orderId: PaperOrderIdSchema,
+        order_ref: z.string().optional(),
+        conid: whole,
+        status: z.string(),
+      }).passthrough(),
     )
     .max(999),
 });
@@ -75,7 +72,8 @@ export const AmendmentOpenOrderSchema = z
       (!x.tif || x.tif === x.timeInForce) &&
       (!x.conidex || x.conidex === String(x.conid)),
   );
-export const AmendmentDetailSchema = z.object({
+export const AmendmentDetailSchema = PaperOwnerSchema.extend({
+  error: z.literal('').nullish(),
   account: PaperAccountSchema,
   order_id: PaperOrderIdSchema,
   conid: whole,
@@ -94,7 +92,7 @@ export const AmendmentDetailSchema = z.object({
   deactivate_order: z.boolean().optional(),
   outside_rth: z.literal(false).optional(),
   limit_price: limit.optional(),
-});
+}).refine((row) => paperOwnerMatches(row, row.account));
 export const AmendmentReplySchema = z.union([
   z.strictObject({ error: z.string().trim().min(1).max(4000) }),
   z

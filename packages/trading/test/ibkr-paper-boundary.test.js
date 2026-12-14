@@ -205,3 +205,176 @@ test('invalid streamed POST response keeps uncertainty explicit and does not sen
   await assert.rejects(f.gateway.submit(order, 'local'), { code: 'IBKR_SCHEMA' });
   assert.equal(f.calls.length, 1);
 });
+
+const bookPath = '/iserver/account/orders';
+const reported = {
+  account: 'DU1',
+  orderId: '101',
+  order_ref: 'test-local',
+  conid: order.conid,
+  side: order.side,
+  status: 'Submitted',
+  totalSize: '2.0',
+  filledQuantity: '0.5',
+  remainingQuantity: '1.5',
+  secType: 'STK',
+  ticker: order.symbol,
+  cashCcy: order.currency,
+  timeInForce: order.timeInForce,
+};
+function observation(orders, extra = {}) {
+  return fixture({ [bookPath]: () => Response.json({ orders, snapshot: true, ...extra }) });
+}
+test('a forced cache reset is followed by one unforced GET before claiming no match or no pending order', async () => {
+  for (const action of ['lookup', 'preview', 'absent']) {
+    const reads = [];
+    const f = fixture({
+      [bookPath]: (url) => {
+        assert.equal(url.searchParams.get('accountId'), 'DU1');
+        const force = url.searchParams.get('force');
+        reads.push(force);
+        return Response.json(
+          force === 'true'
+            ? { orders: [] }
+            : {
+                snapshot: true,
+                orders:
+                  action === 'absent'
+                    ? []
+                    : [
+                        {
+                          ...reported,
+                          account: undefined,
+                          acct: 'DU1',
+                          acctId: 'DU1',
+                          acctCode: 'DU1',
+                          acct_id: 'DU1',
+                          accountcode: { value: 'DU1' },
+                        },
+                      ],
+              },
+        );
+      },
+    });
+    if (action === 'preview')
+      await assert.rejects(f.gateway.preview(order, 'other'), { code: 'POSITION_ORDER_CONFLICT' });
+    else {
+      const receipt = await f.gateway.find(order, 'test-local', undefined);
+      if (action === 'lookup') assert.equal(receipt?.orderId, '101');
+      else assert.equal(receipt, null);
+    }
+    assert.deepEqual(reads, ['true', 'false']);
+    assert(f.calls.every((q) => q.method === 'GET'));
+  }
+});
+test('incomplete books, conflicting account aliases and reported gateway errors cannot become preview or receipt evidence', async () => {
+  for (const values of [
+    { '/iserver/accounts': { ...session, error: 'Synthetic service unavailable' } },
+    { '/iserver/accounts': { ...session, acct_id: 'DU2' } },
+    { [bookPath]: { orders: [{ ...reported, accountcode: { value: 'DU2' } }], snapshot: true } },
+    { [bookPath]: { orders: [reported], snapshot: false } },
+    { [bookPath]: { orders: [reported], snapshot: true, acctCode: 'DU2' } },
+    { [bookPath]: { orders: [], snapshot: false } },
+    { [bookPath]: { orders: [], snapshot: true, error: 'Synthetic service unavailable' } },
+    ...[
+      'acctId',
+      'accountId',
+      'acct',
+      'accountCode',
+      'acctcode',
+      'account_id',
+      'acct_id',
+      'acctCode',
+      'accountcode',
+    ].map((key) => ({
+      [bookPath]: { orders: [{ ...reported, [key]: 'DU2' }], snapshot: true },
+    })),
+  ]) {
+    const f = fixture(
+      Object.fromEntries(
+        Object.entries(values).map(([path, value]) => [path, () => Response.json(value)]),
+      ),
+    );
+    await assert.rejects(f.gateway.find(order, 'test-local', '101'));
+    await assert.rejects(f.gateway.preview(order, 'other'));
+    assert(f.calls.every((q) => q.method === 'GET'));
+  }
+});
+test('a paper lookup binds known broker and client references and explicit instrument metadata on the same row', async () => {
+  for (const diff of [
+    { order_ref: 'unrelated' },
+    { orderId: '102' },
+    { account: undefined },
+    { account: undefined, acctCode: 'DU1' },
+    { secType: 'OPT' },
+    { ticker: 'OTHER' },
+    { cashCcy: 'CAD' },
+    { timeInForce: 'GTC' },
+    { totalSize: '2.00000000000000001' },
+    { totalSize: '2e0' },
+    { status: 'PartiallyFilled', filledQuantity: '0', remainingQuantity: '2' },
+    { filledQuantity: '1.1', remainingQuantity: '1.5' },
+  ]) {
+    const f = observation([{ ...reported, ...diff }]);
+    await assert.rejects(
+      f.gateway.find(order, 'test-local', '101'),
+      undefined,
+      JSON.stringify(diff),
+    );
+    assert(f.calls.every((q) => q.method === 'GET'));
+  }
+  const duplicate = observation([reported, { ...reported, orderId: '102' }]);
+  await assert.rejects(duplicate.gateway.find(order, 'test-local', '101'), {
+    code: 'IBKR_RECONCILIATION',
+  });
+  const unrelated = { ...reported, account: 'DU2' };
+  const f = observation([unrelated, { ...reported, order_ref: undefined }]);
+  assert.equal((await f.gateway.find(order, 'test-local', '101')).filledQuantity, '0.5');
+  assert.equal(await f.gateway.find(order, 'test-local', undefined), null);
+});
+test('wire order IDs, average prices and size evidence cannot round into a different order or a full fill', async () => {
+  const sample = (filledQuantity, remainingQuantity) =>
+    fixture({
+      [bookPath]: () =>
+        new Response(
+          '{"snapshot":true,"orders":[{"acct":"DU1","orderId":9007199254740993,"order_ref":"test-local","conid":265598,"side":"BUY","totalSize":2,"status":"Filled","filledQuantity":' +
+            filledQuantity +
+            ',"remainingQuantity":' +
+            remainingQuantity +
+            ',"avgPrice":99.1234567890123456789}]}',
+        ),
+    });
+  const f = sample('2', '0');
+  const result = await f.gateway.find(order, 'test-local', undefined);
+  assert.equal(result.orderId, '9007199254740993');
+  assert.equal(result.avgPrice, '99.1234567890123456789');
+  await assert.rejects(f.gateway.find(order, 'test-local', '9007199254740992'));
+  for (const [filled, remaining] of [
+    ['1.99999999999999999', '0'],
+    ['2', '1e-500'],
+  ])
+    await assert.rejects(sample(filled, remaining).gateway.find(order, 'test-local', undefined));
+});
+test('the portfolio check rejects duplicate account records, ambiguous position owners and blank quantities before what-if', async () => {
+  for (const [path, rows] of [
+    ['/portfolio/accounts', [{ accountId: 'DU1', id: 'DU2' }]],
+    ['/portfolio/accounts', [{ accountId: 'DU1', accountcode: { value: 'DU2' } }]],
+    ['/portfolio/accounts', [{ acctCode: 'DU1' }]],
+    ['/portfolio/accounts', [{ accountId: 'DU1' }, { id: 'DU1' }]],
+    ['/portfolio/DU1/positions/0', [{ acctId: 'DU1', account: 'DU2', conid: 265598, position: 2 }]],
+    ['/portfolio/DU1/positions/0', [{ accountId: 'DU2', conid: 265598, position: 2 }]],
+    ['/portfolio/DU1/positions/0', [{ acctId: 'DU1', conid: 265598, position: '' }]],
+  ]) {
+    const f = fixture({ [path]: () => Response.json(rows) });
+    await assert.rejects(f.gateway.preview(order, 'test-local'));
+    assert(f.calls.every((q) => q.method === 'GET'));
+  }
+});
+
+test('an empty but wrong-account or failed forced response cannot trigger a second GET', async () => {
+  for (const patch of [{ accountcode: { value: 'DU2' } }, { error: 'Gateway error' }]) {
+    const f = observation([], patch);
+    await assert.rejects(f.gateway.find(order, 'test-local', '101'));
+    assert.equal(f.calls.filter((q) => q.path === bookPath).length, 1);
+  }
+});

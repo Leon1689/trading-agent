@@ -1,6 +1,8 @@
 # trading agent technical design
 
-2026-12-14 · design v226 · S265. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-14 · design v227 · S266. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+
+S266. The read adapter checks fixed IBKR request shapes and verifies account identity before projecting snapshots. An empty page can confirm coverage at an exact item limit within the page budget. Duplicate contracts invalidate the position set. PAPER preview and lookup follow an empty forced order refresh with one ordinary GET, require a complete snapshot and reconcile response identities and quantities. Writes retain their original confirmation and retry policies. [Local IBKR checklist](validation/ibkr-v227.md)
 
 S265 checks account ownership before provider data is trimmed. Option screening carries original metrics and the source page into ranked results. Preview and lookup paths compare the full order terms. Strategy imports use the server clock, and funding checks revalidate position times. The UI shares notification privacy across search and inbox, releases speech permissions on navigation and waits for static shell installation. The isolated CLI test harness serves migration and Chromium checks. [Validation and remaining conditions](validation/cloud-acceptance-v226.md)
 

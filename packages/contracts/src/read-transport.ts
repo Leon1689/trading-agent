@@ -1,3 +1,4 @@
+import { accountIdSchema } from './account-id.ts';
 import { AlphaWireQuerySchema } from './alpha-source.ts';
 import { fixedOptionRead } from './option-reporting.ts';
 import { taifexPaths } from './taifex-sources.ts';
@@ -75,6 +76,22 @@ export const ReadTransportRequestSchema = z
     ),
     headers: z.record(z.string(), z.string()),
   })
+  .refine((request) => {
+    if (request.source !== 'ibkr') return true;
+    if (Object.keys(request.headers).length) return false;
+    const count = Object.keys(request.params).length;
+    if (request.path === '/iserver/account/orders')
+      return count === 1 && accountIdSchema.safeParse(request.params.accountId).success;
+    if (count) return false;
+    return (
+      ['/portfolio/accounts', '/iserver/accounts', '/iserver/account/trades'].includes(
+        request.path,
+      ) ||
+      /^\/portfolio\/[A-Za-z0-9-]{1,40}\/(?:summary|ledger|positions\/(?:0|[1-9]\d?))$/.test(
+        request.path,
+      )
+    );
+  }, 'Only fixed IBKR account and activity GET paths are allowed')
   .refine(
     (v) =>
       v.source !== 'alphavantage' ||

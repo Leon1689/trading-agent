@@ -6,7 +6,11 @@ import { decodeWireJson } from '../../contracts/src/wire-json.ts';
 import { z } from 'zod';
 import { ibkrExecutionConfig } from '../../application/src/deployment-config.ts';
 import { TradingError, assertTrading } from '../../domain/src/trading-error.ts';
-import { PaperPayloadSchema } from '../../contracts/src/ibkr-paper.ts';
+import {
+  PaperPayloadSchema,
+  PaperCacheResetSchema,
+  paperOwnerMatches,
+} from '../../contracts/src/ibkr-paper.ts';
 export interface PaperTransportOptions {
   fetchImpl?: typeof fetch;
   now?: () => number;
@@ -177,7 +181,19 @@ async function waitForPacing(delay: number, signal?: AbortSignal): Promise<void>
     signal?.addEventListener('abort', stop, { once: true });
   });
 }
-async function responseJson(response: Response, signal: AbortSignal): Promise<unknown> {
+const orderNumbers = new Set([
+  'orderId',
+  'conid',
+  'totalSize',
+  'filledQuantity',
+  'remainingQuantity',
+  'avgPrice',
+]);
+async function responseJson(
+  response: Response,
+  signal: AbortSignal,
+  path: string,
+): Promise<unknown> {
   assertTrading(response.body, 'IBKR_SCHEMA', '券商响应正文为空。', 502);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -208,7 +224,24 @@ async function responseJson(response: Response, signal: AbortSignal): Promise<un
       offset += chunk.length;
     }
     try {
-      return z.json().parse(decodeWireJson(bytes));
+      // Preserve exact wire evidence when parsing a number would change an ID or fill quantity.
+      const decoded = decodeWireJson(bytes, (key, value, context) => {
+        if (typeof value !== 'number' || !Number.isFinite(value)) return value;
+        if (
+          key === 'order_id' ||
+          (path === '/iserver/account/orders' && orderNumbers.has(key)) ||
+          (path.includes('/positions/') && (key === 'conid' || key === 'position'))
+        ) {
+          const source = context?.source;
+          if (
+            source !== undefined &&
+            (source !== String(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER)
+          )
+            return source;
+        }
+        return value;
+      });
+      return z.json().parse(decoded);
     } catch {
       throw new TradingError('IBKR_SCHEMA', '券商响应不是有效有限JSON。', 502);
     }
@@ -300,7 +333,7 @@ export class IbkrPaperTransport {
       }
       assertTrading(response.ok, 'IBKR_HTTP', '券商请求未取得成功响应。', 502);
       try {
-        return await responseJson(response, combined);
+        return await responseJson(response, combined, path);
       } catch (error) {
         if (error instanceof TradingError) throw error;
         throw new TradingError('IBKR_TRANSPORT', '券商响应未完整取得；写入请求不得自动重试。', 502);
@@ -309,4 +342,17 @@ export class IbkrPaperTransport {
       release();
     }
   }
+}
+
+/** A forced IBKR read can clear the order cache. Only a valid empty response permits one unforced GET. */
+export async function readPaperOrderBook(
+  gateway: IbkrPaperTransport,
+  accountId: string,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const read = (force: boolean): Promise<unknown> =>
+    gateway.request('GET', '/iserver/account/orders', { query: { accountId, force }, signal });
+  const first = await read(true);
+  const reset = PaperCacheResetSchema.safeParse(first);
+  return reset.success && paperOwnerMatches(reset.data, accountId) ? read(false) : first;
 }

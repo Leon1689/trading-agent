@@ -10,6 +10,7 @@
     "install:harness": "node scripts/install.mjs",
     "start": "npm run build:web && node apps/trading-agent/cli.js serve",
     "agent": "node apps/trading-agent/cli.js run",
+    "ibkr:check": "node scripts/check-ibkr.mjs",
     "doctor": "node apps/trading-agent/cli.js doctor",
     "native": "node apps/trading-agent/cli.js native",
     "check:startup": "node --test scripts/clean-start.smoke.mjs",

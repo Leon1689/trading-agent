@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import type { OrderGateway } from '../../domain/src/order-state.ts';
+import { orderReceiptQuantities } from '../../domain/src/order-receipt-quantities.ts';
 import { assertTrading as requireThat, TradingError } from '../../domain/src/trading-error.ts';
 import { createConversionGateway } from './ibkr-conversion.ts';
-import { IbkrPaperTransport } from './ibkr-paper-transport.ts';
+import { IbkrPaperTransport, readPaperOrderBook } from './ibkr-paper-transport.ts';
 import {
   PaperAccountSchema,
   PaperOrderIdSchema,
@@ -18,6 +19,7 @@ import {
   PaperPortfolioAccountsSchema,
   PaperPositionsSchema,
   PaperOrdersSchema,
+  paperOwnerMatches,
   PaperQuotesSchema,
   PaperWhatIfSchema,
 } from '../../contracts/src/ibkr-paper.ts';
@@ -229,8 +231,7 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
       await this.request('GET', '/portfolio/accounts', { signal }),
     );
     requireThat(
-      Array.isArray(accounts) &&
-        accounts.some((a) => a.accountId === f.accountId || a.id === f.accountId),
+      accounts.includes(f.accountId),
       'IBKR_POSITION_UNAVAILABLE',
       '无法核对账户持仓范围。',
       409,
@@ -245,7 +246,7 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
         }),
       );
       requireThat(
-        Array.isArray(part) && part.every((x) => !x.acctId || x.acctId === f.accountId),
+        part.every((x) => x.acctId === f.accountId),
         'IBKR_POSITION_UNAVAILABLE',
         '持仓分页格式或账户不符。',
         409,
@@ -326,31 +327,39 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
       { body: this.payload(f, terms.clientOrderId), signal, guard },
     );
   }
+  private async orderBook(
+    accountId: string,
+    signal?: AbortSignal,
+  ): Promise<z.infer<typeof PaperOrdersSchema>['orders']> {
+    const book = parse(PaperOrdersSchema, await readPaperOrderBook(this, accountId, signal));
+    requireThat(
+      paperOwnerMatches(book, accountId),
+      'IBKR_POSITION_UNAVAILABLE',
+      '当前挂单账户不符。',
+      409,
+    );
+    return book.orders;
+  }
   async positionEffect(
     raw: unknown,
     signal?: AbortSignal,
   ): Promise<{ position: number; observedAt: string; atomic: boolean }> {
     const f = parse(PaperOrderSchema, raw, 'INVALID_ORDER', '订单字段尚未完整或无效。', 400);
     const qty = await this.positionQuantity(f, signal);
-    const orders = parse(
-      PaperOrdersSchema,
-      await this.request('GET', '/iserver/account/orders', {
-        query: { accountId: f.accountId, force: true },
-        signal,
-      }),
-    );
+    const orders = await this.orderBook(f.accountId, signal);
     requireThat(
-      orders.snapshot === true &&
-        Array.isArray(orders.orders) &&
-        orders.orders.every((o) => o.account ?? o.acct),
+      orders.every(
+        (o) =>
+          (o.account ?? o.acct) && ((o.account ?? o.acct) !== f.accountId || o.conid !== undefined),
+      ),
       'IBKR_POSITION_UNAVAILABLE',
       '当前挂单快照不完整。',
       409,
     );
     requireThat(
-      !orders.orders.some(
+      !orders.some(
         (o) =>
-          (o.account ?? o.acct ?? o.accountId) === f.accountId &&
+          (o.account ?? o.acct) === f.accountId &&
           Number(o.conid) === f.conid &&
           !['Filled', 'Cancelled', 'Canceled', 'Inactive'].includes(o.status ?? ''),
       ),
@@ -452,26 +461,28 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
     parse(ClientOrderIdSchema, clientOrderId);
     if (brokerOrderId !== undefined) parse(PaperOrderIdSchema, brokerOrderId);
     await this.session(f.accountId, signal);
-    const x = parse(
-      PaperOrdersSchema,
-      await this.request('GET', '/iserver/account/orders', {
-        query: { accountId: f.accountId, force: true },
-        signal,
-      }),
-    );
-    requireThat(Array.isArray(x.orders), 'IBKR_SCHEMA', '券商订单簿响应无效。', 502);
-    const rows = x.orders.filter(
+    const orders = await this.orderBook(f.accountId, signal);
+    const rows = orders.filter(
       (o) =>
         (o.account ?? o.acct ?? o.accountId) === f.accountId &&
-        (brokerOrderId
-          ? String(o.orderId) === String(brokerOrderId)
-          : o.order_ref === clientOrderId),
+        ((brokerOrderId !== undefined && String(o.orderId) === brokerOrderId) ||
+          o.order_ref === clientOrderId),
     );
     requireThat(rows.length <= 1, 'IBKR_RECONCILIATION', '发现多个相同订单标识，需人工核对。', 409);
     const o = rows[0];
     if (!o) return null;
     requireThat(
-      Number(o.conid) === f.conid && o.side === f.side && Number(o.totalSize) === f.quantity,
+      (brokerOrderId === undefined || String(o.orderId) === brokerOrderId) &&
+        (o.order_ref === undefined || o.order_ref === clientOrderId) &&
+        Number(o.conid) === f.conid &&
+        o.side === f.side &&
+        (o.secType === undefined || o.secType === (f.assetClass === 'STOCK' ? 'STK' : 'OPT')) &&
+        (o.ticker === undefined || f.assetClass === 'OPTION' || o.ticker === f.symbol) &&
+        (o.cashCcy === undefined || o.cashCcy === f.currency) &&
+        (o.timeInForce === undefined || o.timeInForce === f.timeInForce) &&
+        (o.tif === undefined || o.tif === f.timeInForce) &&
+        /^[1-9]\d{0,14}(?:\.0+)?$/.test(String(o.totalSize)) &&
+        Number(o.totalSize) === f.quantity,
       'IBKR_RECONCILIATION',
       '券商订单与保存需求不匹配。',
       409,
@@ -479,38 +490,41 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
     requireThat(
       /^\d{1,30}$/.test(String(o.orderId)) &&
         typeof o.status === 'string' &&
+        o.status.trim().length > 0 &&
         o.status.length <= 100,
       'IBKR_SCHEMA',
       '券商订单标识或状态无效。',
       502,
     );
-    for (const key of ['filledQuantity', 'remainingQuantity'] as const)
-      if (o[key] !== undefined && o[key] !== null)
-        requireThat(
-          /^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(String(o[key])) &&
-            Number.isFinite(Number(o[key])) &&
-            Number(o[key]) <= f.quantity,
-          'IBKR_RECONCILIATION',
-          '券商成交数量超出需求，需人工核对。',
-          409,
-        );
-    if (o.status === 'Filled')
-      requireThat(
-        Number(o.filledQuantity) === f.quantity &&
-          o.remainingQuantity !== null &&
-          o.remainingQuantity !== undefined &&
-          Number(o.remainingQuantity) === 0,
-        'IBKR_RECONCILIATION',
-        'Filled回执缺少一致的成交数量。',
-        409,
-      );
+    const partial = ['PartiallyFilled', 'Partially Filled'].includes(o.status);
+    const consistent = orderReceiptQuantities({
+      fields: f,
+      receipt: { ...o, snapshot: true },
+    }).consistent;
+    // Retain the gateway error for malformed/out-of-range values and invalid full fills.
+    requireThat(
+      [o.filledQuantity, o.remainingQuantity].every(
+        (v) =>
+          v == null || (/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(String(v)) && Number(v) <= f.quantity),
+      ) &&
+        (o.status !== 'Filled' || consistent),
+      'IBKR_RECONCILIATION',
+      '券商成交数量不一致，需人工核对。',
+      409,
+    );
+    requireThat(
+      consistent && (!partial || (Number(o.filledQuantity) > 0 && Number(o.remainingQuantity) > 0)),
+      'ORDER_OBSERVATION_INVALID',
+      '订单回执数量缺失或矛盾；保留原记录，不能确认终态。',
+      502,
+    );
     return {
       orderId: String(o.orderId),
       status: o.status,
       filledQuantity: o.filledQuantity,
       remainingQuantity: o.remainingQuantity,
       avgPrice: o.avgPrice,
-      snapshot: x.snapshot === true,
+      snapshot: true,
       observedAt: new Date(this.now()).toISOString(),
     };
   }

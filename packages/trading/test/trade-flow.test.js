@@ -304,6 +304,33 @@ test('accepted is distinct from rejected, cancellation pending and cancellation 
   await assert.rejects(f.review(x, 'CANCEL'));
 });
 
+test('refresh preserves the last receipt on an IBKR identity conflict and never resubmits', async (t) => {
+  const f = fixture(t);
+  const x = await f.confirm(await f.review(await f.ready()));
+  const fill = {
+    account: 'DU1',
+    conid: stock.conid,
+    orderId: 101,
+    order_ref: x.clientOrderId,
+    status: 'Filled',
+    side: 'BUY',
+    totalSize: 2,
+    filledQuantity: 2,
+    remainingQuantity: 0,
+    avgPrice: '99',
+  };
+  for (const patch of [{ order_ref: 'another-client' }, { acctId: 'DU2' }, { orderId: 102 }]) {
+    f.state.orders = [{ ...fill, ...patch }];
+    await assert.rejects(f.run('trade.refresh', { id: x.id }, f.model));
+    const retained = f.service.trades.get(x.id);
+    assert.equal(retained.receipt.status, 'Submitted');
+    assert.equal(retained.executionResultIsFill, false);
+  }
+  f.state.orders = [fill];
+  const recovered = await f.run('trade.refresh', { id: x.id }, f.model);
+  assert.equal(recovered.executionResultIsFill, true);
+  assert.equal(f.state.posts.length, 1);
+});
 test('a Filled status without consistent quantities is rejected rather than recorded as a fill', async (t) => {
   const f = fixture(t);
   const x = await f.confirm(await f.review(await f.ready()));

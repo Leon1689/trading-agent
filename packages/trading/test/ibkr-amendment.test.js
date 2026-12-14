@@ -169,6 +169,9 @@ test('the amendment protocol reads the selected session, contract and position, 
 test('ambiguous book, missing machine-readable price, wrong identity, inactive or non-editable sources cannot authorize modification', async () => {
   for (const patch of [
     { acct: 'DU2' },
+    { acct_id: 'DU2' },
+    { accountcode: { value: 'DU2' } },
+    { account: undefined, acct: undefined, acctCode: 'DU1' },
     { account: 'DU2' },
     { orderId: '0901' },
     { order_ref: 'mismatch' },
@@ -208,6 +211,8 @@ test('ambiguous book, missing machine-readable price, wrong identity, inactive o
   }
   for (const patch of [
     { order_id: 902 },
+    { acctCode: 'DU2' },
+    { account: undefined, acct: 'DU1' },
     { cum_fill: 1 },
     { side: 'S' },
     { account: 'U1' },

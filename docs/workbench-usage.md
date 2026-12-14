@@ -1,5 +1,7 @@
 # Workbench guide
 
+The current broker verification phase covers IBKR. Follow the [local checklist](validation/ibkr-v227.md) to check read access first and verify PAPER separately.
+
 ## Local setup
 
 Use Node.js 26 on macOS. Run `npm ci --ignore-scripts`, initialize a data directory, then start the application:

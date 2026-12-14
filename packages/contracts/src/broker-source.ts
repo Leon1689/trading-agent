@@ -23,7 +23,8 @@ export const BrokerAccountsSourceSchema = z
 const summaryAmount = z
   .object({
     amount: money,
-    currency,
+    // Summary placeholders have no denomination. The activity projection withholds their amounts.
+    currency: z.union([currency, z.literal('BASE'), z.literal('')]),
     isNull: z.boolean().nullish(),
     isNone: z.boolean().nullish(),
     timestamp: z.union([z.number().safe(), z.string().max(80)]).nullish(),

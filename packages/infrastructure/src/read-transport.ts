@@ -270,6 +270,7 @@ export class ReadOnlyTransport {
                 'quantity',
                 'filledQuantity',
                 'remainingQuantity',
+                'limitPrice',
                 'price',
                 'size',
                 'commission',

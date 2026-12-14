@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import {
   PaperAccountSchema,
+  PaperOwnerSchema,
+  PaperOrderBookSchema,
+  paperOwnerMatches,
+  PaperPortfolioAccountSchema,
+  portfolioAccountMatches,
   ClientOrderIdSchema,
   PaperReplyIdSchema,
   PaperOrderIdSchema,
@@ -61,57 +66,53 @@ export const FxQuoteListSchema = z
   .length(1);
 export const FxAccountsSchema = z
   .array(
-    z.object({
-      id: z.string().optional(),
-      accountId: z.string().optional(),
-      currency: z.string().optional(),
-    }),
+    PaperPortfolioAccountSchema.extend({ currency: z.string().optional() }).refine(
+      portfolioAccountMatches,
+    ),
   )
   .max(10000);
 export const FxLedgerSchema = z.object({
-  USD: z.object({
+  USD: PaperOwnerSchema.extend({
     acctcode: PaperAccountSchema,
     currency: z.literal('USD'),
     settledcash: decimal,
     cashbalance: decimal,
     timestamp: stamp,
     exchangerate: decimal.refine((s) => Number(s) === 1),
-  }),
+  }).refine((row) => paperOwnerMatches(row, row.acctcode)),
 });
-export const FxSummarySchema = z.object({
+export const FxSummarySchema = PaperOwnerSchema.extend({
   accountcode: z.object({ value: PaperAccountSchema, isNull: z.literal(false), timestamp: stamp }),
-  availablefunds: z.object({
+  availablefunds: PaperOwnerSchema.extend({
     amount: decimal,
     currency: z.literal('USD'),
     isNull: z.literal(false),
     timestamp: stamp,
   }),
-});
+}).refine(
+  (row) =>
+    paperOwnerMatches(row, row.accountcode.value) &&
+    paperOwnerMatches(row.availablefunds, row.accountcode.value),
+);
 export const FxPositionsSchema = z
   .array(
-    z.object({
+    PaperOwnerSchema.extend({
       acctId: PaperAccountSchema,
       assetClass: z.literal('STK'),
       currency: z.literal('USD'),
       position: decimal,
       conid: numeric,
-    }),
+    }).refine((row) => paperOwnerMatches(row, row.acctId)),
   )
   .max(99);
-export const FxOrderListSchema = z.object({
-  snapshot: z.literal(true),
+export const FxOrderListSchema = PaperOrderBookSchema.extend({
   orders: z
     .array(
-      z
-        .object({
-          acct: z.string().optional(),
-          account: z.string().optional(),
-          accountId: z.string().optional(),
-          orderId: PaperOrderIdSchema,
-          status: z.string().min(1),
-          order_ref: z.string().optional(),
-        })
-        .passthrough(),
+      PaperOwnerSchema.extend({
+        orderId: PaperOrderIdSchema,
+        status: z.string().min(1),
+        order_ref: z.string().optional(),
+      }).passthrough(),
     )
     .max(999),
 });
