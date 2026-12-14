@@ -96,6 +96,20 @@ test('the transport refuses an unrestricted market payload, wrong account, targe
 test('pair identity, ledger and summary sources must agree before requesting a quote or sending a market conversion', async (t) => {
   for (const [patch, code] of [
     [(r) => (r[e.accounts][0].id = 'DU2'), 'CONVERSION_ACCOUNT'],
+    [(r) => (r[e.accounts][0].acctCode = 'DU2'), 'CONVERSION_ACCOUNT'],
+    [(r) => (r[e.summary].acct_id = 'DU2'), 'CONVERSION_ACCOUNT'],
+    [(r) => (r[e.summary].availablefunds.accountcode = { value: 'DU2' }), 'CONVERSION_ACCOUNT'],
+    [(r) => (r[e.ledger].USD.accountcode = { value: 'DU2' }), 'CONVERSION_ACCOUNT'],
+    [(r) => (r[e.positions][0].accountCode = 'DU2'), 'CONVERSION_HOLDINGS'],
+    [
+      (r) => r[e.book].orders.push({ acct: 'DU1', acctCode: 'DU2', orderId: 1, status: 'Filled' }),
+      'CONVERSION_BOOK',
+    ],
+    [
+      (r) => r[e.book].orders.push({ acctCode: 'DU1', orderId: 1, status: 'Filled' }),
+      'CONVERSION_BOOK',
+    ],
+    [(r) => (r[e.book].error = 'Synthetic service unavailable'), 'CONVERSION_BOOK'],
     [(r) => (r[e.accounts][0].currency = 'EUR'), 'CONVERSION_ACCOUNT'],
     [(r) => r[e.pairs].EUR.push(r[e.pairs].EUR[0]), 'CONVERSION_PAIR'],
     [(r) => (r[e.ledger].USD.currency = 'EUR'), 'CONVERSION_ACCOUNT'],

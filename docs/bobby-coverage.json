@@ -1755,7 +1755,9 @@
         "packages/contracts/src/provider-response.ts",
         "apps/web/src/app/App.tsx",
         "apps/web/src/styles.css",
-        "apps/web/src/shared/messages.ts"
+        "apps/web/src/shared/messages.ts",
+        "packages/contracts/src/read-transport.ts",
+        "packages/infrastructure/src/ibkr-read-fields.ts"
       ],
       "validationPaths": [
         "packages/trading/test/accounts-boundary.test.js",
@@ -1769,9 +1771,12 @@
         "packages/trading/test/providers.test.js",
         "docs/validation/account-environment-and-balances.md",
         "docs/validation/cloud-acceptance-v226.md",
-        "packages/trading/test/broker-snapshot-scope.test.js"
+        "packages/trading/test/broker-snapshot-scope.test.js",
+        "docs/validation/ibkr-v227.md",
+        "packages/trading/test/ibkr-read-snapshot.test.js",
+        "apps/api/test/ibkr-read-integration.test.js"
       ],
-      "limits": "统一账户白名单/只读快照/来源与缺失cash兼容；真实账户未配置。 S051：只读IBKR/预测/门面迁TS，身份与异常负例通过；预测深度JSON已返回但卡片未展示，真实外部未验收。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S265 按本账户判断委托和成交是否被截断，保留净值精度。固定快照与会话环境冲突时显示未知。仍需逐账户核账。",
+      "limits": "统一账户白名单/只读快照/来源与缺失cash兼容；真实账户未配置。 S051：只读IBKR/预测/门面迁TS，身份与异常负例通过；预测深度JSON已返回但卡片未展示，真实外部未验收。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S265 按本账户判断委托和成交是否被截断，保留净值精度。固定快照与会话环境冲突时显示未知。仍需逐账户核账。 S266 IBKR 逐层核对账户和币种，保留限价、时间及合约到期日，区分整页与截断，拒绝跨页重复合约。真实资金与成交仍待核对。",
       "trace": {
         "sourceEvidence": [
           "H",
@@ -1845,6 +1850,14 @@
           {
             "path": "packages/trading/test/account-activity.test.js",
             "test": "GET-only IBKR adapter keeps unrounded wire amounts, one selected session, attributed order fills and a minimal response"
+          },
+          {
+            "path": "packages/trading/test/ibkr-read-snapshot.test.js",
+            "test": "IBKR uses bounded page lookahead to distinguish exactly 100 positions from a truncated report"
+          },
+          {
+            "path": "apps/api/test/ibkr-read-integration.test.js",
+            "test": "IBKR read-only snapshot persists across restart while disconnect blocks further gateway access"
           }
         ],
         "personalScope": "分别呈现账户资料与本机仿真。券商订单和成交完整性取决于只读授权及真实回执，待验。"
@@ -4064,7 +4077,10 @@
         "apps/web/src/features/chat/TurnResults.tsx",
         "packages/application/src/chat-turn.ts",
         "packages/contracts/src/language.ts",
-        "packages/agent-runtime/src/response-language.ts"
+        "packages/agent-runtime/src/response-language.ts",
+        "packages/contracts/src/ibkr-paper.ts",
+        "packages/infrastructure/src/ibkr-paper-gateway.ts",
+        "packages/infrastructure/src/ibkr-paper-transport.ts"
       ],
       "validationPaths": [
         "apps/api/test/order-flow.test.js",
@@ -4083,9 +4099,12 @@
         "scripts/validate-local-order.mjs",
         "docs/validation/local-model-order-review.md",
         "docs/validation/cloud-acceptance-v226.md",
-        "packages/trading/test/trading-tasks.test.js"
+        "packages/trading/test/trading-tasks.test.js",
+        "docs/validation/ibkr-v227.md",
+        "packages/trading/test/trade-flow.test.js",
+        "packages/trading/test/ibkr-paper-boundary.test.js"
       ],
-      "limits": "UI独占challenge/确认/失效已覆盖；真实IBKR PAPER和模型对话拟单联调缺配置。 S047：实际任务结果接入持久对话卡，回读/范围撤销/JSON导出通过，729回归；历史卡片浏览和其余验收缺项继续。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S240 本地确认退出、重放反例和隔离对话转交验证通过。外部模型及实际 PAPER 仍待。 S264 本机真实模型和合成订单环境已分别标注。真实 PAPER 及实际账户能力仍待验证。 S265 拟单、预览及查单逐项核对合约、价格、数量、来源和版本，发现不一致即停止。仍需本人在获准 PAPER 环境复核。",
+      "limits": "UI独占challenge/确认/失效已覆盖；真实IBKR PAPER和模型对话拟单联调缺配置。 S047：实际任务结果接入持久对话卡，回读/范围撤销/JSON导出通过，729回归；历史卡片浏览和其余验收缺项继续。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S240 本地确认退出、重放反例和隔离对话转交验证通过。外部模型及实际 PAPER 仍待。 S264 本机真实模型和合成订单环境已分别标注。真实 PAPER 及实际账户能力仍待验证。 S265 拟单、预览及查单逐项核对合约、价格、数量、来源和版本，发现不一致即停止。仍需本人在获准 PAPER 环境复核。 S266 PAPER 预览及查单遇到强制清缓存后的空列表只补读一次，回报须核对完整快照、原单标识和数量。仍需本人在实际模拟环境逐笔验收。",
       "trace": {
         "sourceEvidence": [
           "T"
@@ -4275,6 +4294,14 @@
           {
             "path": "apps/trading-agent/test/order-local-model.test.js",
             "test": "isolated order harness rejects tool attempts carrying changed terms, unsupported actions or no receipt match"
+          },
+          {
+            "path": "packages/trading/test/ibkr-paper-boundary.test.js",
+            "test": "a forced cache reset is followed by one unforced GET before claiming no match or no pending order"
+          },
+          {
+            "path": "packages/trading/test/trade-flow.test.js",
+            "test": "refresh preserves the last receipt on an IBKR identity conflict and never resubmits"
           }
         ],
         "personalScope": "模型只可拟单和查单。单笔查询核对账户、原单和数量，未匹配时保留历史标记。已验本地模型与合成网关，预览由本人单次复核，真实券商 PAPER 联调仍待。"
@@ -4539,7 +4566,11 @@
         "packages/infrastructure/src/paper-conversion-adapter.ts",
         "packages/infrastructure/src/broker-read-connection-adapter.ts",
         "packages/application/src/integration-capabilities.ts",
-        "apps/api/src/routes/paper-conversions.ts"
+        "apps/api/src/routes/paper-conversions.ts",
+        "scripts/check-ibkr.mjs",
+        "packages/application/src/ibkr-preflight.ts",
+        "packages/contracts/src/ibkr-paper.ts",
+        "packages/contracts/src/ibkr-amendment.ts"
       ],
       "validationPaths": [
         "packages/trading/test/order-state.test.js",
@@ -4574,9 +4605,12 @@
         "apps/web/test/paper-conversion.test.js",
         "packages/trading/test/integration-capabilities.test.js",
         "docs/validation/paper-fx-conversion.md",
-        "docs/validation/cloud-acceptance-v226.md"
+        "docs/validation/cloud-acceptance-v226.md",
+        "docs/validation/ibkr-v227.md",
+        "apps/trading-agent/test/ibkr-preflight.test.js",
+        "packages/trading/test/ibkr-paper-boundary.test.js"
       ],
-      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S216：统一订单终态精确数量，异常回执保留原单、历史显示未知；108专项/1961全量、实际合成轮询退避/重启/暂停恢复及三语/390px通过。终态不等于结算或账本闭环，68/114完整、46未完整。 S217：拒绝回执编号错配与累计成交回退，保留原单、固定占用和审批；116专项/1969全量、合成界面/重启/幂等及三语/390px通过。真实更正与结算仍待，68/114完整、46未完整。 S223 本次补充关联路径，独立验收沿用矩阵。 S258 固定策略金额与授权账户快照分开核对，跟踪只调整本地计划。独立人工确认不会授权提交或转账。真实 PAPER 及其执行差异仍待实测。 S259 原单改价单独启用，修改、每条警告和本地跟踪分别核对，按订单和账户独立查回。真实 PAPER 与换汇待验。 S260 S259 的待办换汇已实现 USD 支出、直接货币对核验、模拟逐次审批、警告、撤单与查回。未核验真实 IBKR PAPER 及资金结算。 S265 换汇撤单复核绑定原始账户、币种对、合约及未结数量。仍需真实 PAPER 回执和结算证据，LIVE 保持关闭。",
+      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S216：统一订单终态精确数量，异常回执保留原单、历史显示未知；108专项/1961全量、实际合成轮询退避/重启/暂停恢复及三语/390px通过。终态不等于结算或账本闭环，68/114完整、46未完整。 S217：拒绝回执编号错配与累计成交回退，保留原单、固定占用和审批；116专项/1969全量、合成界面/重启/幂等及三语/390px通过。真实更正与结算仍待，68/114完整、46未完整。 S223 本次补充关联路径，独立验收沿用矩阵。 S258 固定策略金额与授权账户快照分开核对，跟踪只调整本地计划。独立人工确认不会授权提交或转账。真实 PAPER 及其执行差异仍待实测。 S259 原单改价单独启用，修改、每条警告和本地跟踪分别核对，按订单和账户独立查回。真实 PAPER 与换汇待验。 S260 S259 的待办换汇已实现 USD 支出、直接货币对核验、模拟逐次审批、警告、撤单与查回。未核验真实 IBKR PAPER 及资金结算。 S265 换汇撤单复核绑定原始账户、币种对、合约及未结数量。仍需真实 PAPER 回执和结算证据，LIVE 保持关闭。 S266 IBKR PAPER 的持仓、委托、改单及换汇核对账户别名和快照，保留长编号及成交精度。本人授权后再核对实际受理、成交和结算。",
       "trace": {
         "sourceEvidence": [
           "D",
@@ -5079,6 +5113,10 @@
           {
             "path": "packages/trading/test/paper-conversion.test.js",
             "test": "ordinary trading stays locked if a currency reservation pointer or event is removed"
+          },
+          {
+            "path": "packages/trading/test/ibkr-paper-boundary.test.js",
+            "test": "wire order IDs, average prices and size evidence cannot round into a different order or a full fill"
           }
         ],
         "personalScope": "仅获准的模拟账户。独立启用原单改价和美元支出换汇，按本人会话逐次核对预览、警告、撤单与订单状态。资金跟踪只调整本地计划，不划款。外部 IBKR PAPER 仍待验收，LIVE 拒绝。"
@@ -6873,7 +6911,13 @@
         "packages/contracts/src/broker-source.ts",
         "packages/infrastructure/src/broker-snapshot-identity.ts",
         "packages/infrastructure/src/moomoo-read-adapter.ts",
-        "packages/infrastructure/src/webull-read-adapter.ts"
+        "packages/infrastructure/src/webull-read-adapter.ts",
+        "scripts/check-ibkr.mjs",
+        "packages/application/src/ibkr-preflight.ts",
+        "packages/contracts/src/read-transport.ts",
+        "packages/infrastructure/src/read-transport.ts",
+        "packages/infrastructure/src/broker-read-adapter.ts",
+        "packages/infrastructure/src/ibkr-read-fields.ts"
       ],
       "validationPaths": [
         "apps/web/test/broker-connections.test.js",
@@ -6889,9 +6933,13 @@
         "docs/validation/broker-probe-coverage.md",
         "docs/validation/cloud-acceptance-v226.md",
         "packages/trading/test/broker-snapshot-scope.test.js",
-        "apps/api/test/webull-accounts.test.js"
+        "apps/api/test/webull-accounts.test.js",
+        "docs/validation/ibkr-v227.md",
+        "apps/trading-agent/test/ibkr-preflight.test.js",
+        "packages/trading/test/ibkr-read-snapshot.test.js",
+        "apps/api/test/ibkr-read-integration.test.js"
       ],
-      "limits": "IBKR、moomoo、Webull 有只读适配。RockFlow 仍为规划，四家真实连接须按地区、授权和账户分别验收。 S261 新接入 RockFlow 受限读取后，四家均有只读实现。未接入或合成配置保持 BLOCKED。实际授权、数据映射和地区适用性待逐家核验。 S262 补充逐家账户匹配信息和恢复验证。账户查询不等于券商持续会话或交易权限。 S265 moomoo 与 Webull 在投影前核对上游账户标识，单一来源和多来源都检查白名单及来源。仍待逐家授权检查。",
+      "limits": "IBKR、moomoo、Webull 有只读适配。RockFlow 仍为规划，四家真实连接须按地区、授权和账户分别验收。 S261 新接入 RockFlow 受限读取后，四家均有只读实现。未接入或合成配置保持 BLOCKED。实际授权、数据映射和地区适用性待逐家核验。 S262 补充逐家账户匹配信息和恢复验证。账户查询不等于券商持续会话或交易权限。 S265 moomoo 与 Webull 在投影前核对上游账户标识，单一来源和多来源都检查白名单及来源。仍待逐家授权检查。 S266 本阶段仅推进 IBKR。离线检查指出其他券商混配，本机模拟网关验证授权、断开和重启。真实 IBKR 仍待联调，另三家暂缓。",
       "trace": {
         "sourceEvidence": [
           "E"
@@ -7004,6 +7052,14 @@
           {
             "path": "apps/web/test/broker-checks.test.js",
             "test": "broker checks display counts only, including failures, and omit historical placeholders without evidence"
+          },
+          {
+            "path": "apps/trading-agent/test/ibkr-preflight.test.js",
+            "test": "IBKR preflight separates local simulation, fixtures and additional broker connections"
+          },
+          {
+            "path": "apps/api/test/ibkr-read-integration.test.js",
+            "test": "human disconnect during a gateway read discards the incomplete account snapshot"
           }
         ],
         "personalScope": "在持仓简报看本次四家账户读取分项，在设置授权后看上次人工核对和断开记录。只核对账户列表匹配，地区、交易能力和真实连接分别待验。"
@@ -7065,7 +7121,14 @@
         "packages/agent-runtime/src/response-language.ts",
         "packages/application/src/orders.ts",
         "packages/domain/src/order-state.ts",
-        "packages/infrastructure/src/order-adapters.ts"
+        "packages/infrastructure/src/order-adapters.ts",
+        "scripts/check-ibkr.mjs",
+        "packages/application/src/ibkr-preflight.ts",
+        "packages/contracts/src/read-transport.ts",
+        "packages/infrastructure/src/ibkr-read-fields.ts",
+        "packages/contracts/src/ibkr-paper.ts",
+        "packages/infrastructure/src/ibkr-paper-gateway.ts",
+        "packages/infrastructure/src/ibkr-paper-transport.ts"
       ],
       "validationPaths": [
         "packages/trading/test/snapshot-consolidation.test.js",
@@ -7096,9 +7159,15 @@
         "docs/validation/local-model-order-review.md",
         "docs/validation/cloud-acceptance-v226.md",
         "packages/trading/test/broker-snapshot-scope.test.js",
-        "apps/api/test/webull-accounts.test.js"
+        "apps/api/test/webull-accounts.test.js",
+        "docs/validation/ibkr-v227.md",
+        "apps/trading-agent/test/ibkr-preflight.test.js",
+        "packages/trading/test/ibkr-read-snapshot.test.js",
+        "apps/api/test/ibkr-read-integration.test.js",
+        "packages/trading/test/trade-flow.test.js",
+        "packages/trading/test/ibkr-paper-boundary.test.js"
       ],
-      "limits": "S113：本地多账户固定快照、来源/时点/环境兼容与历史权限回收已接入；真实多券商/FX/日变化及完整审批失效和浏览器未验收。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S262 补充逐家账户匹配信息和恢复验证。账户查询不等于券商持续会话或交易权限。 S264 本机真实模型和合成订单环境已分别标注。真实 PAPER 及实际账户能力仍待验证。 S265 列表未加载、失联或已选账户缺失时禁止新读，固定快照另核对归属。实际账户切换待验证。",
+      "limits": "S113：本地多账户固定快照、来源/时点/环境兼容与历史权限回收已接入；真实多券商/FX/日变化及完整审批失效和浏览器未验收。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S262 补充逐家账户匹配信息和恢复验证。账户查询不等于券商持续会话或交易权限。 S264 本机真实模型和合成订单环境已分别标注。真实 PAPER 及实际账户能力仍待验证。 S265 列表未加载、失联或已选账户缺失时禁止新读，固定快照另核对归属。实际账户切换待验证。 S266 IBKR 先核对同一网关和只读名单覆盖，阻断矛盾的账户归属，区分配置与实际会话。真实多账户切换仍待核对。",
       "trace": {
         "sourceEvidence": [
           "E"
@@ -7237,6 +7306,14 @@
           {
             "path": "packages/trading/test/order-answer.test.js",
             "test": "denial, mismatch, replayed data, malformed sources or multiple responses cannot imply a fill"
+          },
+          {
+            "path": "apps/trading-agent/test/ibkr-preflight.test.js",
+            "test": "IBKR paired preflight checks the full execution list and the normalized gateway"
+          },
+          {
+            "path": "packages/trading/test/ibkr-paper-boundary.test.js",
+            "test": "incomplete books, conflicting account aliases and reported gateway errors cannot become preview or receipt evidence"
           }
         ],
         "personalScope": "选择与授权分离。草案、查单与回执在读取前后核对账户和选择版本，未匹配不重复提交。实际多券商环境与交易权限需再验。"

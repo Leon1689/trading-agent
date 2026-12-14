@@ -368,6 +368,8 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [portfolio brief keeps accounts, currencies and source IDs separate and computes explicit concentration](../packages/trading/test/trading-tasks.test.js)
   - [authenticated activity shows explicit permissions plus session and order history without execution access or raw broker data](../apps/api/test/account-activity.test.js)
   - [GET-only IBKR adapter keeps unrounded wire amounts, one selected session, attributed order fills and a minimal response](../packages/trading/test/account-activity.test.js)
+  - [IBKR uses bounded page lookahead to distinguish exactly 100 positions from a truncated report](../packages/trading/test/ibkr-read-snapshot.test.js)
+  - [IBKR read-only snapshot persists across restart while disconnect blocks further gateway access](../apps/api/test/ibkr-read-integration.test.js)
 
 ## F14
 
@@ -865,6 +867,8 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [terminal outcomes and prior confirmation challenges keep the broker quantities distinct from review actions](../packages/trading/test/order-answer.test.js)
   - [connected mode requires the broker source and preserves an acknowledged zero fill](../packages/trading/test/order-answer.test.js)
   - [isolated order harness rejects tool attempts carrying changed terms, unsupported actions or no receipt match](../apps/trading-agent/test/order-local-model.test.js)
+  - [a forced cache reset is followed by one unforced GET before claiming no match or no pending order](../packages/trading/test/ibkr-paper-boundary.test.js)
+  - [refresh preserves the last receipt on an IBKR identity conflict and never resubmits](../packages/trading/test/trade-flow.test.js)
 
 ## F33
 
@@ -1012,6 +1016,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [verified broker fills show raw quantities and do not claim a settled balance or a repeatable confirmation](../apps/web/test/paper-conversion.test.js)
   - [separate deployment settings identify configured optional paper operations without claiming a verified connection](../packages/trading/test/integration-capabilities.test.js)
   - [ordinary trading stays locked if a currency reservation pointer or event is removed](../packages/trading/test/paper-conversion.test.js)
+  - [wire order IDs, average prices and size evidence cannot round into a different order or a full fill](../packages/trading/test/ibkr-paper-boundary.test.js)
 
 ## F36
 
@@ -1430,6 +1435,8 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [all configured broker accounts need their own source proof and stay read only after recovery](../apps/api/test/broker-checks.test.js)
   - [broker checks render distinct current and historical evidence in all three languages](../apps/web/test/broker-checks.test.js)
   - [broker checks display counts only, including failures, and omit historical placeholders without evidence](../apps/web/test/broker-checks.test.js)
+  - [IBKR preflight separates local simulation, fixtures and additional broker connections](../apps/trading-agent/test/ibkr-preflight.test.js)
+  - [human disconnect during a gateway read discards the incomplete account snapshot](../apps/api/test/ibkr-read-integration.test.js)
 
 ## F57
 
@@ -1462,6 +1469,8 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [order selections prevent mismatched editing, preview, refresh and discard before any invalidation or business call](../apps/api/test/api.test.js)
   - [order selections abort late order results across switches and validate returned ownership](../apps/api/test/api.test.js)
   - [denial, mismatch, replayed data, malformed sources or multiple responses cannot imply a fill](../packages/trading/test/order-answer.test.js)
+  - [IBKR paired preflight checks the full execution list and the normalized gateway](../apps/trading-agent/test/ibkr-preflight.test.js)
+  - [incomplete books, conflicting account aliases and reported gateway errors cannot become preview or receipt evidence](../packages/trading/test/ibkr-paper-boundary.test.js)
 
 ## F58
 

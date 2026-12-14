@@ -1,9 +1,10 @@
-import type { IbkrPaperTransport } from './ibkr-paper-transport.ts';
+import { type IbkrPaperTransport, readPaperOrderBook } from './ibkr-paper-transport.ts';
 import {
   AmendmentOrdersSchema,
   AmendmentOpenOrderSchema,
   AmendmentDetailSchema,
 } from '../../contracts/src/ibkr-amendment.ts';
+import { paperOrderAccount, paperOwnerMatches } from '../../contracts/src/ibkr-paper.ts';
 import { AmendmentSnapshotSchema } from '../../contracts/src/paper-amendment.ts';
 import type { AmendmentTerms, AmendmentSnapshot } from '../../contracts/src/paper-amendment.ts';
 import { checkAmendment } from '../../domain/src/paper-amendment.ts';
@@ -18,20 +19,10 @@ export async function inspectPaperOrder(
   signal?: AbortSignal,
 ): Promise<AmendmentSnapshot> {
   const { fields: f, brokerOrderId, clientOrderId } = terms;
-  const list = async (
-    force: boolean,
-  ): Promise<ReturnType<typeof AmendmentOrdersSchema.safeParse>> =>
-    AmendmentOrdersSchema.safeParse(
-      await gateway.request('GET', '/iserver/account/orders', {
-        signal,
-        query: { accountId: f.accountId, force },
-      }),
-    );
-  let parsed = await list(true);
-  consistent(parsed.success);
-  // A forced read can empty the cache. Only a subsequent read may supply the missing snapshot.
-  if (!parsed.data.orders.length) parsed = await list(false);
-  consistent(parsed.success && parsed.data.snapshot);
+  const parsed = AmendmentOrdersSchema.safeParse(
+    await readPaperOrderBook(gateway, f.accountId, signal),
+  );
+  consistent(parsed.success && paperOwnerMatches(parsed.data, f.accountId));
   const matches = parsed.data.orders.filter(
     (v) => v.orderId === brokerOrderId || v.order_ref === clientOrderId,
   );
@@ -43,10 +34,10 @@ export async function inspectPaperOrder(
       unique.order_ref === clientOrderId,
   );
   for (const row of parsed.data.orders) {
-    const accounts = [row.account, row.acct, row.accountId].filter((a) => a !== undefined);
-    consistent(accounts.length && accounts.every((x) => x === accounts[0]));
-    if (row === unique) consistent(accounts[0] === f.accountId);
-    else if (accounts[0] === f.accountId && row.conid === f.conid)
+    const account = paperOrderAccount(row);
+    consistent(account);
+    if (row === unique) consistent(account === f.accountId);
+    else if (account === f.accountId && row.conid === f.conid)
       consistent(['Filled', 'Cancelled', 'Canceled', 'Expired', 'Rejected'].includes(row.status));
   }
   const order = AmendmentOpenOrderSchema.safeParse(unique);

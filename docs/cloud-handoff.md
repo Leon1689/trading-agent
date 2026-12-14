@@ -1,6 +1,10 @@
 # trading agent · 云端开发交接
 
-2026-12-14 更新，基于设计 `2026-12-14.v226`。**114 项中 98 项已验收，16 项未验收**。最初的 52 项中已有 36 项通过验收。非 BOBBY 的 G05、G08 优先。另有 14 项 BOBBY 功能已实现，仍缺完整验收。此页是交接快照，每次接手都从[需求矩阵](agent-requirements.json)复核。
+2026-12-14 更新，基于设计 `2026-12-14.v227`。**114 项中 98 项已验收，16 项未验收**。最初的 52 项中已有 36 项通过验收。非 BOBBY 的 G05、G08 优先。另有 14 项 BOBBY 功能已实现，仍缺完整验收。此页是交接快照，每次接手都从[需求矩阵](agent-requirements.json)复核。
+
+## S266 当前券商范围
+
+按用户要求，本阶段只推进 IBKR。先在网关所在电脑核对单账户只读，随后按实际许可验收多账户和 PAPER。其他三家不需要提供任何材料。新命令 `npm run ibkr:check -- --home "$IBKR_HOME"` 只读配置，附加 `--paper` 检查联合验收条件。具体步骤及所需材料见[IBKR 本机验收指南](validation/ibkr-v227.md)。其他功能仍按原始要求计数。
 
 ## S265 云端进展
 
@@ -8,7 +12,7 @@
 
 ## 新对话可以直接发送
 
-> 继续开发 trading agent。先读仓库根目录 AGENTS.md、agent.md、docs/cloud-handoff.md、docs/agent-design.md 和 docs/agent-requirements.json。核对工作分支、HEAD 和最新进度，先跑 npm run check:design。优先补齐非 BOBBY 的 G05、G08，随后按依赖处理其余未验收项。缺少授权的外部联调保持未验收，先做无需账户或设备的工作。全程使用隔离测试目录，保留本人逐笔确认和只读权限边界。不要读取个人密钥、接入实盘、发出订单或自行批准交易。收尾给出实际通过数、失败原因、剩余 ID 和证据。
+> 继续开发 trading agent。先读仓库根目录 AGENTS.md、agent.md、docs/cloud-handoff.md、docs/agent-design.md 和 docs/agent-requirements.json。核对工作分支、HEAD 和最新进度，先跑 npm run check:design。优先补齐非 BOBBY 的 G05、G08，随后按依赖处理其余未验收项。券商当前只做 IBKR，其他三家暂缓。缺少授权的外部联调保持未验收，先做无需账户或设备的工作。全程使用隔离测试目录，保留本人逐笔确认和只读权限边界。不要读取个人密钥、接入实盘、发出订单或自行批准交易。收尾给出实际通过数、失败原因、剩余 ID 和证据。
 
 ## 从干净的工作区开始
 
@@ -50,7 +54,7 @@ bash scripts/cloud-setup.sh -- npm run check:publication
 | F35 | [交易动作及换汇](validation/paper-fx-conversion.md) | 核对 PAPER 订单全生命周期、改单、换汇、资金和结算。LIVE 继续拒绝。 |
 | F46 | [移动端与语音](validation/mobile-voice.md) | 实机核验安装、权限、录音转写、人工校对与朗读。语音不提供审批。 |
 | F52 | [策略监控与名额](validation/strategy-paper-evidence.md) | 在获准 PAPER 环境验证暂停、恢复、结束、重启及配额，不自动发单。 |
-| F56 | [多券商接入](validation/broker-probe-coverage.md) | 逐家验证 IBKR、RockFlow、moomoo、Webull 的地区、许可、可用能力和错误。 |
+| F56 | [多券商接入](validation/broker-probe-coverage.md) | 先验证 IBKR 的地区、许可、可用能力和错误。RockFlow、moomoo、Webull 暂缓，保留多券商验收条件。 |
 | F57 | [多账户选择](validation/account-environment-and-balances.md) | 核实不同账户身份及只读和执行能力，验证切换使旧审批失效。 |
 | F61 | [策略与收益历史](validation/strategy-history-and-reconciliation.md) | 使用经授权且可核对的真实记录验证 30 天与创建以来视图，分别核对收益、回撤、持仓和交易。 |
 | F66 | [策略资金与暂停线](validation/paper-funding-review.md) | 对照实际 PAPER 账户资金、费用、净值、挂单、暂停线和模拟差异，保留实盘限制。 |

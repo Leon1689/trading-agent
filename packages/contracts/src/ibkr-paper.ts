@@ -41,11 +41,63 @@ export const PaperOptionsSchema = z
     strike: OrderFieldsSchema.shape.strike.optional(),
   })
   .refine((v) => v.strike === undefined || v.right !== undefined);
-export const PaperSessionSchema = z.object({
+/** Supplemental aliases can disprove ownership, never replace an endpoint's required ID. */
+export const PaperOwnerSchema = z.object({
+  account: accountIdSchema.optional(),
+  acct: accountIdSchema.optional(),
+  accountId: accountIdSchema.optional(),
+  acctId: accountIdSchema.optional(),
+  accountCode: accountIdSchema.optional(),
+  acctcode: accountIdSchema.optional(),
+  acctCode: accountIdSchema.optional(),
+  account_id: accountIdSchema.optional(),
+  acct_id: accountIdSchema.optional(),
+  accountcode: z
+    .union([
+      accountIdSchema,
+      z.object({ value: accountIdSchema, isNull: z.literal(false).optional() }),
+    ])
+    .optional(),
+});
+type PaperOwner = z.infer<typeof PaperOwnerSchema>;
+export function paperOwnerMatches(row: PaperOwner, id: string | undefined): boolean {
+  const aliases = [
+    row.account,
+    row.acct,
+    row.accountId,
+    row.acctId,
+    row.accountCode,
+    row.acctcode,
+    row.acctCode,
+    row.account_id,
+    row.acct_id,
+    typeof row.accountcode === 'object' ? row.accountcode.value : row.accountcode,
+  ];
+  return id !== undefined && aliases.every((value) => value === undefined || value === id);
+}
+export function paperOrderAccount(row: PaperOwner): string | undefined {
+  const id = row.account ?? row.acct ?? row.accountId;
+  return paperOwnerMatches(row, id) ? id : undefined;
+}
+export const PaperPortfolioAccountSchema = PaperOwnerSchema.extend({
+  id: accountIdSchema.optional(),
+});
+export function portfolioAccountMatches(row: z.infer<typeof PaperPortfolioAccountSchema>): boolean {
+  return paperOwnerMatches(row, row.id ?? row.accountId);
+}
+export const PaperPortfolioAccountsSchema = z
+  .array(
+    PaperPortfolioAccountSchema.refine(portfolioAccountMatches).transform(
+      (row) => row.id ?? row.accountId ?? '',
+    ),
+  )
+  .pipe(UniqueSessionAccountsSchema);
+export const PaperSessionSchema = PaperOwnerSchema.extend({
+  error: z.literal('').nullish(),
   accounts: UniqueSessionAccountsSchema,
   selectedAccount: accountIdSchema,
   isPaper: z.boolean(),
-});
+}).refine((row) => paperOwnerMatches(row, row.selectedAccount));
 export const PaperSearchSchema = z.array(
   z.object({
     conid,
@@ -83,30 +135,42 @@ export const PaperInstrumentSchema = z.object({
   multiplier: scalar.optional(),
   company_name: z.string().optional(),
 });
-export const PaperPortfolioAccountsSchema = z.array(
-  z.object({ accountId: z.string().optional(), id: z.string().optional() }),
-);
 export const PaperPositionsSchema = z.array(
-  z.object({ acctId: z.string().optional(), conid, position: scalar }),
+  PaperOwnerSchema.extend({
+    acctId: accountIdSchema,
+    conid,
+    position: scalar.refine((v) => /^-?\d{1,15}(?:\.\d{1,15})?$/.test(String(v))),
+  }).refine((row) => paperOwnerMatches(row, row.acctId)),
 );
-export const PaperOrdersSchema = z.object({
+export const PaperOrderBookSchema = PaperOwnerSchema.extend({
+  error: z.literal('').nullish(),
+  snapshot: z.literal(true),
+});
+export const PaperCacheResetSchema = PaperOrderBookSchema.extend({
   snapshot: z.boolean().optional(),
-  orders: z.array(
-    z.object({
-      account: z.string().optional(),
-      acct: z.string().optional(),
-      accountId: z.string().optional(),
-      conid: conid.optional(),
-      status: z.string().optional(),
-      side: z.string().optional(),
-      totalSize: scalar.optional(),
-      orderId: scalar.optional(),
-      order_ref: z.string().optional(),
-      filledQuantity: scalar.nullable().optional(),
-      remainingQuantity: scalar.nullable().optional(),
-      avgPrice: scalar.nullable().optional(),
-    }),
-  ),
+  orders: z.tuple([]),
+});
+export const PaperOrdersSchema = PaperOrderBookSchema.extend({
+  orders: z
+    .array(
+      PaperOwnerSchema.extend({
+        conid: conid.optional(),
+        status: z.string().optional(),
+        side: z.string().optional(),
+        secType: z.string().optional(),
+        ticker: z.string().optional(),
+        cashCcy: z.string().optional(),
+        timeInForce: z.string().optional(),
+        tif: z.string().optional(),
+        totalSize: scalar.optional(),
+        orderId: scalar.optional(),
+        order_ref: z.string().optional(),
+        filledQuantity: scalar.nullable().optional(),
+        remainingQuantity: scalar.nullable().optional(),
+        avgPrice: scalar.nullable().optional(),
+      }).refine((row) => paperOrderAccount(row) !== undefined),
+    )
+    .max(999),
 });
 export const PaperQuotesSchema = z.array(
   z.object({

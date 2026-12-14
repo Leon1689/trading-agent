@@ -1,6 +1,8 @@
 # trading agent architecture
 
-2026-12-14 · design v226 · S265. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-14 · design v227 · S266. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+
+S266. The offline IBKR check reads only the selected deployment profile through the same loader as the application. It reports account counts and configuration issues without constructing the trading service, opening a database or connecting to a gateway. Read access, the PAPER session and human approvals remain separate. Other broker integrations are deferred for this phase. [Local IBKR checklist](validation/ibkr-v227.md)
 
 S265 checks account ownership before provider data is trimmed. Option screening carries original metrics and the source page into ranked results. Preview and lookup paths compare the full order terms. Strategy imports use the server clock, and funding checks revalidate position times. The UI shares notification privacy across search and inbox, releases speech permissions on navigation and waits for static shell installation. The isolated CLI test harness serves migration and Chromium checks. [Validation and remaining conditions](validation/cloud-acceptance-v226.md)
 

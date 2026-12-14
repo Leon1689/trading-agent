@@ -7,33 +7,24 @@ import {
   FxOrderListSchema,
   FxListedOrderSchema,
 } from '../../contracts/src/ibkr-conversion.ts';
+import { paperOrderAccount, paperOwnerMatches } from '../../contracts/src/ibkr-paper.ts';
 import { ConversionObservationSchema } from '../../contracts/src/paper-conversion.ts';
 import type {
   ConversionObservation,
   FxInstrument,
   ConversionEstimate,
 } from '../../contracts/src/paper-conversion.ts';
-import type { IbkrPaperTransport } from './ibkr-paper-transport.ts';
+import { type IbkrPaperTransport, readPaperOrderBook } from './ibkr-paper-transport.ts';
 import type { z } from 'zod';
 type Book = z.infer<typeof FxOrderListSchema>['orders'];
 export const fxStamp = (v: number): string =>
   new Date(v < 10000000000 ? v * 1000 : v).toISOString();
 async function book(g: IbkrPaperTransport, id: string, signal?: AbortSignal): Promise<Book> {
-  const fetch = (force: boolean): Promise<unknown> =>
-    g.request('GET', '/iserver/account/orders', { query: { accountId: id, force }, signal });
-  const first = await fetch(true);
-  const empty =
-    first != null &&
-    typeof first === 'object' &&
-    'orders' in first &&
-    Array.isArray(first.orders) &&
-    first.orders.length === 0;
-  const parsed = FxOrderListSchema.safeParse(empty ? await fetch(false) : first);
-  check(parsed.success, 'CONVERSION_BOOK');
+  const parsed = FxOrderListSchema.safeParse(await readPaperOrderBook(g, id, signal));
+  check(parsed.success && paperOwnerMatches(parsed.data, id), 'CONVERSION_BOOK');
   const all = new Set<string>();
   for (const row of parsed.data.orders) {
-    const ids = [row.account, row.acct, row.accountId].filter((x) => x !== undefined);
-    check(ids.length > 0 && ids.every((x) => x === id) && !all.has(row.orderId), 'CONVERSION_BOOK');
+    check(paperOrderAccount(row) === id && !all.has(row.orderId), 'CONVERSION_BOOK');
     all.add(row.orderId);
   }
   return parsed.data.orders;
