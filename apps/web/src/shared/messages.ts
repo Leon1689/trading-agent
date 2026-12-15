@@ -1,5 +1,30 @@
 /** Reviewed UI copy. Dynamic account, numeric, document and model content stays unchanged. */
 export const messages = {
+  未激活: { en: 'Inactive', 'zh-TW': '未啟用' },
+  '原单未激活，后续状态仍可能变化。请只读查单，避免重复提交。': {
+    en: 'The original order is inactive. Its status may change. Check the order again and avoid duplicate submission.',
+    'zh-TW': '原單未啟用，後續狀態仍可能變化。請唯讀查單，避免重複送出。',
+  },
+  'IBKR 单笔详情显示 Order Not Submitted。': {
+    en: 'The IBKR order detail reports Order Not Submitted.',
+    'zh-TW': 'IBKR 單筆詳情顯示 Order Not Submitted。',
+  },
+  'IBKR 显示当前不可撤单。': {
+    en: 'IBKR reports that this order cannot be cancelled at present.',
+    'zh-TW': 'IBKR 顯示目前不可撤單。',
+  },
+  '有效期不一致。原单 {draft}，列表 {list}，单笔详情 {detail}。': {
+    en: 'Time in force differs. Original order {draft}, list {list}, order detail {detail}.',
+    'zh-TW': '有效期不一致。原單 {draft}，列表 {list}，單筆詳情 {detail}。',
+  },
+  '单笔详情与原单未能匹配。请在 IBKR 核对。': {
+    en: 'The order detail could not be matched to this order. Check the original in IBKR.',
+    'zh-TW': '單筆詳情與原單未能匹配。請在 IBKR 核對。',
+  },
+  '尚未核实单笔详情。': {
+    en: 'Order details have yet to be verified.',
+    'zh-TW': '尚未核實單筆詳情。',
+  },
   '撤单请求已受理，仍需确认最终结果。请点击「只读查询最新状态」，核对成交和剩余数量。': {
     en: 'Cancellation requested. Check the latest status to verify fills and the remaining quantity.',
     'zh-TW': '撤單請求已受理，仍需確認最終結果。請點擊「唯讀查詢最新狀態」，核對成交和剩餘數量。',

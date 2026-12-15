@@ -49,6 +49,7 @@ export type OrderState =
   | { kind: 'NEEDS_INPUT' }
   | { kind: 'READY' }
   | ReviewableOrderState
+  | { kind: 'INACTIVE' }
   | { kind: 'AWAITING_HUMAN'; action: HumanOrderAction; previous: ReviewableOrderState }
   | { kind: 'SUBMITTING'; action: HumanOrderAction | null }
   | { kind: 'UNKNOWN'; action: HumanOrderAction | null }
@@ -151,6 +152,8 @@ export function observedOrderState(
 ): OrderState {
   const quantities = orderReceiptQuantities({ fields: { quantity, assetClass }, receipt });
   if (!quantities.consistent) return { kind: 'UNKNOWN', action: null };
+  // Inactive may still change. A broker id alone is insufficient for review.
+  if (receipt?.status === 'Inactive') return { kind: 'INACTIVE' };
   if (quantities.terminal && receipt?.status === 'Expired')
     return { kind: 'EXPIRED', reason: 'BROKER_REPORTED' };
   if (quantities.terminal && receipt?.status === 'Rejected') return { kind: 'REJECTED' };
@@ -231,6 +234,7 @@ export function canRefresh(state: OrderState): boolean {
   return [
     'SUBMITTING',
     'UNKNOWN',
+    'INACTIVE',
     'ACKNOWLEDGED',
     'PARTIALLY_FILLED',
     'FILLED',
@@ -295,6 +299,18 @@ export function transitionOrder(current: OrderState, event: OrderEvent): OrderSt
       const next = observedOrderState(event.receipt, event.quantity, event.assetClass);
       if (next.kind === 'UNKNOWN') return null;
       const effective = current.kind === 'AWAITING_HUMAN' ? current.previous : current;
+      if (
+        effective.kind === 'INACTIVE' &&
+        (next.kind === 'ACKNOWLEDGED' || next.kind === 'PARTIALLY_FILLED') &&
+        (event.receipt.snapshot !== true ||
+          !['PreSubmitted', 'Submitted', 'PartiallyFilled', 'Partially Filled'].includes(
+            event.receipt.status ?? '',
+          ) ||
+          event.receipt.filledQuantity == null ||
+          event.receipt.remainingQuantity == null ||
+          Number(event.receipt.remainingQuantity) <= 0)
+      )
+        return null;
       // Late/contradictory observations cannot reopen completed orders or erase known fills.
       if (effective.kind === 'FILLED' && next.kind !== 'FILLED') return null;
       if (
@@ -328,6 +344,7 @@ export function legacyOrderStatus(state: OrderState): LegacyOrderStatus {
   switch (state.kind) {
     case 'AWAITING_HUMAN':
       return legacyOrderStatus(state.previous);
+    case 'INACTIVE':
     case 'PARTIALLY_FILLED':
     case 'FILLED':
     case 'CANCELLED':

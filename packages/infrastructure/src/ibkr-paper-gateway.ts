@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { InactiveOrderDetail } from '../../domain/src/order-monitor.ts';
+import { orderReceiptQuantities } from '../../domain/src/order-receipt-quantities.ts';
 import type { OrderGateway } from '../../domain/src/order-state.ts';
 import { assertTrading as requireThat, TradingError } from '../../domain/src/trading-error.ts';
 import { createConversionGateway } from './ibkr-conversion.ts';
@@ -18,6 +20,7 @@ import {
   PaperPortfolioAccountsSchema,
   PaperPositionsSchema,
   PaperOrdersSchema,
+  PaperInactiveDetailSchema,
   PaperQuotesSchema,
   PaperWhatIfSchema,
 } from '../../contracts/src/ibkr-paper.ts';
@@ -374,7 +377,7 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
         (o) =>
           (o.account ?? o.acct ?? o.accountId) === f.accountId &&
           Number(o.conid) === f.conid &&
-          !['Filled', 'Cancelled', 'Canceled', 'Inactive'].includes(o.status ?? ''),
+          !['Filled', 'Cancelled', 'Canceled'].includes(o.status ?? ''),
       ),
       'POSITION_ORDER_CONFLICT',
       '同合约已有挂单，请先核对，避免重复占用。',
@@ -464,6 +467,59 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
     requireThat(/^\d{1,30}$/.test(String(id)), 'IBKR_SCHEMA', '券商订单编号无效。');
     return this.request('DELETE', `/iserver/account/${accountId}/order/${id}`, { signal });
   }
+  private async inactiveDetail(
+    f: PaperOrder,
+    row: z.infer<typeof PaperOrdersSchema>['orders'][number],
+    signal?: AbortSignal,
+  ): Promise<InactiveOrderDetail> {
+    const id = String(row.orderId);
+    if (
+      !/^[1-9]\d{0,29}$/.test(id) ||
+      row.filledQuantity == null ||
+      row.remainingQuantity == null ||
+      !orderReceiptQuantities({ fields: f, receipt: { ...row, snapshot: true } }).consistent
+    )
+      return { kind: 'MISMATCH' };
+    let value: unknown;
+    try {
+      value = await this.request('GET', '/iserver/account/order/status/' + id, { signal });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      return { kind: 'UNAVAILABLE' };
+    }
+    const d = PaperInactiveDetailSchema.safeParse(value).data;
+    if (
+      !d ||
+      d.account !== f.accountId ||
+      d.order_id !== id ||
+      Number(d.conid) !== f.conid ||
+      d.symbol !== f.symbol ||
+      (d.side !== f.side && d.side !== f.side[0]) ||
+      d.sec_type !== (f.assetClass === 'STOCK' ? 'STK' : 'OPT') ||
+      !/^\d+(?:\.0+)?$/.test(d.total_size) ||
+      Number(d.total_size) !== f.quantity ||
+      !orderReceiptQuantities({
+        fields: f,
+        receipt: {
+          status: d.order_status,
+          snapshot: true,
+          filledQuantity: d.cum_fill,
+          remainingQuantity: d.size,
+        },
+      }).consistent ||
+      Number(d.cum_fill) !== Number(row.filledQuantity) ||
+      Number(d.size) !== Number(row.remainingQuantity)
+    )
+      return { kind: 'MISMATCH' };
+    const tif = row.timeInForce;
+    return {
+      kind: 'MATCHED',
+      notSubmitted: d.order_status_description?.trim() === 'Order Not Submitted',
+      cannotCancel: d.cannot_cancel_order ?? null,
+      listTif: tif === 'DAY' || tif === 'GTC' || tif === 'CLOSE' ? tif : null,
+      detailTif: d.tif ?? null,
+    };
+  }
   async find(
     raw: unknown,
     clientOrderId: string,
@@ -535,7 +591,14 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
         'Filled回执缺少一致的成交数量。',
         409,
       );
+    const inactiveDetail =
+      o.status === 'Inactive' &&
+      x.snapshot === true &&
+      this.config?.amendmentAccountIds?.includes(f.accountId)
+        ? await this.inactiveDetail(f, o, signal)
+        : undefined;
     return {
+      ...(inactiveDetail ? { inactiveDetail } : {}),
       orderId: String(o.orderId),
       status: o.status,
       filledQuantity: o.filledQuantity,
@@ -620,6 +683,7 @@ export type BrokerPreview = {
 };
 
 export type BrokerOrderObservation = {
+  inactiveDetail?: InactiveOrderDetail;
   orderId: string;
   status: string;
   filledQuantity: string | number | null | undefined;

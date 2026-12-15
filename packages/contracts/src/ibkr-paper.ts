@@ -106,6 +106,7 @@ export const PaperOrdersSchema = z.object({
       conid: conid.optional(),
       status: z.string().optional(),
       side: z.string().optional(),
+      timeInForce: z.string().max(32).nullish(),
       totalSize: scalar.optional(),
       orderId: scalar.optional(),
       order_ref: z.string().optional(),
@@ -114,6 +115,28 @@ export const PaperOrdersSchema = z.object({
       avgPrice: scalar.nullable().optional(),
     }),
   ),
+});
+// Only the readback fields needed to explain Inactive. No vendor prose leaves the gateway.
+const observedQuantity = z
+  .union([number, z.string().max(24)])
+  .transform(String)
+  .pipe(z.string().regex(/^\d{1,16}(?:\.\d{1,6})?$/));
+export const PaperInactiveDetailSchema = z.object({
+  account: PaperAccountSchema,
+  order_id: PaperOrderIdSchema,
+  conid,
+  sec_type: z.enum(['STK', 'OPT']),
+  symbol: z.string().min(1).max(64),
+  order_type: z.enum(['LIMIT', 'LMT', 'Limit']),
+  order_status: z.literal('Inactive'),
+  tif: z.enum(['DAY', 'GTC', 'CLOSE']).nullish(),
+  total_size: observedQuantity,
+  size: observedQuantity,
+  cum_fill: observedQuantity,
+  side: z.enum(['BUY', 'SELL', 'B', 'S']),
+  currency: z.literal('USD'),
+  cannot_cancel_order: z.boolean().nullish(),
+  order_status_description: z.string().max(1000).nullish(),
 });
 export const PaperQuotesSchema = z.array(
   z.object({

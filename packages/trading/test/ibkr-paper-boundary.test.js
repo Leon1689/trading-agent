@@ -37,9 +37,9 @@ test('PAPER execution and monitor reads both reject duplicate or malformed sessi
     );
   }
 });
-function fixture(overrides = {}) {
+function fixture(overrides = {}, settings = config) {
   const calls = [];
-  const gateway = new IbkrPaperGateway(config, {
+  const gateway = new IbkrPaperGateway(settings, {
     pacing: false,
     fetchImpl: async (url, init) => {
       const path = url.pathname.replace('/v1/api', '');
@@ -271,4 +271,117 @@ test('IBKR: an unconfirmed empty snapshot cannot clear a prior order conflict', 
   const f = fixture({ [book]: () => Response.json({ orders: [], snapshot: false }) });
   await assert.rejects(f.gateway.preview(order, 'test-02'), { code: 'IBKR_POSITION_UNAVAILABLE' });
   assert.ok(f.calls.every((x) => x.method === 'GET'));
+});
+
+const inactiveDetailPath = '/iserver/account/order/status/101';
+const inactiveRow = { ...openOrder, status: 'Inactive', timeInForce: 'CLOSE' };
+const detailForInactive = {
+  account: 'DU1',
+  order_id: 101,
+  conid: 265598,
+  symbol: 'AAPL',
+  side: 'B',
+  sec_type: 'STK',
+  currency: 'USD',
+  order_type: 'LIMIT',
+  order_status: 'Inactive',
+  order_status_description: 'Order Not Submitted',
+  tif: 'DAY',
+  total_size: '2.0',
+  size: '2.0',
+  cum_fill: '0.0',
+  cannot_cancel_order: true,
+};
+function inactiveFixture(detail, settings = { ...config, amendmentAccountIds: ['DU1'] }) {
+  return fixture(
+    {
+      [book]: () => Response.json({ orders: [inactiveRow], snapshot: true }),
+      [inactiveDetailPath]: () => (detail instanceof Response ? detail : Response.json(detail)),
+    },
+    settings,
+  );
+}
+test('IBKR: an inactive same-contract order blocks a second preview even when the list reports no fill', async () => {
+  const f = inactiveFixture(detailForInactive);
+  await assert.rejects(f.gateway.preview(order, 'another'), { code: 'POSITION_ORDER_CONFLICT' });
+  assert.ok(f.calls.every((x) => x.method === 'GET'));
+});
+test('IBKR: inactive order detail must match the original and keep conflicting time-in-force fields separate', async () => {
+  const f = inactiveFixture({ ...detailForInactive, secret_other_field: 'do-not-propagate' });
+  const r = await f.gateway.find(order, 'test-01', '101');
+  assert.equal(r.status, 'Inactive');
+  assert.equal(r.snapshot, true);
+  assert.deepEqual(r.inactiveDetail, {
+    kind: 'MATCHED',
+    cannotCancel: true,
+    notSubmitted: true,
+    listTif: 'CLOSE',
+    detailTif: 'DAY',
+  });
+  assert.ok(!JSON.stringify(r).includes('do-not-propagate'));
+  assert.deepEqual(
+    f.calls.map((v) => v.path),
+    ['/iserver/accounts', book, inactiveDetailPath],
+  );
+  assert.ok(f.calls.every((x) => x.method === 'GET'));
+});
+test('IBKR: missing, conflicting or disallowed inactive details preserve the primary snapshot without copying claims', async () => {
+  for (const patch of [
+    { account: 'DU2' },
+    { order_id: 102 },
+    { symbol: 'TSLA' },
+    { conid: 123 },
+    { side: 'S' },
+    { total_size: 3 },
+    { size: '1.99999999999999999' },
+    { cum_fill: '0.0000001' },
+    { order_status: 'Submitted' },
+    { cannot_cancel_order: 'false' },
+    { currency: 'JPY' },
+    { sec_type: 'OPT' },
+    { order_type: 'MKT' },
+  ]) {
+    const f = inactiveFixture({ ...detailForInactive, ...patch });
+    const r = await f.gateway.find(order, 'test-01', '101');
+    assert.equal(r.status, 'Inactive');
+    assert.deepEqual(r.inactiveDetail, { kind: 'MISMATCH' });
+    assert.ok(f.calls.every((x) => x.method === 'GET'));
+  }
+  const missing = inactiveFixture(new Response(null, { status: 503 }));
+  assert.deepEqual((await missing.gateway.find(order, 'test-01', '101')).inactiveDetail, {
+    kind: 'UNAVAILABLE',
+  });
+  const disabled = inactiveFixture(detailForInactive, config);
+  assert.equal((await disabled.gateway.find(order, 'test-01', '101')).inactiveDetail, undefined);
+  assert.equal(
+    disabled.calls.some((x) => x.path === inactiveDetailPath),
+    false,
+  );
+});
+
+test('IBKR: only a complete inactive snapshot for the configured account can trigger one detail read', async () => {
+  for (const [snapshot, orderId, amendmentAccountIds] of [
+    [false, 101, ['DU1']],
+    [true, 0, ['DU1']],
+    [true, 101, ['DU2']],
+  ]) {
+    const f = fixture(
+      { [book]: () => Response.json({ orders: [{ ...inactiveRow, orderId }], snapshot }) },
+      { ...config, accountIds: ['DU1', 'DU2'], amendmentAccountIds },
+    );
+    const r = await f.gateway.find(order, 'test-01', String(orderId));
+    assert.equal(r.status, 'Inactive');
+    assert.equal(f.calls.length, 2);
+    assert.ok(f.calls.every((x) => x.method === 'GET'));
+    assert.notEqual(r.inactiveDetail?.kind, 'MATCHED');
+  }
+  const f = inactiveFixture({
+    ...detailForInactive,
+    cannot_cancel_order: false,
+    order_status_description: 'free text withheld',
+  });
+  const r = await f.gateway.find(order, 'test-01', '101');
+  assert.equal(r.inactiveDetail.notSubmitted, false);
+  assert.equal(r.inactiveDetail.cannotCancel, false);
+  assert.ok(!JSON.stringify(r).includes('free text'));
 });

@@ -161,3 +161,17 @@ test('connected mode requires the broker source and preserves an acknowledged ze
   assert.match(read(), /^IBKR PAPER.*已接收。累计成交 0 股，剩余 3 股/);
   assert.doesNotMatch(read(), /合成|已全部成交/);
 });
+
+test('IBKR: a matched inactive receipt explains outstanding quantity without claiming acceptance or cancellation', () => {
+  const { order, read } = completion();
+  order.receipt.status = 'Inactive';
+  order.receipt.filledQuantity = '0';
+  order.receipt.remainingQuantity = '3';
+  order.state = { kind: 'INACTIVE' };
+  assert.match(read(), /未激活.*累计成交 0 股，剩余 3 股/);
+  assert.doesNotMatch(read(), /已接收|已撤销|已拒绝/);
+  assert.match(read({ ...granted, language: 'zh-TW' }), /未啟用.*剩餘 3 股/);
+  assert.match(read({ ...granted, language: 'en' }), /Inactive.*remaining 3 shares/);
+  order.receipt.snapshot = false;
+  assert.match(read(), /状态未知/);
+});

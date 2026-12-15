@@ -102,8 +102,20 @@ export const HumanConfirmSchema = z.strictObject({
 });
 
 const receiptValue = z.union([z.string(), z.number().finite()]).nullable().optional();
+const reportedTif = z.enum(['DAY', 'GTC', 'CLOSE']).nullable();
+const inactiveDetail = z.union([
+  z.strictObject({
+    kind: z.literal('MATCHED'),
+    notSubmitted: z.boolean(),
+    cannotCancel: z.boolean().nullable(),
+    listTif: reportedTif,
+    detailTif: reportedTif,
+  }),
+  z.strictObject({ kind: z.enum(['UNAVAILABLE', 'MISMATCH']) }),
+]);
 export const OrderReceiptSchema = z
   .object({
+    inactiveDetail: inactiveDetail.optional(),
     orderId: receiptValue,
     status: z.string().nullable().optional(),
     filledQuantity: receiptValue,
@@ -192,6 +204,7 @@ const reviewableState = z.discriminatedUnion('kind', [
 ]);
 export const OrderStateSchema = z.union([
   reviewableState,
+  z.strictObject({ kind: z.literal('INACTIVE') }),
   z.strictObject({ kind: z.literal('NEEDS_INPUT') }),
   z.strictObject({ kind: z.literal('READY') }),
   z.strictObject({

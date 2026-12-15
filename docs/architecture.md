@@ -1,6 +1,8 @@
 # trading agent architecture
 
-2026-12-15 · design v229 · S271. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-15 · design v230 · S274. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+
+S274 gives inactive orders a separate, refreshable state. The broker adapter keeps the list observation when optional order details are missing or inconsistent. The application checks unresolved orders in the same account and contract before accepting another preview or review. The inbox and chat show the observed quantities. Only a new consistent snapshot can restore working-order actions.
 
 S271 checks each IBKR submission or warning response against one frozen order. The contract requires a single unambiguous outcome. The application verifies supplied account and client references and keeps warning identifiers private. Uncertain results require reconciliation. The isolated browser tests cover both a blank desktop workflow and a narrow-screen draft.
 

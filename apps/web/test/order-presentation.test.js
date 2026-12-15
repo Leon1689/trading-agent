@@ -50,3 +50,23 @@ test('partial fills remain reviewable while human overlays preserve the prior st
     }),
   );
 });
+
+test('IBKR: inactive broker state allows readback without review, editing or cancellation controls', () => {
+  const r = OrderSchema.parse({
+    id: 'stock-order',
+    revision: 3,
+    status: 'ACKNOWLEDGED',
+    state: { kind: 'INACTIVE' },
+    fields: {},
+    receipt: { status: 'Inactive', snapshot: true, filledQuantity: 0, remainingQuantity: 1 },
+  });
+  const view = orderPresentation(r);
+  assert.equal(view.kind, 'INACTIVE');
+  assert.ok(view.canRefresh && view.canWatch);
+  assert.ok(
+    !view.canReviewCancel && !view.editable && !view.canReviewReply && !view.canReviewSubmit,
+  );
+  const stale = orderPresentation({ ...r, state: { kind: 'ACKNOWLEDGED' } });
+  assert.equal(stale.kind, 'INACTIVE');
+  assert.equal(stale.canReviewCancel, false);
+});

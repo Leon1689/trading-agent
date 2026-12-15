@@ -10,7 +10,7 @@ import { openOrderDesk } from './ibkr-paper-orders.mjs';
 
 const account = 'DUT000001';
 const conid = 1001;
-function exampleBroker(manual) {
+function exampleBroker(manual, inactive) {
   let awaitingReply = false;
   let order = null;
   const writes = [];
@@ -75,6 +75,9 @@ function exampleBroker(manual) {
           order_type: 'LMT',
           tif: 'DAY',
           order_status: order.status,
+          ...(inactive
+            ? { order_status_description: 'Order Not Submitted', cannot_cancel_order: true }
+            : {}),
           order_not_editable: false,
           size: '1.0',
           cum_fill: '0.0',
@@ -116,10 +119,12 @@ function exampleBroker(manual) {
         remainingQuantity: 1,
         orderType: 'Limit',
         origOrderType: 'LMT',
-        timeInForce: 'DAY',
-        status: 'PreSubmitted',
+        timeInForce: inactive ? 'CLOSE' : 'DAY',
+        status: inactive ? 'Inactive' : 'PreSubmitted',
       };
       writes.push('SUBMIT');
+      if (inactive)
+        return Response.json([{ order_id: '901', error: 'synthetic ambiguous acknowledgement' }]);
       if (manual) {
         awaitingReply = true;
         return Response.json([
@@ -186,17 +191,21 @@ function exampleBroker(manual) {
   }
   return { respond, writes, receipts, previews: () => previews };
 }
-for (const manual of [false, true]) {
+for (const scenario of ['inactive', 'draft', 'manual']) {
+  const manual = scenario === 'manual';
+  const inactive = scenario === 'inactive';
   test(
-    manual
-      ? 'IBKR PAPER UI: start empty, choose a synthetic contract, approve a warning and read back price and cancellation'
-      : 'IBKR PAPER UI: a synthetic stock order requires three independent reviews and a final cancellation readback',
+    inactive
+      ? 'IBKR PAPER UI: the original inactive order survives an uncertain submission and exposes only readback'
+      : manual
+        ? 'IBKR PAPER UI: start empty, choose a synthetic contract, approve a warning and read back price and cancellation'
+        : 'IBKR PAPER UI: a synthetic stock order requires three independent reviews and a final cancellation readback',
     { timeout: 180000 },
     async (t) => {
       const isolated = mkdtempSync(join(tmpdir(), 'paper-orders-ui-'));
       const previous = process.env.HOME;
       process.env.HOME = isolated;
-      const broker = exampleBroker(manual);
+      const broker = exampleBroker(manual, inactive);
       const expectedWrites = manual
         ? ['SUBMIT', 'REPLY', 'AMEND', 'CANCEL']
         : ['SUBMIT', 'AMEND', 'CANCEL'];
@@ -310,6 +319,10 @@ for (const manual of [false, true]) {
         await page.getByText('Synthetic preview only', { exact: true }).waitFor();
         await go('核对并生成冻结确认卡', '/challenge');
         await confirm('SUBMIT', 0);
+        if (inactive) {
+          phase = 'ambiguous submission';
+          await page.locator('.order-card .status-unknown').waitFor();
+        }
         if (manual) {
           phase = 'separate simulated warning review';
           await page.getByText('Synthetic limit warning', { exact: true }).first().waitFor();
@@ -319,6 +332,49 @@ for (const manual of [false, true]) {
         }
         await go('只读查询最新状态', '/refresh');
         await page.locator('.receipt').filter({ hasText: '1' }).waitFor();
+        if (inactive) {
+          phase = 'checking the inactive receipt and available actions';
+          const problem = page.locator('[data-order-inactive]');
+          await problem.waitFor();
+          for (const message of [
+            'Order Not Submitted',
+            '当前不可撤单',
+            '有效期不一致',
+            'CLOSE',
+            'DAY',
+          ])
+            assert.ok((await problem.innerText()).includes(message));
+          assert.equal(await page.locator('.order-card .status-inactive').count(), 1);
+          for (const name of [
+            '准备撤单确认',
+            '检查改价条件',
+            '保存替代计划',
+            '核对并生成冻结确认卡',
+          ])
+            assert.equal(await button(name).count(), 0);
+          assert.equal(
+            await page.locator('[data-price-change],.order-replacement,.human-review').count(),
+            0,
+          );
+          assert.equal(
+            await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+            true,
+          );
+          await go('只读查询最新状态', '/refresh');
+          await problem.waitFor();
+          assert.equal(broker.previews(), 1);
+          assert.deepEqual(broker.writes, ['SUBMIT']);
+          assert.deepEqual(broker.receipts.at(-1), ['Inactive', 10.25]);
+          await browser.close();
+          await app.close();
+          app = null;
+          phase = 'reopening the inactive order without resubmitting';
+          app = await openOrderDesk(args);
+          assert.equal(app.draft, 'RESUMED');
+          assert.equal(broker.previews(), 1);
+          assert.deepEqual(broker.writes, ['SUBMIT']);
+          return;
+        }
         const changes = page.locator('[data-price-change]');
         async function checkPrice() {
           const details = changes.locator('details').first();

@@ -1,6 +1,8 @@
 # trading agent technical design
 
-2026-12-15 · design v229 · S271. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-15 · design v230 · S274. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+
+S274 projects a legacy acknowledgement with an Inactive receipt to INACTIVE outside the reviewable union. The optional detail GET uses the existing account permission and a validated order ID. Only matched fields are retained. The receipt fingerprint keeps its prior shape when there is no detail. A later working snapshot needs complete quantities and positive remaining size. Terminal observations and known fills retain their existing checks. See [PAPER readback](validation/ibkr-paper-orders.md).
 
 S271 parses one broker outcome with Zod before saving it. Conflicting identifiers, unsafe numeric IDs, mixed errors, repeated warnings and ambiguous replies to a decline stay pending reconciliation. A bare order ID cannot establish a fill. A cancellation response must match the source order. The simulated desktop exercise also covers contract selection and an extra warning.
 

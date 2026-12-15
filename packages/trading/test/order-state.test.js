@@ -786,3 +786,147 @@ test('IBKR: cancellation acknowledgments with competing identities or contrary s
     assert.equal(f.state.cancelCalls, 1);
   }
 });
+
+test('IBKR: Inactive preserves an uncertain original, disallows review, and can be refreshed into a working order', async () => {
+  const f = fixture();
+  f.state.throwSubmit = true;
+  const pending = await f.confirm(f.review(await f.preview()));
+  assert.equal(pending.state.kind, 'UNKNOWN');
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Inactive',
+    filledQuantity: 0,
+    remainingQuantity: 2,
+    snapshot: true,
+  };
+  const row = await f.app.refresh({ id: pending.id });
+  assert.deepEqual(row.state, { kind: 'INACTIVE' });
+  assert.equal(row.status, 'ACKNOWLEDGED');
+  assert.equal(row.executionResultIsFill, false);
+  assert.equal(OrderStateSchema.parse(row.state).kind, 'INACTIVE');
+  assert.equal(orderState(f.records.get(row.id)).kind, 'INACTIVE');
+  for (const action of ['SUBMIT', 'REPLY', 'DECLINE', 'CANCEL'])
+    assert.throws(() => f.review(row, action), { code: 'INTENT_STATE' });
+  assert.equal(f.state.cancelCalls, 0);
+  assert.equal(f.state.submitCalls, 1);
+  f.state.receipt = {
+    ...f.state.receipt,
+    inactiveDetail: {
+      kind: 'MATCHED',
+      notSubmitted: true,
+      cannotCancel: true,
+      listTif: 'CLOSE',
+      detailTif: 'DAY',
+    },
+  };
+  const detail = await f.app.refresh({ id: row.id });
+  assert.equal(detail.state.kind, 'INACTIVE');
+  assert.equal(detail.revision, row.revision + 1);
+  assert.equal(detail.receipt.inactiveDetail.cannotCancel, true);
+  assert.equal((await f.app.refresh({ id: row.id })).revision, detail.revision);
+  for (const other of [
+    { status: 'Submitted', snapshot: false },
+    { status: 'PendingSubmit', snapshot: true },
+    { status: 'Submitted', snapshot: true, filledQuantity: null, remainingQuantity: null },
+  ]) {
+    assert.equal(
+      transitionOrder(row.state, {
+        type: 'OBSERVE',
+        quantity: 2,
+        receipt: { ...f.state.receipt, ...other },
+      }),
+      null,
+    );
+  }
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Submitted',
+    filledQuantity: 0,
+    remainingQuantity: 2,
+    snapshot: true,
+  };
+  const working = await f.app.refresh({ id: row.id });
+  assert.equal(working.state.kind, 'ACKNOWLEDGED');
+  assert.equal(working.receipt.inactiveDetail, undefined);
+  assert.equal(f.review(working, 'CANCEL').state.kind, 'AWAITING_HUMAN');
+  assert.equal(f.state.cancelCalls, 0);
+  assert.equal(f.state.submitCalls, 1);
+});
+
+test('IBKR: an immediate Inactive acknowledgement cannot be cancelled or mistaken for a final outcome', async () => {
+  const f = fixture();
+  f.state.response = [{ order_id: '101', order_status: 'Inactive' }];
+  const row = await f.confirm(f.review(await f.preview()));
+  assert.equal(row.state.kind, 'INACTIVE');
+  assert.throws(() => f.review(row, 'CANCEL'), { code: 'INTENT_STATE' });
+  assert.equal(transitionOrder(row.state, { type: 'REVIEW', action: 'CANCEL' }), null);
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Cancelled',
+    filledQuantity: 0,
+    remainingQuantity: 0,
+    snapshot: true,
+  };
+  const done = await f.app.refresh({ id: row.id });
+  assert.equal(done.state.kind, 'CANCELLED');
+  assert.equal(f.state.cancelCalls, 0);
+});
+
+test('IBKR: an inactive local original blocks a stale preview and a new duplicate even if broker lookup goes empty', async () => {
+  const f = fixture();
+  const stale = await f.preview();
+  f.state.response = [{ order_id: '101', order_status: 'Inactive' }];
+  const original = await f.confirm(f.review(await f.preview()));
+  assert.equal(
+    (await f.app.refresh({ id: original.id })).reconciliation,
+    'NOT_FOUND_NOT_PROOF_OF_FAILURE',
+  );
+  let previews = 0;
+  f.state.preview = () => {
+    previews++;
+    return { amount: '200 USD' };
+  };
+  await assert.rejects(f.preview(), { code: 'POSITION_ORDER_CONFLICT' });
+  assert.throws(() => f.review(stale), { code: 'POSITION_ORDER_CONFLICT' });
+  assert.equal(previews, 0);
+  const other = f.app.upsert(
+    { fields: { ...fields, conid: 200, symbol: 'TEST' } },
+    { actor: 'model' },
+  );
+  assert.equal(
+    (await f.app.prepare({ id: other.id, revision: other.revision })).state.kind,
+    'PREVIEWED',
+  );
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Cancelled',
+    filledQuantity: 0,
+    remainingQuantity: 0,
+    snapshot: true,
+  };
+  assert.equal((await f.app.refresh({ id: original.id })).state.kind, 'CANCELLED');
+  assert.equal((await f.preview()).state.kind, 'PREVIEWED');
+  assert.equal(previews, 2);
+  assert.equal(f.state.submitCalls, 1);
+  assert.equal(f.state.cancelCalls, 0);
+});
+
+test('IBKR: a partial fill on an inactive original keeps its quantity and cannot be released by a contradictory update', async () => {
+  const f = fixture();
+  const order = await f.confirm(f.review(await f.preview()));
+  const read = (status, filledQuantity, remainingQuantity) => {
+    f.state.receipt = { orderId: '101', status, filledQuantity, remainingQuantity, snapshot: true };
+    return f.app.refresh({ id: order.id });
+  };
+  const partial = await read('Inactive', 1, 1);
+  assert.equal(partial.state.kind, 'INACTIVE');
+  assert.throws(() => f.review(partial, 'CANCEL'), { code: 'INTENT_STATE' });
+  await assert.rejects(read('Cancelled', 0, 0), { code: 'ORDER_FILL_REGRESSION' });
+  await assert.rejects(read('Inactive', 1, 0), { code: 'ORDER_OBSERVATION_INVALID' });
+  assert.equal(f.records.get(order.id).revision, partial.revision);
+  const filled = await read('Filled', 2, 0);
+  assert.equal(filled.state.kind, 'FILLED');
+  await assert.rejects(read('Inactive', 2, 0), { code: 'INTENT_STATE' });
+  assert.equal(f.state.submitCalls, 1);
+  assert.equal(f.state.cancelCalls, 0);
+});

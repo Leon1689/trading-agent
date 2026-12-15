@@ -425,3 +425,72 @@ test('IBKR: the inbox distinguishes receipt, pending cancellation and unknown ca
     );
   }
 });
+
+test('IBKR: inactive order cards disclose the matched cancellation restriction and conflicting validity without offering changes', () => {
+  for (const [lang, badge, locked, discrepancy] of [
+    ['zh', '未激活', '当前不可撤单', '有效期不一致'],
+    ['zh-TW', '未啟用', '目前不可撤單', '有效期不一致'],
+    ['en', 'Inactive', 'cannot be cancelled', 'Time in force differs'],
+  ]) {
+    const show = (detail) =>
+      render(
+        lang,
+        h(OrderCard, {
+          order: {
+            ...order,
+            fields: {
+              accountId: 'DU1',
+              assetClass: 'STOCK',
+              type: 'LIMIT',
+              symbol: 'TEST',
+              quantity: 1,
+              conid: 1001,
+              side: 'BUY',
+              positionEffect: 'OPEN',
+              limitPrice: '10.25',
+              timeInForce: 'DAY',
+              currency: 'USD',
+              session: 'REGULAR',
+            },
+            status: 'ACKNOWLEDGED',
+            state: { kind: 'INACTIVE' },
+            brokerOrderId: '101',
+            receipt: {
+              orderId: '101',
+              status: 'Inactive',
+              snapshot: true,
+              filledQuantity: 0,
+              remainingQuantity: 1,
+              inactiveDetail: detail,
+            },
+          },
+          client,
+          onChange: async () => assert.fail('no writes'),
+        }),
+      );
+    const markup = show({
+      kind: 'MATCHED',
+      notSubmitted: true,
+      cannotCancel: true,
+      listTif: 'CLOSE',
+      detailTif: 'DAY',
+    });
+    for (const v of [badge, locked, discrepancy, 'CLOSE', 'DAY', 'Order Not Submitted'])
+      assert.ok(markup.includes(v), v);
+    assert.doesNotMatch(
+      markup,
+      /准备撤单确认|准备撤單確認|保存替代计划|检查改价条件|券商已接收|data-price-change/,
+    );
+    assert.ok(!show({ kind: 'MISMATCH' }).includes(locked));
+    assert.ok(!show({ kind: 'UNAVAILABLE' }).includes('Order Not Submitted'));
+    assert.ok(
+      !show({
+        kind: 'MATCHED',
+        notSubmitted: false,
+        cannotCancel: null,
+        listTif: 'DAY',
+        detailTif: 'DAY',
+      }).includes(discrepancy),
+    );
+  }
+});

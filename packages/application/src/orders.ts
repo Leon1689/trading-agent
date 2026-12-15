@@ -437,9 +437,11 @@ export class OrderApplication {
       '请先补齐所列订单参数。',
     );
     this.activeContract(row.fields);
+    this.checkInactiveOriginal(row);
     const preview = await this.dependencies.gateway.preview(row.fields, row.clientOrderId, signal);
     checkpoint(signal, guard);
     this.replacements.validate(row);
+    this.checkInactiveOriginal(row);
     return this.public(
       this.save(
         id,
@@ -466,8 +468,28 @@ export class OrderApplication {
         409,
       );
   }
+  // A temporary gap in the broker's order list cannot clear a known inactive original.
+  private checkInactiveOriginal(row: OrderRecord): void {
+    const { accountId, conid } = row.fields;
+    if (!accountId || !conid) return;
+    this.check(
+      !this.dependencies.repository
+        .accountOrders(accountId)
+        .some(
+          (prior) =>
+            prior.id !== row.id &&
+            prior.fields.accountId === accountId &&
+            prior.fields.conid === conid &&
+            prior.receipt?.status === 'Inactive',
+        ),
+      'POSITION_ORDER_CONFLICT',
+      '同一账户和合约存在未激活的原单，请先查单并核实结果。',
+      409,
+    );
+  }
   fresh(row: OrderRecord): void {
     this.replacements.validate(row);
+    this.checkInactiveOriginal(row);
     this.check(
       row.expiresAt && Date.parse(row.expiresAt) > this.dependencies.now(),
       'PREVIEW_EXPIRED',

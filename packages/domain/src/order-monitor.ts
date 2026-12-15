@@ -2,7 +2,18 @@ import { orderReceiptQuantities } from './order-receipt-quantities.ts';
 import type { RunDiagnostics } from './run-diagnostics.ts';
 
 /** Contracts used by the read-only order monitor. No transport or storage implementation. */
+type ReportedTif = 'DAY' | 'GTC' | 'CLOSE' | null;
+export type InactiveOrderDetail =
+  | {
+      kind: 'MATCHED';
+      notSubmitted: boolean;
+      cannotCancel: boolean | null;
+      listTif: ReportedTif;
+      detailTif: ReportedTif;
+    }
+  | { kind: 'MISMATCH' | 'UNAVAILABLE' };
 export interface OrderReceipt {
+  inactiveDetail?: InactiveOrderDetail;
   orderId?: string | number | null;
   status?: string | null;
   filledQuantity?: string | number | null;
@@ -146,6 +157,7 @@ export function terminalReceipt(
 
 /** Preserve the existing fingerprint fields and ordering during the migration. */
 export function receiptFingerprintPayload(receipt: OrderReceipt | null | undefined): string {
+  const detail = receipt?.inactiveDetail;
   return JSON.stringify([
     receipt?.orderId ?? null,
     receipt?.status ?? null,
@@ -153,6 +165,10 @@ export function receiptFingerprintPayload(receipt: OrderReceipt | null | undefin
     receipt?.remainingQuantity ?? null,
     receipt?.avgPrice ?? null,
     receipt?.snapshot ?? null,
+    ...(detail ? [detail.kind] : []),
+    ...(detail?.kind === 'MATCHED'
+      ? [detail.notSubmitted, detail.cannotCancel, detail.listTif, detail.detailTif]
+      : []),
   ]);
 }
 

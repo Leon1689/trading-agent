@@ -1,3 +1,4 @@
+import { OrderReceiptSchema } from '../../../../../packages/contracts/src/orders.ts';
 import { ChallengeSession } from './challenge-session.ts';
 import { OrderObservationErrorNotice } from './OrderObservationErrorNotice.tsx';
 import { UiInputError } from '../../shared/input-error.ts';
@@ -30,6 +31,47 @@ import { OrderFieldDiff } from './OrderFieldDiff.tsx';
 import { OrderResourceSummary } from './OrderResourceSummary.tsx';
 import { WheelCashReserves } from '../../shared/WheelCashReserves.tsx';
 
+function InactiveNotice({ order }: { order: Order }): ReactNode {
+  const t = useI18n();
+  const receipt = OrderReceiptSchema.safeParse(order.receipt).data;
+  const detail =
+    receipt?.status === 'Inactive' &&
+    receipt.snapshot === true &&
+    typeof order.brokerOrderId === 'string' &&
+    order.brokerOrderId === receipt.orderId
+      ? receipt.inactiveDetail
+      : undefined;
+  const draft = order.fields.timeInForce;
+  const differs =
+    detail?.kind === 'MATCHED' &&
+    new Set([draft, detail.listTif, detail.detailTif].filter(Boolean)).size > 1;
+  return (
+    <div data-order-inactive className="notice" role="status">
+      <strong>{t('原单未激活，后续状态仍可能变化。请只读查单，避免重复提交。')}</strong>
+      {detail?.kind === 'MATCHED' ? (
+        <>
+          {detail.notSubmitted && <p>{t('IBKR 单笔详情显示 Order Not Submitted。')}</p>}
+          {detail.cannotCancel && <p>{t('IBKR 显示当前不可撤单。')}</p>}
+          {differs && (
+            <p>
+              {t('有效期不一致。原单 {draft}，列表 {list}，单笔详情 {detail}。', {
+                draft: draft ?? t('未知'),
+                list: detail.listTif ?? t('未知'),
+                detail: detail.detailTif ?? t('未知'),
+              })}
+            </p>
+          )}
+        </>
+      ) : (
+        <p>
+          {detail?.kind === 'MISMATCH'
+            ? t('单笔详情与原单未能匹配。请在 IBKR 核对。')
+            : t('尚未核实单笔详情。')}
+        </p>
+      )}
+    </div>
+  );
+}
 const actions = {
   SUBMIT: '提交模拟订单',
   REPLY: '确认券商警告',
@@ -437,6 +479,7 @@ export function OrderCard({
           })}
         </p>
       )}
+      {!unmatched && presentation.kind === 'INACTIVE' && <InactiveNotice order={viewed} />}
       {viewed.missing?.length ? (
         <ul>
           {viewed.missing.map((item) => (
@@ -452,7 +495,7 @@ export function OrderCard({
         </p>
       )}
       <OrderObservationErrorNotice error={error} />
-      {!challenge && (
+      {!challenge && presentation.kind !== 'INACTIVE' && (
         <PaperAmendment
           key={JSON.stringify([order.id, order.revision, selectionRevision])}
           order={order}
@@ -469,6 +512,7 @@ export function OrderCard({
         client={client}
         onChange={onChange}
         readOnly={
+          presentation.kind === 'INACTIVE' ||
           !!challenge ||
           amending ||
           (!!viewed.amendment &&

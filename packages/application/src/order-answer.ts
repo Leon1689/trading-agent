@@ -23,6 +23,7 @@ const labels = {
     STOCK: '股',
     OPTION: '张',
     ACKNOWLEDGED: '已接收',
+    INACTIVE: '未激活',
     PARTIALLY_FILLED: '部分成交',
     FILLED: '全部成交',
     CANCELLED: '已撤销',
@@ -37,6 +38,7 @@ const labels = {
     read: '本次查單',
     STOCK: '股',
     OPTION: '口',
+    INACTIVE: '未啟用',
     ACKNOWLEDGED: '已接收',
     PARTIALLY_FILLED: '部分成交',
     FILLED: '全部成交',
@@ -55,6 +57,7 @@ const labels = {
     STOCK: 'share',
     OPTION: 'contract',
     ACKNOWLEDGED: 'Acknowledged',
+    INACTIVE: 'Inactive',
     PARTIALLY_FILLED: 'Partially filled',
     FILLED: 'Filled',
     CANCELLED: 'Cancelled',
@@ -159,6 +162,7 @@ export function checkedOrderAnswer(
     return t.unknown;
   const kind = observed.kind;
   if (
+    kind !== 'INACTIVE' &&
     kind !== 'ACKNOWLEDGED' &&
     kind !== 'PARTIALLY_FILLED' &&
     kind !== 'FILLED' &&
