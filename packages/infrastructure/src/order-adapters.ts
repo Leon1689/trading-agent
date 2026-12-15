@@ -16,7 +16,11 @@ import { createEventRepository } from './event-repository.ts';
 import type { EventRepository } from '../../domain/src/events.ts';
 import { orderState } from '../../domain/src/order-state.ts';
 import { OrderApplication } from '../../application/src/orders.ts';
-import { OrderRecordSchema, OrderReceiptSchema } from '../../contracts/src/orders.ts';
+import {
+  OrderRecordSchema,
+  OrderReceiptSchema,
+  MissingOrderObservationSchema,
+} from '../../contracts/src/orders.ts';
 import type {
   OrderBody,
   OrderDependencies,
@@ -291,6 +295,11 @@ export function createOrderApplication(input: CreateOrdersInput): OrderApplicati
         signal,
       );
       if (value === null || value === undefined) return null;
+      if (typeof value === 'object' && 'lookupMiss' in value) {
+        const gap = MissingOrderObservationSchema.safeParse(value);
+        if (!gap.success) throw fail('IBKR_RECONCILIATION', '单笔回查结果格式无效。', 502);
+        return gap.data;
+      }
       const parsed = OrderReceiptSchema.safeParse(value);
       if (!parsed.success) throw fail('IBKR_RECONCILIATION', '券商查询回执结构无效。', 502);
       return parsed.data;

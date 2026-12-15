@@ -1,6 +1,8 @@
 # trading agent technical design
 
-2026-12-15 · design v230 · S274. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-15 · design v231 · S275. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+
+S275 persists the first unmatched lookup and a constrained detail result. UNMATCHED is a non-reviewable projection of a previously acknowledged record. An unchanged miss leaves its revision intact. A matching snapshot clears the gap even if the older receipt has the same fingerprint. A status returned outside the order list is advisory. The separate reader checks identities and quantities through a GET-only transport after Gateway authentication.
 
 S274 projects a legacy acknowledgement with an Inactive receipt to INACTIVE outside the reviewable union. The optional detail GET uses the existing account permission and a validated order ID. Only matched fields are retained. The receipt fingerprint keeps its prior shape when there is no detail. A later working snapshot needs complete quantities and positive remaining size. Terminal observations and known fills retain their existing checks. See [PAPER readback](validation/ibkr-paper-orders.md).
 

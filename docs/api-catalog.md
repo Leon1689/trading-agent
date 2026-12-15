@@ -6,6 +6,10 @@
 
 输入、输出与权限见[设计](agent-design.md)、[任务契约](../packages/contracts/src/trading-tasks.ts)和[统一注册](../packages/agent-runtime/src/task-tools.ts)。主React/Hono不调用通用/api/operations；具名接口见[技术设计](technical-design.md)。
 
+## S275 重连后查不到原单
+
+`POST /api/orders/:id/refresh` 和 `draft_order` 的 `refreshExisting` 只读券商。对于已获编号、此前未终结的接收记录，列表未匹配后显示 `state.kind=UNMATCHED` 和 `reconciliation=NOT_FOUND_NOT_PROOF_OF_FAILURE`。已发出的撤单仍保持撤单待核状态。收件箱以 `lookupGap.since` 记录首次缺口，模型的任务投影只返回待核标记和已知历史，不暴露该详情对象。收件箱详情只包含已筛选的 `kind` 及适用时的 `status`。原回执保留在 `receipt`。重复缺失不增加相同版本。首次缺失使旧人工卡失效，新快照核对通过后才清除缺口。任务层仍报告 `PARTIAL`。见[重连复核](validation/ibkr-paper-orders.md)。
+
 ## S264 真实本地模型拟单与已有订单状态核对
 
 `POST /api/tasks/draft_order` 用 `accountId`、`draftId`、`refreshExisting: true` 查询已有订单。`activity` 为 `STATUS` 或 `DRAFT`，历史记录可缺省。`submitted: false` 仅描述本轮操作。选定账户和请求绑定前后均需核对。未查到时保留原单和 `NOT_FOUND_NOT_PROOF_OF_FAILURE`，不得据此判定失败。`GET /api/order-drafts` 和 `GET /api/inbox` 的订单受账户选择约束。`POST /api/orders/:id/refresh` 只查原单。详见[单笔查单与回放](conversational-trading.md)。

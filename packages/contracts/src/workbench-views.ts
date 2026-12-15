@@ -57,6 +57,7 @@ export const OrderSchema = z
     ...fields,
     status: OrderRecordSchema.shape.status,
     state: OrderStateSchema.optional(),
+    lookupGap: OrderRecordSchema.shape.lookupGap,
     fields: OrderFieldsSchema,
     lastEdit: OrderEditRecordSchema.optional(),
     replacementPlan: ReplacementPlanSchema.optional(),

@@ -385,3 +385,77 @@ test('IBKR: only a complete inactive snapshot for the configured account can tri
   assert.equal(r.inactiveDetail.cannotCancel, false);
   assert.ok(!JSON.stringify(r).includes('free text'));
 });
+
+test('IBKR reconnect: an empty list and a single-order HTTP 503 return an unconfirmed observation with no retry of a write', async () => {
+  const f = fixture(
+    { [inactiveDetailPath]: () => new Response('untrusted text', { status: 503 }) },
+    { ...config, amendmentAccountIds: ['DU1'] },
+  );
+  const result = await f.gateway.find(order, 'test-01', '101');
+  assert.deepEqual(result, { lookupMiss: { kind: 'UNAVAILABLE' } });
+  assert.deepEqual(
+    f.calls.map((c) => c.path),
+    ['/iserver/accounts', book, book, inactiveDetailPath],
+  );
+  assert.ok(f.calls.every((c) => c.method === 'GET'));
+});
+test('IBKR reconnect: a separate status is advisory only and must identify the same typed order with consistent quantities', async () => {
+  const lookup = async (patch) => {
+    const f = fixture(
+      {
+        [inactiveDetailPath]: () =>
+          Response.json({
+            ...detailForInactive,
+            order_status_description: 'sensitive vendor text',
+            ...patch,
+          }),
+      },
+      { ...config, amendmentAccountIds: ['DU1'] },
+    );
+    return await f.gateway.find(order, 'test-01', '101');
+  };
+  for (const change of [
+    { account: 'DU2' },
+    { order_id: '102' },
+    { symbol: 'TEST' },
+    { side: 'SELL' },
+    { currency: 'CAD' },
+    { sec_type: 'OPT' },
+    { order_type: 'MKT' },
+    { total_size: 3 },
+    { size: '1.99999999999' },
+    { order_status: 'Filled' },
+    { order_status: 'Unfamiliar' },
+    { cum_fill: 1 },
+    { conid: 1234 },
+    { accountId: 'DU2' },
+    { order_ref: 'other' },
+  ]) {
+    assert.deepEqual(await lookup(change), { lookupMiss: { kind: 'UNVERIFIED' } });
+  }
+  for (const [status, size, cum_fill] of [
+    ['Inactive', 2, 0],
+    ['Submitted', 2, 0],
+    ['Filled', 0, 2],
+    ['Cancelled', 0, 0],
+  ]) {
+    assert.deepEqual(await lookup({ order_status: status, size, cum_fill }), {
+      lookupMiss: { kind: 'DETAIL_ONLY', status },
+    });
+  }
+});
+test('IBKR reconnect: a missing order cannot expand detail access or read a different account by reusing an identifier', async () => {
+  for (const [raw, settings, value] of [
+    [undefined, { ...config, amendmentAccountIds: ['DU1'] }, []],
+    ['101', config, []],
+    [
+      '101',
+      { ...config, amendmentAccountIds: ['DU1'] },
+      [{ ...openOrder, account: 'DU2', acct: 'DU2' }],
+    ],
+  ]) {
+    const f = fixture({ [book]: () => Response.json({ orders: value, snapshot: true }) }, settings);
+    assert.equal(await f.gateway.find(order, 'test-01', raw), null);
+    assert.ok(!f.calls.some((c) => c.path === inactiveDetailPath));
+  }
+});

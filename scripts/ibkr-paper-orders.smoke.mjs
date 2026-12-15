@@ -11,6 +11,8 @@ import { openOrderDesk } from './ibkr-paper-orders.mjs';
 const account = 'DUT000001';
 const conid = 1001;
 function exampleBroker(manual, inactive) {
+  let missingFromList = false;
+  let detailReads = 0;
   let awaitingReply = false;
   let order = null;
   const writes = [];
@@ -56,7 +58,7 @@ function exampleBroker(manual, inactive) {
           { conid, 31: '10.50', 84: '10.49', 86: '10.51', 6509: 'D', _updated: Date.now() },
         ]);
       if (path === '/iserver/account/orders') {
-        const blank = u.searchParams.get('force') === 'true';
+        const blank = missingFromList || u.searchParams.get('force') === 'true';
         if (!blank && order && !awaitingReply) receipts.push([order.status, order.price]);
         return Response.json({
           snapshot: true,
@@ -64,6 +66,8 @@ function exampleBroker(manual, inactive) {
         });
       }
       if (path === '/iserver/account/order/status/901' && order) {
+        detailReads++;
+        if (missingFromList) return new Response('Synthetic service unavailable', { status: 503 });
         return Response.json({
           order_id: 901,
           account,
@@ -189,7 +193,16 @@ function exampleBroker(manual, inactive) {
     }
     throw Error('Unexpected request to the in-memory fixture');
   }
-  return { respond, writes, receipts, previews: () => previews };
+  return {
+    respond,
+    writes,
+    receipts,
+    previews: () => previews,
+    detailReads: () => detailReads,
+    setMissing: (value) => {
+      missingFromList = value;
+    },
+  };
 }
 for (const scenario of ['inactive', 'draft', 'manual']) {
   const manual = scenario === 'manual';
@@ -365,6 +378,38 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
           assert.equal(broker.previews(), 1);
           assert.deepEqual(broker.writes, ['SUBMIT']);
           assert.deepEqual(broker.receipts.at(-1), ['Inactive', 10.25]);
+          phase = 'simulated reconnect with an empty list and unavailable detail';
+          const beforeRead = broker.detailReads();
+          broker.setMissing(true);
+          await go('只读查询最新状态', '/refresh');
+          const missing = page.locator('[data-order-unmatched]');
+          await missing.waitFor();
+          await page.locator('.order-card .status-unmatched').waitFor();
+          assert.equal(broker.detailReads(), beforeRead + 1);
+          assert.ok((await missing.innerText()).includes('单笔详情暂不可用'));
+          assert.ok((await missing.innerText()).includes('上次已知记录'));
+          assert.equal(await problem.count(), 0);
+          assert.equal(
+            await page.locator('[data-price-change],.order-replacement,.human-review').count(),
+            0,
+          );
+          assert.equal(await button('准备撤单确认').count(), 0);
+          assert.deepEqual(broker.writes, ['SUBMIT']);
+          phase = 'restoring a persisted gap after navigation';
+          await nav.getByRole('button', { name: '持仓简报', exact: true }).click();
+          await nav.getByRole('button', { name: '收件箱', exact: true }).click();
+          await missing.waitFor();
+          assert.equal(broker.detailReads(), beforeRead + 1);
+          assert.equal(
+            await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+            true,
+          );
+          broker.setMissing(false);
+          await go('只读查询最新状态', '/refresh');
+          await problem.waitFor();
+          assert.equal(await missing.count(), 0);
+          assert.equal(await button('准备撤单确认').count(), 0);
+          assert.deepEqual(broker.writes, ['SUBMIT']);
           await browser.close();
           await app.close();
           app = null;

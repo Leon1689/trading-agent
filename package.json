@@ -14,6 +14,7 @@
     "native": "node apps/trading-agent/cli.js native",
     "check:startup": "node --test scripts/clean-start.smoke.mjs",
     "ibkr:orders": "npm run build:web && node scripts/ibkr-paper-orders.mjs",
+    "ibkr:recheck": "node scripts/ibkr-paper-recheck.mjs",
     "ibkr:check": "node scripts/ibkr-paper-read.mjs --check",
     "ibkr:workbench": "npm run build:web && node scripts/ibkr-paper-read.mjs --workbench",
     "check:ibkr-orders": "node --test scripts/ibkr-paper-orders.smoke.mjs",

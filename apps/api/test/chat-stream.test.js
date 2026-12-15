@@ -813,7 +813,21 @@ test('direct status task reads one broker receipt, repeats idempotently and pres
   assert.equal(missing.data.status, 'PARTIAL');
   assert.equal(missing.data.data.draft.reconciliation, 'NOT_FOUND_NOT_PROOF_OF_FAILURE');
   assert.equal(missing.data.data.draft.receipt.filledQuantity, '1');
-  assert.deepEqual(order(), saved);
+  const gap = order();
+  assert.equal(missing.data.data.draft.state.kind, 'UNMATCHED');
+  assert.equal(gap.lookupGap.detail.kind, 'NOT_REQUESTED');
+  assert.equal(new Date(gap.lookupGap.since).toISOString(), gap.lookupGap.since);
+  assert.ok(Date.parse(gap.updatedAt) >= Date.parse(gap.lookupGap.since));
+  assert.deepEqual(gap, {
+    ...saved,
+    revision: saved.revision + 1,
+    updatedAt: gap.updatedAt,
+    lookupGap: { detail: { kind: 'NOT_REQUESTED' }, since: gap.lookupGap.since },
+  });
+  const repeated = await (await check()).json();
+  assert.equal(repeated.data.status, 'PARTIAL');
+  assert.equal(repeated.data.data.draft.revision, gap.revision);
+  assert.deepEqual(order(), gap);
   state.receipt = {
     ...saved.receipt,
     status: 'Filled',
@@ -824,8 +838,10 @@ test('direct status task reads one broker receipt, repeats idempotently and pres
   assert.equal(final.data.data.draft.state.kind, 'FILLED');
   assert.equal(final.data.data.draft.executionResultIsFill, true);
   assert.equal(final.data.submitted, false);
-  assert.equal(state.reads.length, 4);
-  for (const x of [a, again, missing, final]) {
+  assert.equal(order().lookupGap, undefined);
+  assert.equal(order().revision, gap.revision + 1);
+  assert.equal(state.reads.length, 5);
+  for (const x of [a, again, missing, repeated, final]) {
     assert.deepEqual(x.data.effects, []);
     assert.doesNotMatch(JSON.stringify(x), /challengeId|tokenHash|confirmationToken/);
   }

@@ -148,6 +148,7 @@ export function Status({ value }: { value: string }): ReactNode {
     BLOCKED: t('已阻断'),
     READY: t('待预览'),
     PREVIEWED: t('待人工核对'),
+    UNMATCHED: t('最新状态待核实'),
     INACTIVE: t('未激活'),
     ACKNOWLEDGED: t('券商已接收'),
     PARTIALLY_FILLED: t('部分成交'),

@@ -1,5 +1,26 @@
 /** Reviewed UI copy. Dynamic account, numeric, document and model content stays unchanged. */
 export const messages = {
+  最新状态待核实: { en: 'Awaiting verification', 'zh-TW': '最新狀態待核實' },
+  '首次未查到原单的时间为 {time}。': {
+    en: 'First missing from the order list at {time}.',
+    'zh-TW': '首次未查到原單的時間為 {time}。',
+  },
+  '单笔详情暂不可用。请稍后只读查单。': {
+    en: 'Order details are unavailable. Check this order again later.',
+    'zh-TW': '單筆詳情暫不可用。請稍後唯讀查單。',
+  },
+  '单笔详情未通过核对。请在 IBKR 确认原单。': {
+    en: 'The order detail could not be verified. Check the original order in IBKR.',
+    'zh-TW': '單筆詳情未通過核對。請在 IBKR 確認原單。',
+  },
+  '仅单笔详情返回 {status}。列表未匹配，操作仍暂停。': {
+    en: 'Only the order detail reports {status}. Actions remain paused until the list matches.',
+    'zh-TW': '僅單筆詳情傳回 {status}。清單未匹配，操作仍暫停。',
+  },
+  '上次回执时间为 {time}。': {
+    en: 'Previous receipt at {time}.',
+    'zh-TW': '上次回執時間為 {time}。',
+  },
   未激活: { en: 'Inactive', 'zh-TW': '未啟用' },
   '原单未激活，后续状态仍可能变化。请只读查单，避免重复提交。': {
     en: 'The original order is inactive. Its status may change. Check the order again and avoid duplicate submission.',

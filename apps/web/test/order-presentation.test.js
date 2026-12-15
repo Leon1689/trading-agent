@@ -70,3 +70,33 @@ test('IBKR: inactive broker state allows readback without review, editing or can
   assert.equal(stale.kind, 'INACTIVE');
   assert.equal(stale.canReviewCancel, false);
 });
+
+test('IBKR reconnect: both a saved gap and a transient miss make an old working receipt read-only', () => {
+  const row = {
+    id: 'order',
+    revision: 9,
+    status: 'ACKNOWLEDGED',
+    fields: {},
+    state: { kind: 'ACKNOWLEDGED' },
+    receipt: { status: 'Submitted', filledQuantity: 0, remainingQuantity: 1 },
+  };
+  for (const flag of [
+    { reconciliation: 'NOT_FOUND_NOT_PROOF_OF_FAILURE' },
+    { state: { kind: 'UNMATCHED' } },
+    { lookupGap: { since: '2026-12-15T08:00:00.000Z', detail: { kind: 'UNAVAILABLE' } } },
+  ]) {
+    const view = orderPresentation(OrderSchema.parse({ ...row, ...flag }));
+    assert.equal(view.kind, 'UNMATCHED');
+    assert.equal(view.canReviewCancel, false);
+    assert.ok(view.canRefresh && !view.canReviewSubmit && !view.editable && !view.canReviewReply);
+  }
+  for (const detail of [
+    { kind: 'DETAIL_ONLY', status: 'vendor text' },
+    { kind: 'UNAVAILABLE', note: 'untrusted' },
+  ])
+    assert.equal(
+      OrderSchema.safeParse({ ...row, lookupGap: { since: '2026-12-15T08:00:00.000Z', detail } })
+        .success,
+      false,
+    );
+});

@@ -494,3 +494,44 @@ test('IBKR: inactive order cards disclose the matched cancellation restriction a
     );
   }
 });
+
+test('IBKR reconnect: the inbox separates historical fills from a missing order across all three languages', () => {
+  for (const [lang, label, missing] of [
+    ['zh', '最新状态待核实', '单笔详情暂不可用'],
+    ['zh-TW', '最新狀態待核實', '單筆詳情暫不可用'],
+    ['en', 'Awaiting verification', 'Order details are unavailable'],
+  ]) {
+    const row = {
+      ...order,
+      brokerOrderId: '101',
+      status: 'ACKNOWLEDGED',
+      state: { kind: 'UNMATCHED' },
+      reconciliation: 'NOT_FOUND_NOT_PROOF_OF_FAILURE',
+      receipt: {
+        orderId: '101',
+        status: 'Submitted',
+        filledQuantity: '1',
+        remainingQuantity: '2',
+        snapshot: true,
+      },
+    };
+    const view = (detail) =>
+      render(
+        lang,
+        h(OrderCard, {
+          order: { ...row, lookupGap: { since: '2026-12-15T08:00:00.000Z', detail } },
+          client,
+          onChange: async () => assert.fail('no automatic writes'),
+        }),
+      );
+    const html = view({ kind: 'UNAVAILABLE' });
+    for (const text of [label, missing, '2026-12-15T08:00:00.000Z', 'Submitted'])
+      assert.ok(html.includes(text), text);
+    assert.doesNotMatch(
+      html,
+      /data-price-change|order-replacement|human-review|准备撤单确认|準備撤單確認|Prepare cancellation confirmation/,
+    );
+    const detail = view({ kind: 'DETAIL_ONLY', status: 'Cancelled' });
+    assert.ok(detail.includes('Cancelled') && detail.includes(label) && !detail.includes(missing));
+  }
+});

@@ -1,0 +1,241 @@
+import { createHash } from 'node:crypto';
+import { lstatSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import {
+  ClientOrderIdSchema,
+  PaperAccountSchema,
+  PaperOrderIdSchema,
+  PaperOrderSchema,
+  PaperOrdersSchema,
+  PaperSessionSchema,
+} from '../../contracts/src/ibkr-paper.ts';
+import { LookupStatusSchema } from '../../contracts/src/orders.ts';
+import {
+  orderReceiptQuantities,
+  preservesObservedFill,
+} from '../../domain/src/order-receipt-quantities.ts';
+import type { ReadOnlyTransport } from './read-transport.ts';
+
+const localSchema = z.strictObject({
+  fields: PaperOrderSchema,
+  client: ClientOrderIdSchema,
+  broker: PaperOrderIdSchema.pipe(z.string().regex(/^[1-9]\d{0,29}$/)),
+  filled: z.union([z.string(), z.number().finite()]).nullable(),
+  remaining: z.union([z.string(), z.number().finite()]).nullable(),
+  priorStatus: LookupStatusSchema.nullable(),
+  priorOrder: PaperOrderIdSchema.nullable(),
+  snapshot: z.union([z.literal(0), z.literal(1)]).nullable(),
+});
+type Original = z.infer<typeof localSchema>;
+type Reader = Pick<ReadOnlyTransport, 'get'>;
+
+export interface PaperReadback {
+  checkedAt: string;
+  order: 'MISSING' | 'UNVERIFIED' | 'MATCHED';
+  status?: string;
+  filled?: string;
+  remaining?: string;
+  validityDiffers?: boolean;
+  executions: 'NO_MATCH' | 'LINKED' | 'UNVERIFIED';
+}
+function fail(code: string): never {
+  throw Object.assign(new Error(code), { code });
+}
+function privateFile(path: string): void {
+  const stat = lstatSync(path);
+  if (
+    stat.isSymbolicLink() ||
+    !stat.isFile() ||
+    stat.nlink !== 1 ||
+    (process.getuid && stat.uid !== process.getuid())
+  )
+    fail('PRIVATE_HISTORY');
+}
+function original(root: string, id: string): Original {
+  const base = join(realpathSync(root), '.trading-agent-ibkr-paper');
+  const dir = join(base, createHash('sha256').update(id).digest('hex'));
+  for (const path of [base, dir]) {
+    const stat = lstatSync(path);
+    if (
+      !stat.isDirectory() ||
+      stat.isSymbolicLink() ||
+      (stat.mode & 0o077) !== 0 ||
+      (process.getuid && stat.uid !== process.getuid())
+    )
+      fail('PRIVATE_HISTORY');
+  }
+  const path = join(dir, 'workbench.sqlite');
+  privateFile(path);
+  for (const ext of ['-shm', '-wal', '-journal']) {
+    if (lstatSync(path + ext, { throwIfNoEntry: false })) privateFile(path + ext);
+  }
+  // Never retrieve approvals, warning ids, or chat content. Never create a database.
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const rows = db
+      .prepare(
+        "SELECT json_extract(body,'$.fields') AS fields, json_extract(body,'$.clientOrderId') AS client, json_extract(body,'$.brokerOrderId') AS broker, json_extract(body,'$.receipt.filledQuantity') AS filled, json_extract(body,'$.receipt.remainingQuantity') AS remaining, json_extract(body,'$.receipt.status') AS priorStatus, json_extract(body,'$.receipt.orderId') AS priorOrder, json_extract(body,'$.receipt.snapshot') AS snapshot FROM records WHERE kind='tradeIntent' AND json_extract(body,'$.brokerOrderId') IS NOT NULL LIMIT 2",
+      )
+      .all();
+    if (rows.length !== 1 || !rows[0] || typeof rows[0].fields !== 'string')
+      fail('SINGLE_ORIGINAL_REQUIRED');
+    const { fields, ...symbols } = rows[0];
+    const parsed = localSchema.safeParse({ ...symbols, fields: JSON.parse(fields) });
+    if (!parsed.success || parsed.data.fields.accountId !== id) fail('PRIVATE_HISTORY');
+    const row = parsed.data;
+    if (
+      (row.priorOrder !== null && row.priorOrder !== row.broker) ||
+      !orderReceiptQuantities({
+        fields: row.fields,
+        receipt: {
+          status: row.priorStatus,
+          filledQuantity: row.filled,
+          remainingQuantity: row.remaining,
+          snapshot: row.snapshot === 1,
+        },
+      }).consistent
+    )
+      fail('PRIVATE_HISTORY');
+    return parsed.data;
+  } finally {
+    db.close();
+  }
+}
+const keyed = z.object({
+  account: z.string().nullish(),
+  accountId: z.string().nullish(),
+  acct: z.string().nullish(),
+  acctId: z.string().nullish(),
+  account_id: z.string().nullish(),
+  acctcode: z.string().nullish(),
+  accountCode: z.string().nullish(),
+  orderId: PaperOrderIdSchema.optional(),
+  order_id: PaperOrderIdSchema.optional(),
+  order_ref: z.string().nullish(),
+  conid: z
+    .union([z.string().regex(/^[1-9]\d{0,14}$/), z.number().int().positive().safe()])
+    .optional(),
+  side: z.string().nullish(),
+  ticker: z.string().nullish(),
+  symbol: z.string().nullish(),
+  cashCcy: z.string().nullish(),
+  secType: z.string().nullish(),
+});
+type Row = z.infer<typeof keyed>;
+function identity(x: Row, order: Original): 'OTHER' | 'LINKED' | 'CONFLICT' {
+  const accounts = [
+    x.account,
+    x.accountId,
+    x.acct,
+    x.acctId,
+    x.account_id,
+    x.acctcode,
+    x.accountCode,
+  ].filter((v) => v != null);
+  const ids = [x.orderId, x.order_id].filter((v) => v != null);
+  const same = ids.includes(order.broker) || x.order_ref === order.client;
+  const f = order.fields;
+  if (!accounts.length || accounts.some((a) => a !== f.accountId)) return 'CONFLICT';
+  if (!same)
+    return Number(x.conid) === f.conid && !ids.length && !x.order_ref ? 'CONFLICT' : 'OTHER';
+  if (
+    ids.some((v) => v !== order.broker) ||
+    (x.order_ref != null && x.order_ref !== order.client) ||
+    Number(x.conid) !== f.conid ||
+    [x.ticker, x.symbol].some((v) => v != null && v !== f.symbol) ||
+    (x.cashCcy != null && x.cashCcy !== f.currency) ||
+    (x.secType != null && x.secType !== (f.assetClass === 'STOCK' ? 'STK' : 'OPT')) ||
+    !(f.side === 'BUY' ? ['BUY', 'B', 'BOT'] : ['SELL', 'S', 'SLD']).includes(x.side ?? '')
+  )
+    return 'CONFLICT';
+  return 'LINKED';
+}
+function listing(raw: unknown, order: Original): Omit<PaperReadback, 'executions' | 'checkedAt'> {
+  const uncertain = { order: 'UNVERIFIED' } as const;
+  const book = PaperOrdersSchema.safeParse(raw).data;
+  const keys = z.object({ orders: z.array(keyed).max(10000) }).safeParse(raw).data;
+  if (!book?.snapshot || !keys) return uncertain;
+  const marks = keys.orders.map((r) => identity(r, order));
+  if (marks.includes('CONFLICT') || marks.filter((t) => t === 'LINKED').length > 1)
+    return uncertain;
+  const row = book.orders[marks.indexOf('LINKED')];
+  if (!row) return { order: 'MISSING' };
+  const f = order.fields;
+  const status = LookupStatusSchema.safeParse(row.status);
+  const receipt = { ...row, snapshot: true };
+  const normalize = (v: string | null | undefined): string | null | undefined =>
+    v === 'Canceled' ? 'Cancelled' : v;
+  if (
+    order.snapshot === 1 &&
+    ['Filled', 'Cancelled', 'Canceled', 'Rejected', 'Expired'].includes(order.priorStatus ?? '') &&
+    normalize(order.priorStatus) !== normalize(row.status)
+  )
+    return uncertain;
+  if (
+    !status.success ||
+    String(row.orderId) !== order.broker ||
+    row.side !== f.side ||
+    !/^[1-9]\d*(?:\.0+)?$/.test(String(row.totalSize)) ||
+    Number(row.totalSize) !== f.quantity ||
+    row.filledQuantity == null ||
+    row.remainingQuantity == null ||
+    !orderReceiptQuantities({ fields: f, receipt }).consistent ||
+    !preservesObservedFill({ fields: f, receipt: { filledQuantity: order.filled } }, receipt)
+  )
+    return uncertain;
+  return {
+    order: 'MATCHED',
+    status: status.data,
+    filled: String(row.filledQuantity),
+    remaining: String(row.remainingQuantity),
+    validityDiffers: row.timeInForce != null && row.timeInForce !== f.timeInForce,
+  };
+}
+function executions(raw: unknown, order: Original): PaperReadback['executions'] {
+  const rows = z.array(keyed).max(10000).safeParse(raw);
+  if (!rows.success) return 'UNVERIFIED';
+  const marks = rows.data.map((r) => identity(r, order));
+  if (marks.includes('CONFLICT')) return 'UNVERIFIED';
+  return marks.includes('LINKED') ? 'LINKED' : 'NO_MATCH';
+}
+async function verify(reader: Reader, id: string): Promise<void> {
+  const session = PaperSessionSchema.safeParse(await reader.get('ibkr', '/iserver/accounts')).data;
+  if (
+    !session?.isPaper ||
+    session.selectedAccount !== id ||
+    session.accounts.length !== 1 ||
+    session.accounts[0] !== id
+  )
+    fail('IBKR_PAPER_SESSION_REQUIRED');
+}
+/** Read-only companion. No portfolio ledger writes, order submission, or private URL output. */
+export async function recheckPaperOrder(
+  root: string,
+  selected: string,
+  reader: Reader,
+): Promise<PaperReadback> {
+  const id = PaperAccountSchema.parse(selected);
+  const order = original(root, id);
+  await verify(reader, id);
+  const read = (force: boolean): Promise<unknown> =>
+    reader.get('ibkr', '/iserver/account/orders', { accountId: id, force });
+  let found: ReturnType<typeof listing> = { order: 'UNVERIFIED' };
+  try {
+    const first = await read(true);
+    const empty = PaperOrdersSchema.safeParse(first).data?.orders.length === 0;
+    found = listing(empty ? await read(false) : first, order);
+  } catch {
+    /* Keep the source unavailable. Never infer an empty list from a failure. */
+  }
+  await verify(reader, id);
+  let trades: PaperReadback['executions'] = 'UNVERIFIED';
+  try {
+    trades = executions(await reader.get('ibkr', '/iserver/account/trades', { days: 7 }), order);
+  } catch {
+    /* No retry of the execution history request. */
+  }
+  await verify(reader, id);
+  return { ...found, executions: trades, checkedAt: new Date().toISOString() };
+}

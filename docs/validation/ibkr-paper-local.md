@@ -2,6 +2,20 @@
 
 2026-12-15 · S268 · 设计 v227 · 基于 8f52927。应用仍采用独立的只读查询和 PAPER 执行许可。其他券商的新增开发暂缓，原条件保持。
 
+## 只读核对本机唯一原单
+
+2026-12-15 · S275 · 设计 v231。仅适用于之前在独立模拟工作台保存过一笔带券商编号的委托。本人先登录官方 Gateway 的 Paper 模式。按下文检查本机证书和端口，随后在仓库目录运行一次。
+
+```sh
+NODE_EXTRA_CA_CERTS=/path/to/verified-local-gateway.pem npm run ibkr:recheck -- --selected-paper --port 5001
+```
+
+[只读命令](../../scripts/ibkr-paper-recheck.mjs)核对已登录的单一模拟账户，以只读方式查询本机的原单标识、条件和历史成交数量。它不读取人工确认凭据、登录口令或警告答复编号，不会新建草案、启动交易工作台、发单、改撤、接管其他会话或自动保活。没有原单、带编号的记录不唯一或账户变化时停止。多笔订单请在[收件箱](ibkr-paper-orders.md)按原单逐一核对。
+
+[读回逻辑](../../packages/infrastructure/src/ibkr-order-readback.ts)在订单和成交查询前后检查模拟身份。委托列表清缓存后若首次为空，会按限速再读一次常规列表。只在身份、合约及数量可靠时返回订单状态。单独判断有效期差异。近期成交仅核对是否有关联记录，不能替代清算或推断终态。根据 [IBKR 成交接口](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/order-monitoring/trades)的使用建议，每个会话宜只查一次成交历史，该命令每次运行只调用一次。请勿循环运行。
+
+退出 0 表示列表查到原单且没有识别到报告缺口，仍须核对券商状态和实际数量。退出 2 表示列表未匹配、条款差异或来源不完整。退出 1 表示登录、唯一原单或运行环境未通过。空结果不能证明没有成交，不应据此重发。命令不更新收件箱或账本。
+
 ## 本机复测
 
 前提为 Node.js 26、按本项目锁文件安装的依赖、同一台电脑上运行的官方 Client Portal Gateway 和已由本人登录的 Paper 会话。网关默认为 5000。本次 Mac 上该端口被占用，网关使用 5001。端口是服务地址的一部分，模拟身份由 [IBKR 会话接口](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/accounts/receive-brokerage-accounts) 和账户选择共同确认。

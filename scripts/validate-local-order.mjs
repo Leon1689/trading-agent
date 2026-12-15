@@ -177,7 +177,18 @@ export function checkOrderObservation(scenario, result, rows, observed) {
     if (absent)
       verify(
         d.reconciliation === 'NOT_FOUND_NOT_PROOF_OF_FAILURE' &&
-          record.revision === 1 &&
+          record.revision === 2 &&
+          d.state?.kind === 'UNMATCHED' &&
+          !Object.hasOwn(d, 'lookupGap') &&
+          record.lookupGap?.detail?.kind === 'NOT_REQUESTED' &&
+          Number.isFinite(Date.parse(record.lookupGap?.since)) &&
+          isDeepStrictEqual(record.receipt, {
+            orderId: id,
+            status: 'Submitted',
+            filledQuantity: '0',
+            remainingQuantity: '3',
+            snapshot: true,
+          }) &&
           task.status === 'PARTIAL' &&
           task.missing.some((m) => m.field === 'order.refresh') &&
           d.receipt.filledQuantity === '0' &&

@@ -195,7 +195,10 @@ export function OrderCard({
   const binding = JSON.stringify([order.id, order.revision, selectionRevision]);
   const [lastMiss, setLastMiss] = useState<string | null>(null);
   const unmatched =
-    lastMiss === binding || order.reconciliation === 'NOT_FOUND_NOT_PROOF_OF_FAILURE';
+    !!order.lookupGap ||
+    order.state?.kind === 'UNMATCHED' ||
+    lastMiss === binding ||
+    order.reconciliation === 'NOT_FOUND_NOT_PROOF_OF_FAILURE';
   const currentBinding = useRef<string | null>(binding);
   currentBinding.current = binding;
   useEffect(() => {
@@ -232,6 +235,8 @@ export function OrderCard({
   const viewed = challenge ? OrderSchema.parse(challenge.order) : order;
   const fields = viewed.fields;
   const presentation = orderPresentation(viewed);
+  const detail = order.lookupGap?.detail;
+  const observedAt = viewed.receipt?.observedAt;
   const actionsAvailable = orderPresentation(order);
   const whatIf = document(document(viewed.preview).whatIf);
   const amount = document(whatIf.amount);
@@ -342,7 +347,14 @@ export function OrderCard({
             {fields.symbol ?? t('待补充标的')} · {fields.side ?? t('待补充方向')}
           </h3>
         </div>
-        <Status value={presentation.kind} />
+        <Status
+          value={
+            unmatched &&
+            ['ACKNOWLEDGED', 'PARTIALLY_FILLED', 'INACTIVE'].includes(presentation.kind)
+              ? 'UNMATCHED'
+              : presentation.kind
+          }
+        />
       </header>
       <dl className="metrics">
         <Metric label={t('账户')} value={fields.accountId} />
@@ -465,10 +477,24 @@ export function OrderCard({
           </p>
         )}
       {unmatched && (
-        <p role="status" className="notice">
-          {t('本次未查到订单。无法据此判定失败，请在券商核对，避免重复提交。')}{' '}
+        <div role="status" className="notice" data-order-unmatched>
+          <p>{t('本次未查到订单。无法据此判定失败，请在券商核对，避免重复提交。')}</p>
+          {order.lookupGap && (
+            <p>{t('首次未查到原单的时间为 {time}。', { time: order.lookupGap.since })}</p>
+          )}
+          {detail?.kind === 'UNAVAILABLE' && <p>{t('单笔详情暂不可用。请稍后只读查单。')}</p>}
+          {detail?.kind === 'UNVERIFIED' && <p>{t('单笔详情未通过核对。请在 IBKR 确认原单。')}</p>}
+          {detail?.kind === 'DETAIL_ONLY' && (
+            <p>
+              {t('仅单笔详情返回 {status}。列表未匹配，操作仍暂停。', { status: detail.status })}
+            </p>
+          )}
           <strong>{t('上次已知记录')}</strong>
-        </p>
+          {typeof observedAt === 'string' &&
+            /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/.test(observedAt) && (
+              <p>{t('上次回执时间为 {time}。', { time: observedAt })}</p>
+            )}
+        </div>
       )}
       {viewed.receipt && (
         <p className="receipt">
@@ -495,7 +521,7 @@ export function OrderCard({
         </p>
       )}
       <OrderObservationErrorNotice error={error} />
-      {!challenge && presentation.kind !== 'INACTIVE' && (
+      {!challenge && !unmatched && presentation.kind !== 'INACTIVE' && (
         <PaperAmendment
           key={JSON.stringify([order.id, order.revision, selectionRevision])}
           order={order}
@@ -512,6 +538,7 @@ export function OrderCard({
         client={client}
         onChange={onChange}
         readOnly={
+          unmatched ||
           presentation.kind === 'INACTIVE' ||
           !!challenge ||
           amending ||
@@ -612,7 +639,8 @@ export function OrderCard({
               </button>
             </div>
           )}
-          {actionsAvailable.canReviewCancel &&
+          {!unmatched &&
+            actionsAvailable.canReviewCancel &&
             !amending &&
             viewed.amendment?.stage !== 'SUBMITTING' &&
             viewed.amendment?.stage !== 'AWAITING_REPLY' && (

@@ -113,6 +113,30 @@ const inactiveDetail = z.union([
   }),
   z.strictObject({ kind: z.enum(['UNAVAILABLE', 'MISMATCH']) }),
 ]);
+export const LookupStatusSchema = z.enum([
+  'Inactive',
+  'PendingSubmit',
+  'PreSubmitted',
+  'Submitted',
+  'PartiallyFilled',
+  'Partially Filled',
+  'PendingCancel',
+  'PreCancelled',
+  'Cancelled',
+  'Canceled',
+  'Rejected',
+  'Expired',
+  'Filled',
+]);
+const LookupDetailSchema = z.union([
+  z.strictObject({ kind: z.enum(['UNAVAILABLE', 'UNVERIFIED', 'NOT_REQUESTED']) }),
+  z.strictObject({ kind: z.literal('DETAIL_ONLY'), status: LookupStatusSchema }),
+]);
+export const MissingOrderObservationSchema = z.strictObject({ lookupMiss: LookupDetailSchema });
+export const OrderLookupGapSchema = z.strictObject({
+  since: z.iso.datetime(),
+  detail: LookupDetailSchema,
+});
 export const OrderReceiptSchema = z
   .object({
     inactiveDetail: inactiveDetail.optional(),
@@ -188,6 +212,7 @@ export const OrderRecordSchema = z
     pendingAction: HumanOrderActionSchema.nullable().optional(),
     submissionStartedAt: z.string().optional(),
     receipt: OrderReceiptSchema.nullable().optional(),
+    lookupGap: OrderLookupGapSchema.optional(),
     wheel: z.record(z.string(), z.unknown()).nullable().optional(),
   })
   .passthrough();
@@ -205,6 +230,7 @@ const reviewableState = z.discriminatedUnion('kind', [
 export const OrderStateSchema = z.union([
   reviewableState,
   z.strictObject({ kind: z.literal('INACTIVE') }),
+  z.strictObject({ kind: z.literal('UNMATCHED') }),
   z.strictObject({ kind: z.literal('NEEDS_INPUT') }),
   z.strictObject({ kind: z.literal('READY') }),
   z.strictObject({

@@ -930,3 +930,109 @@ test('IBKR: a partial fill on an inactive original keeps its quantity and cannot
   assert.equal(f.state.submitCalls, 1);
   assert.equal(f.state.cancelCalls, 0);
 });
+
+test('IBKR reconnect: a missing inactive order stays marked across reads until an identical full observation returns', async () => {
+  const f = fixture();
+  const original = await f.confirm(f.review(await f.preview()));
+  const previous = {
+    orderId: '101',
+    status: 'Inactive',
+    snapshot: true,
+    filledQuantity: '0',
+    remainingQuantity: '2',
+  };
+  f.state.receipt = previous;
+  const inactive = await f.app.refresh({ id: original.id });
+  f.state.receipt = { lookupMiss: { kind: 'UNAVAILABLE' } };
+  const missing = await f.app.refresh({ id: original.id });
+  assert.equal(missing.state.kind, 'UNMATCHED');
+  assert.equal(missing.reconciliation, 'NOT_FOUND_NOT_PROOF_OF_FAILURE');
+  assert.equal(missing.lookupGap.detail.kind, 'UNAVAILABLE');
+  assert.equal(missing.lookupGap.since, new Date(f.state.now).toISOString());
+  assert.deepEqual(missing.receipt, previous);
+  assert.deepEqual(f.app.get(original.id), missing);
+  assert.equal(missing.revision, inactive.revision + 1);
+  assert.equal(OrderStateSchema.parse(missing.state).kind, 'UNMATCHED');
+  assert.equal(orderState(f.records.get(original.id)).kind, 'UNMATCHED');
+  f.state.now += 1000;
+  assert.equal((await f.app.refresh({ id: original.id })).revision, missing.revision);
+  assert.throws(() => f.review(missing, 'CANCEL'), { code: 'INTENT_STATE' });
+  f.state.receipt = previous;
+  const again = await f.app.refresh({ id: original.id });
+  assert.equal(again.state.kind, 'INACTIVE');
+  assert.equal(again.reconciliation, undefined);
+  assert.equal(again.lookupGap, undefined);
+  assert.equal(again.revision, missing.revision + 1);
+  assert.equal(f.state.submitCalls, 1);
+  assert.equal(f.state.cancelCalls, 0);
+});
+
+test('IBKR reconnect: an empty lookup cancels a stale review and blocks duplicate previews until fresh working evidence', async () => {
+  const f = fixture();
+  const original = await f.confirm(f.review(await f.preview()));
+  const previous = {
+    orderId: '101',
+    status: 'Submitted',
+    snapshot: true,
+    filledQuantity: 0,
+    remainingQuantity: 2,
+  };
+  f.state.receipt = previous;
+  const row = await f.app.refresh({ id: original.id });
+  const approval = f.review(row, 'CANCEL');
+  f.state.receipt = null;
+  const gap = await f.app.refresh({ id: row.id });
+  assert.equal(gap.state.kind, 'UNMATCHED');
+  assert.equal(f.records.get(gap.id).approval, null);
+  await assert.rejects(f.confirm(approval), { code: 'CONFIRMATION_REQUIRED' });
+  await assert.rejects(f.preview(), { code: 'POSITION_ORDER_CONFLICT' });
+  for (const patch of [
+    { status: 'PendingSubmit' },
+    { snapshot: false },
+    { filledQuantity: null, remainingQuantity: null },
+    { status: 'Inactive', snapshot: false },
+    { status: 'Submitted', remainingQuantity: 0, filledQuantity: 2 },
+  ]) {
+    f.state.receipt = { ...previous, ...patch };
+    await assert.rejects(f.app.refresh({ id: row.id }), { code: 'INTENT_STATE' });
+    assert.equal(f.app.get(row.id).state.kind, 'UNMATCHED');
+  }
+  f.state.receipt = previous;
+  const restored = await f.app.refresh({ id: row.id });
+  assert.equal(restored.state.kind, 'ACKNOWLEDGED');
+  assert.equal(f.review(restored, 'CANCEL').state.kind, 'AWAITING_HUMAN');
+  assert.equal(f.state.submitCalls, 1);
+  assert.equal(f.state.cancelCalls, 0);
+});
+
+test('IBKR reconnect: missing lists and detail-only results never release a partial fill or confirm cancellation', async () => {
+  const f = fixture();
+  const row = await f.confirm(f.review(await f.preview()));
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Submitted',
+    snapshot: true,
+    filledQuantity: 1,
+    remainingQuantity: 1,
+  };
+  const partial = await f.app.refresh({ id: row.id });
+  f.state.receipt = { lookupMiss: { kind: 'DETAIL_ONLY', status: 'Cancelled' } };
+  const gap = await f.app.refresh({ id: row.id });
+  assert.equal(gap.state.kind, 'UNMATCHED');
+  assert.equal(gap.lookupGap.detail.status, 'Cancelled');
+  assert.deepEqual(gap.receipt, partial.receipt);
+  assert.equal(gap.executionResultIsFill, false);
+  f.state.receipt = {
+    ...partial.receipt,
+    status: 'Cancelled',
+    filledQuantity: 0,
+    remainingQuantity: 0,
+  };
+  await assert.rejects(f.app.refresh({ id: row.id }), { code: 'ORDER_FILL_REGRESSION' });
+  f.state.receipt = { ...partial.receipt, status: 'Cancelled', remainingQuantity: 0 };
+  const last = await f.app.refresh({ id: row.id });
+  assert.equal(last.state.kind, 'CANCELLED');
+  assert.equal(last.lookupGap, undefined);
+  assert.equal(last.receipt.filledQuantity, 1);
+  assert.equal(f.state.cancelCalls, 0);
+});

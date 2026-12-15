@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { InactiveOrderDetail } from '../../domain/src/order-monitor.ts';
 import { orderReceiptQuantities } from '../../domain/src/order-receipt-quantities.ts';
-import type { OrderGateway } from '../../domain/src/order-state.ts';
+import type { OrderGateway, MissingOrderObservation } from '../../domain/src/order-state.ts';
 import { assertTrading as requireThat, TradingError } from '../../domain/src/trading-error.ts';
 import { createConversionGateway } from './ibkr-conversion.ts';
 import { IbkrPaperTransport } from './ibkr-paper-transport.ts';
@@ -21,6 +21,7 @@ import {
   PaperPositionsSchema,
   PaperOrdersSchema,
   PaperInactiveDetailSchema,
+  PaperSeparateStatusSchema,
   PaperQuotesSchema,
   PaperWhatIfSchema,
 } from '../../contracts/src/ibkr-paper.ts';
@@ -520,6 +521,46 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
       detailTif: d.tif ?? null,
     };
   }
+  private async separateStatus(
+    f: PaperOrder,
+    clientOrderId: string,
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<MissingOrderObservation> {
+    let response: unknown;
+    try {
+      response = await this.request('GET', '/iserver/account/order/status/' + id, { signal });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      return { lookupMiss: { kind: 'UNAVAILABLE' } };
+    }
+    const d = PaperSeparateStatusSchema.safeParse(response).data;
+    if (
+      !d ||
+      d.order_id !== id ||
+      d.account !== f.accountId ||
+      [d.accountId, d.acctId, d.acct].some((a) => a != null && a !== f.accountId) ||
+      (d.order_ref != null && d.order_ref !== clientOrderId) ||
+      Number(d.conid) !== f.conid ||
+      d.symbol !== f.symbol ||
+      d.sec_type !== (f.assetClass === 'STOCK' ? 'STK' : 'OPT') ||
+      (d.side !== f.side && d.side !== f.side[0]) ||
+      !/^\d+(?:\.0+)?$/.test(d.total_size) ||
+      Number(d.total_size) !== f.quantity ||
+      !orderReceiptQuantities({
+        fields: f,
+        receipt: {
+          status: d.order_status,
+          snapshot: true,
+          filledQuantity: d.cum_fill,
+          remainingQuantity: d.size,
+        },
+      }).consistent
+    )
+      return { lookupMiss: { kind: 'UNVERIFIED' } };
+    // Do not turn the single-order status into a fill, a release or a working order.
+    return { lookupMiss: { kind: 'DETAIL_ONLY', status: d.order_status } };
+  }
   async find(
     raw: unknown,
     clientOrderId: string,
@@ -553,7 +594,21 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
     });
     requireThat(rows.length <= 1, 'IBKR_RECONCILIATION', '发现多个相同订单标识，需人工核对。', 409);
     const o = rows[0];
-    if (!o) return null;
+    if (!o) {
+      // A detached detail read is limited to our saved positive id. A conflicting
+      // account/ref in the list must never redirect the request to another order.
+      if (
+        x.snapshot !== true ||
+        !brokerOrderId ||
+        !/^[1-9]\d{0,29}$/.test(brokerOrderId) ||
+        !this.config?.amendmentAccountIds?.includes(f.accountId) ||
+        x.orders.some(
+          (row) => String(row.orderId) === brokerOrderId || row.order_ref === clientOrderId,
+        )
+      )
+        return null;
+      return this.separateStatus(f, clientOrderId, brokerOrderId, signal);
+    }
     requireThat(
       Number(o.conid) === f.conid &&
         o.side === f.side &&
@@ -682,13 +737,16 @@ export type BrokerPreview = {
   receivedAt: string;
 };
 
-export type BrokerOrderObservation = {
-  inactiveDetail?: InactiveOrderDetail;
-  orderId: string;
-  status: string;
-  filledQuantity: string | number | null | undefined;
-  remainingQuantity: string | number | null | undefined;
-  avgPrice: string | number | null | undefined;
-  snapshot: boolean;
-  observedAt: string;
-} | null;
+export type BrokerOrderObservation =
+  | MissingOrderObservation
+  | {
+      inactiveDetail?: InactiveOrderDetail;
+      orderId: string;
+      status: string;
+      filledQuantity: string | number | null | undefined;
+      remainingQuantity: string | number | null | undefined;
+      avgPrice: string | number | null | undefined;
+      snapshot: boolean;
+      observedAt: string;
+    }
+  | null;

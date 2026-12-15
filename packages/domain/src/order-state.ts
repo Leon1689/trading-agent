@@ -50,6 +50,7 @@ export type OrderState =
   | { kind: 'READY' }
   | ReviewableOrderState
   | { kind: 'INACTIVE' }
+  | { kind: 'UNMATCHED' }
   | { kind: 'AWAITING_HUMAN'; action: HumanOrderAction; previous: ReviewableOrderState }
   | { kind: 'SUBMITTING'; action: HumanOrderAction | null }
   | { kind: 'UNKNOWN'; action: HumanOrderAction | null }
@@ -89,7 +90,13 @@ export interface OrderResourceReview {
   version: string;
   scope: 'LOCAL_ORDER_RECORDS';
 }
+/** A single-order status can help diagnosis, but never supersedes a missing list match. */
+export type LookupDetail =
+  | { kind: 'UNAVAILABLE' | 'UNVERIFIED' | 'NOT_REQUESTED' }
+  | { kind: 'DETAIL_ONLY'; status: string };
+export type MissingOrderObservation = { lookupMiss: LookupDetail };
 export interface OrderRecord {
+  lookupGap?: { since: string; detail: LookupDetail };
   amendment?: AmendmentState;
   replacementPlan?: {
     id: string;
@@ -195,6 +202,14 @@ export function orderState(record: OrderRecord): OrderState {
     default:
       state = { kind: record.status };
   }
+  if (
+    record.lookupGap &&
+    (state.kind === 'INACTIVE' ||
+      state.kind === 'ACKNOWLEDGED' ||
+      state.kind === 'PARTIALLY_FILLED')
+  ) {
+    return { kind: 'UNMATCHED' };
+  }
   if (record.approval && isReviewable(state)) {
     return { kind: 'AWAITING_HUMAN', action: record.approval.action, previous: state };
   }
@@ -235,6 +250,7 @@ export function canRefresh(state: OrderState): boolean {
     'SUBMITTING',
     'UNKNOWN',
     'INACTIVE',
+    'UNMATCHED',
     'ACKNOWLEDGED',
     'PARTIALLY_FILLED',
     'FILLED',
@@ -300,7 +316,7 @@ export function transitionOrder(current: OrderState, event: OrderEvent): OrderSt
       if (next.kind === 'UNKNOWN') return null;
       const effective = current.kind === 'AWAITING_HUMAN' ? current.previous : current;
       if (
-        effective.kind === 'INACTIVE' &&
+        (effective.kind === 'INACTIVE' || effective.kind === 'UNMATCHED') &&
         (next.kind === 'ACKNOWLEDGED' || next.kind === 'PARTIALLY_FILLED') &&
         (event.receipt.snapshot !== true ||
           !['PreSubmitted', 'Submitted', 'PartiallyFilled', 'Partially Filled'].includes(
@@ -309,6 +325,13 @@ export function transitionOrder(current: OrderState, event: OrderEvent): OrderSt
           event.receipt.filledQuantity == null ||
           event.receipt.remainingQuantity == null ||
           Number(event.receipt.remainingQuantity) <= 0)
+      )
+        return null;
+      if (
+        effective.kind === 'UNMATCHED' &&
+        (event.receipt.snapshot !== true ||
+          event.receipt.filledQuantity == null ||
+          event.receipt.remainingQuantity == null)
       )
         return null;
       // Late/contradictory observations cannot reopen completed orders or erase known fills.
@@ -344,6 +367,7 @@ export function legacyOrderStatus(state: OrderState): LegacyOrderStatus {
   switch (state.kind) {
     case 'AWAITING_HUMAN':
       return legacyOrderStatus(state.previous);
+    case 'UNMATCHED':
     case 'INACTIVE':
     case 'PARTIALLY_FILLED':
     case 'FILLED':
@@ -390,7 +414,7 @@ export interface OrderGateway {
     clientOrderId: string,
     brokerOrderId: string | undefined,
     signal?: AbortSignal,
-  ): Promise<TradingOrderReceipt | null>;
+  ): Promise<TradingOrderReceipt | MissingOrderObservation | null>;
 }
 export interface OrderDependencies {
   /** Isolated test gateway and synthetic provider. Never inferred from an account name. */

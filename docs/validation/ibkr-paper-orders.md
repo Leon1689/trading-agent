@@ -1,6 +1,6 @@
 # IBKR PAPER 模拟订单工作台
 
-2026-12-15 · S274 · 设计 v230 · 基于 [v229](https://github.com/Leon1689/trading-agent/commit/9cbf0830e3ffff28dca4bffad2b304391e0f7dbd)
+2026-12-15 · S275 · 设计 v231 · 基于 [v230](https://github.com/Leon1689/trading-agent/commit/9f3b81fe0f0c66afde126eb97c1e90fb6f72a9a4)
 
 本阶段仅开发和核对 IBKR。其他券商的接入与验收条件保留。个人数据、实际订单、账户编号、运行目录、登录链接及密钥均不随项目发布。
 
@@ -32,6 +32,14 @@ NODE_EXTRA_CA_CERTS=/path/to/verified-local-gateway.pem npm run ibkr:orders -- -
 
 命令行可额外传入 `--buy-draft <股票代码> <合约ID> <整股数> <美元限价>`，仅用于在空的独立工作台准备一份常规时段 DAY 美元股票买入开仓草案。它不自动请求预览或发送委托。已有记录时恢复历史，不自动新增。应用未增加任何可供模型确认或提交的工具。
 
+## 重连后列表中没有原单
+
+先点「只读查询最新状态」。收件箱显示「最新状态待核实」时，原回执里的成交与剩余量只代表上次观察。首次未查到的时间和上次回执时间以 UTC 显示。重开页面后，旧卡不能用于改价、撤单或替代。同账户同合约的防重检查继续有效。
+
+- 列表无匹配且已启用同账户单笔详情权限时，网关只按已保存的订单编号读一次详情。返回的状态仅供交叉核实。读取失败、身份不匹配及未授权时保留未知。成功查回完整同单快照后才重新评估操作。
+- [IBKR 单笔接口说明](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/order-monitoring/order-status)列出了先前会话的订单没有留存缓存时可能出现 503 的情况。不能从 503 判断原单是已撤还是已成交，也不能推断根本没有提交。
+- 若只要复查一笔本机历史和近期成交，请参照[原单只读复查](ibkr-paper-local.md)。该工具不写工作台状态。要更新收件箱，仍应在原单上执行只读查单。无法核对时，保留历史并通过 IBKR 查询原委托。
+
 ## 未激活时如何核对
 
 1. 若提交后显示「结果未知」，请留在收件箱查原单。收到订单编号或有剩余数量，都无法单独证明订单已经挂出。若网关断开，重新登录原模拟账户，重开工作台后仍然只查原单。
@@ -46,5 +54,5 @@ NODE_EXTRA_CA_CERTS=/path/to/verified-local-gateway.pem npm run ibkr:orders -- -
 - [IBKR 委托列表](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/order-monitoring/live-orders)说明强制清理缓存可能先返回空数组。查单和预览前的挂单核查在首次为空时按限速规则再做一次非强制读取。两次为空仍不推定原单已失败或已取消。冲突的账户标识、编号、引用或数量不作为本单回执。
 - [修改订单](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/orders/modify-order)需要原订单身份。用[委托状态](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/order-monitoring/order-status)和列表相互核验。原价仅采用匹配订单的结构化限价，不从自然语言描述、成交均价或市场报价推断。缺少明确可编辑性、委托归属或限价则停止。
 - [撤单接口](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/orders/cancel-order)返回的请求确认进入待核验状态。撤单请求出错、账户或编号不匹配时保留原委托及资金占用，进入待查状态。最终结果以独立的券商回执和数量核对为准。
-- [自动化浏览器测试](../../scripts/ibkr-paper-orders.smoke.mjs)通过 `npm run check:ibkr-orders` 单独运行，需已构建前端和可用 Chrome。目标固定为进程内虚构网关，独立目录、合约和订单与外部环境隔离。窄屏从已备草案开始，分别核对提交、原单改价与撤单。桌面从空白工作台开始，先手动选择合约，另加一次独立的合成警告确认。两条流程都查同一订单、读回新价格、复核撤单终态并检查重启无重复。第三个场景由不明确的提交结果进入未激活，检查有效期差异、禁止改撤、两次查单和重开工作台。该脚本不接受真实网关地址或用户账户。
+- [自动化浏览器测试](../../scripts/ibkr-paper-orders.smoke.mjs)通过 `npm run check:ibkr-orders` 单独运行，需已构建前端和可用 Chrome。目标固定为进程内虚构网关，独立目录、合约和订单与外部环境隔离。窄屏从已备草案开始，分别核对提交、原单改价与撤单。桌面从空白工作台开始，先手动选择合约，另加一次独立的合成警告确认。两条流程都查同一订单、读回新价格、复核撤单终态并检查重启无重复。第三个场景从提交结果未知进入未激活，检查有效期差异和禁止改撤。随后模拟断线重连、列表为空、详情 503、切换页面仍保留提示，以及再次匹配原单后移除提示。重开工作台不新建订单。该脚本不接受真实网关地址或用户账户。
 - 外部 PAPER 已有本人操作后查回同一未激活原单的局部证据。自动化订单验证使用合成数据。实际有效挂单、改价后新限价、撤单终态、非空成交、结算、复杂订单、策略预算及完整对账仍需独立证据。未据此更改任一原始要求的状态。

@@ -956,3 +956,47 @@ test('an expired card can be closed without extending the preview, never confirm
   assert.equal(stored.approval, null);
   assert.equal(f.state.writes.length, 0);
 });
+
+test('IBKR reconnect: the persisted inbox rejects cancel and replacement actions after a lost working order', async (t) => {
+  const f = await fixture(t);
+  const accepted = (await f.confirm(await f.challenge(await f.ready()))).data;
+  const listed = {
+    account: 'DU1',
+    orderId: '101',
+    conid: fields.conid,
+    side: 'BUY',
+    totalSize: 2,
+    status: 'Submitted',
+    filledQuantity: 0,
+    remainingQuantity: 2,
+  };
+  f.state.orders = [listed];
+  const refresh = () => f.request('/api/orders/' + accepted.id + '/refresh', {});
+  const observed = (await refresh()).data;
+  assert.equal(observed.state.kind, 'ACKNOWLEDGED');
+  const challenge = await f.challenge(observed, 'CANCEL');
+  f.state.orders = [];
+  const missing = (await refresh()).data;
+  assert.equal(missing.state.kind, 'UNMATCHED');
+  assert.deepEqual(missing.receipt, observed.receipt);
+  assert.equal(f.trades.get(accepted.id).reconciliation, 'NOT_FOUND_NOT_PROOF_OF_FAILURE');
+  assert.equal(f.store.require('tradeIntent', accepted.id).lookupGap.detail.kind, 'NOT_REQUESTED');
+  assert.notEqual((await f.confirm(challenge)).status, 200);
+  for (const [path, body] of [
+    ['/api/human/order-drafts/' + accepted.id + '/challenge', { action: 'CANCEL' }],
+    [
+      '/api/human/orders/' + accepted.id + '/replacement/plan',
+      { targetTotalQuantity: 2, limitPrice: '95' },
+    ],
+  ]) {
+    assert.equal((await f.request(path, { ...body, revision: missing.revision })).status, 409);
+  }
+  assert.equal((await refresh()).data.revision, missing.revision);
+  f.state.orders = [listed];
+  const restored = (await refresh()).data;
+  assert.equal(restored.state.kind, 'ACKNOWLEDGED');
+  assert.equal(restored.reconciliation, undefined);
+  assert.equal(restored.lookupGap, undefined);
+  assert.equal(f.state.writes.length, 1);
+  assert.equal(f.state.cancels, 0);
+});

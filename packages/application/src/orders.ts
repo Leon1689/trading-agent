@@ -36,6 +36,7 @@ import {
   OrderFieldsSchema,
   OrderIdSchema,
   OrderListSchema,
+  MissingOrderObservationSchema,
   UpsertOrderSchema,
   VersionedOrderSchema,
 } from '../../contracts/src/orders.ts';
@@ -207,6 +208,12 @@ export class OrderApplication {
     const { approval: _approval, replyId: _replyId, ...safe } = row;
     return {
       ...safe,
+      ...(row.lookupGap
+        ? {
+            reconciliation: 'NOT_FOUND_NOT_PROOF_OF_FAILURE',
+            message: '当前券商会话未找到。请在 IBKR 核对原单，避免重复提交。',
+          }
+        : {}),
       state: orderState(row),
       requiresHumanConfirmation: true,
       mode: 'IBKR_PAPER',
@@ -437,11 +444,11 @@ export class OrderApplication {
       '请先补齐所列订单参数。',
     );
     this.activeContract(row.fields);
-    this.checkInactiveOriginal(row);
+    this.checkUnresolvedOriginal(row);
     const preview = await this.dependencies.gateway.preview(row.fields, row.clientOrderId, signal);
     checkpoint(signal, guard);
     this.replacements.validate(row);
-    this.checkInactiveOriginal(row);
+    this.checkUnresolvedOriginal(row);
     return this.public(
       this.save(
         id,
@@ -469,7 +476,7 @@ export class OrderApplication {
       );
   }
   // A temporary gap in the broker's order list cannot clear a known inactive original.
-  private checkInactiveOriginal(row: OrderRecord): void {
+  private checkUnresolvedOriginal(row: OrderRecord): void {
     const { accountId, conid } = row.fields;
     if (!accountId || !conid) return;
     this.check(
@@ -480,16 +487,16 @@ export class OrderApplication {
             prior.id !== row.id &&
             prior.fields.accountId === accountId &&
             prior.fields.conid === conid &&
-            prior.receipt?.status === 'Inactive',
+            (prior.receipt?.status === 'Inactive' || !!prior.lookupGap),
         ),
       'POSITION_ORDER_CONFLICT',
-      '同一账户和合约存在未激活的原单，请先查单并核实结果。',
+      '同一账户和合约存在未激活或待核实的原单，请先查单。',
       409,
     );
   }
   fresh(row: OrderRecord): void {
     this.replacements.validate(row);
-    this.checkInactiveOriginal(row);
+    this.checkUnresolvedOriginal(row);
     this.check(
       row.expiresAt && Date.parse(row.expiresAt) > this.dependencies.now(),
       'PREVIEW_EXPIRED',
@@ -592,7 +599,7 @@ export class OrderApplication {
     const row = this.dependencies.repository.require(id);
     this.check(row.revision === revision, 'VERSION_CONFLICT', '订单已变化，请刷新。', 409);
     this.check(
-      canReview(orderState(row), action),
+      !row.lookupGap && canReview(orderState(row), action),
       'INTENT_STATE',
       '当前状态不能核对这个人工动作。',
       409,
@@ -962,19 +969,53 @@ export class OrderApplication {
       409,
     );
     this.check(canRefresh(state), 'INTENT_STATE', '该状态尚无可查的已提交订单。', 409);
-    const receipt = await this.dependencies.gateway.find(
+    const lookup = await this.dependencies.gateway.find(
       row.fields,
       row.clientOrderId,
       row.brokerOrderId,
       signal,
     );
     checkpoint(signal, guard);
-    if (!receipt)
+    if (!lookup || 'lookupMiss' in lookup) {
+      const gap = MissingOrderObservationSchema.safeParse(
+        lookup ?? { lookupMiss: { kind: 'NOT_REQUESTED' } },
+      );
+      this.check(gap.success, 'IBKR_RECONCILIATION', '原单查回结果无效。', 502);
+      const detail = gap.data.lookupMiss;
+      const effective = state.kind === 'AWAITING_HUMAN' ? state.previous : state;
+      let saved = row;
+      // Preserve the record and any observed fills. Invalidate an older human card.
+      // Do not create a stream of duplicate local revisions for an unchanged lookup.
+      if (
+        row.brokerOrderId &&
+        ['ACKNOWLEDGED', 'PARTIALLY_FILLED', 'INACTIVE', 'UNMATCHED', 'CANCEL_PENDING'].includes(
+          effective.kind,
+        ) &&
+        (row.approval ||
+          !row.lookupGap ||
+          this.dependencies.hash(row.lookupGap.detail) !== this.dependencies.hash(detail))
+      ) {
+        saved = this.dependencies.repository.save(
+          id,
+          {
+            ...row,
+            approval: null,
+            lookupGap: {
+              since: row.lookupGap?.since ?? new Date(this.dependencies.now()).toISOString(),
+              detail,
+            },
+          },
+          row.revision,
+          diagnostics,
+        );
+      }
       return {
-        ...this.public(row),
+        ...this.public(saved),
         reconciliation: 'NOT_FOUND_NOT_PROOF_OF_FAILURE',
-        message: '当前券商会话未找到。不能据此断言失败或重新提交；请在IBKR核对。',
+        message: '当前券商会话未找到。请在 IBKR 核对原单，避免重复提交。',
       };
+    }
+    const receipt = lookup;
     this.check(
       typeof receipt.orderId === 'string' && receipt.orderId.trim().length > 0,
       'IBKR_RECONCILIATION',
@@ -999,6 +1040,15 @@ export class OrderApplication {
       '回执累计成交量减少或丢失；保留已知成交与占用，请人工核对更正来源。',
       502,
     );
+    if (row.lookupGap)
+      this.check(
+        receipt.snapshot === true &&
+          receipt.filledQuantity != null &&
+          receipt.remainingQuantity != null,
+        'INTENT_STATE',
+        '须先取得完整的同单回执。',
+        409,
+      );
     const next = this.transition(row, {
       type: 'OBSERVE',
       receipt,
@@ -1006,6 +1056,7 @@ export class OrderApplication {
       assetClass: row.fields.assetClass,
     });
     if (
+      !row.lookupGap &&
       row.status === legacyOrderStatus(next) &&
       row.brokerOrderId === receipt.orderId &&
       receiptFingerprintPayload(row.receipt) === receiptFingerprintPayload(receipt)
@@ -1016,6 +1067,7 @@ export class OrderApplication {
         id,
         {
           ...row,
+          ...(row.lookupGap ? { lookupGap: undefined } : {}),
           brokerOrderId: receipt.orderId,
           receipt,
           approval: null,

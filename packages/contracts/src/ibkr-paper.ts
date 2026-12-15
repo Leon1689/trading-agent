@@ -4,7 +4,7 @@ import {
   UniqueSessionAccountsSchema,
   IbkrPaperAccountIdSchema,
 } from './account-id.ts';
-import { OrderFieldsSchema } from './orders.ts';
+import { OrderFieldsSchema, LookupStatusSchema } from './orders.ts';
 const number = z.number().finite();
 const scalar = z.union([z.string().max(4000), number]);
 const conid = z.union([z.number().int().positive().safe(), z.string().regex(/^[1-9]\d{0,14}$/)]);
@@ -137,6 +137,13 @@ export const PaperInactiveDetailSchema = z.object({
   currency: z.literal('USD'),
   cannot_cancel_order: z.boolean().nullish(),
   order_status_description: z.string().max(1000).nullish(),
+});
+export const PaperSeparateStatusSchema = PaperInactiveDetailSchema.extend({
+  order_status: LookupStatusSchema,
+  order_ref: ClientOrderIdSchema.nullish(),
+  accountId: PaperAccountSchema.nullish(),
+  acctId: PaperAccountSchema.nullish(),
+  acct: PaperAccountSchema.nullish(),
 });
 export const PaperQuotesSchema = z.array(
   z.object({

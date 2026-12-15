@@ -1,6 +1,8 @@
 # trading agent architecture
 
-2026-12-15 · design v230 · S274. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-15 · design v231 · S275. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+
+S275 separates a missing list match from the last known receipt across reconnects. The order service retains prior fills and invalidates stale reviews. A new complete snapshot can restore a working state. The [one-shot reader](validation/ibkr-paper-local.md) opens private local history read-only, verifies one selected PAPER account across queries and creates no order server.
 
 S274 gives inactive orders a separate, refreshable state. The broker adapter keeps the list observation when optional order details are missing or inconsistent. The application checks unresolved orders in the same account and contract before accepting another preview or review. The inbox and chat show the observed quantities. Only a new consistent snapshot can restore working-order actions.
 
