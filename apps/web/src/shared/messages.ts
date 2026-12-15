@@ -1,5 +1,16 @@
 /** Reviewed UI copy. Dynamic account, numeric, document and model content stays unchanged. */
 export const messages = {
+  'IBKR 预览提示': { en: 'IBKR preview notice', 'zh-TW': 'IBKR 預覽提示' },
+  '预览接收时间 {time}': { en: 'Preview received {time}', 'zh-TW': '預覽接收時間 {time}' },
+  '最新成交价 {last} · 行情标识 {flag}': {
+    en: 'Last price {last} · Market data flag {flag}',
+    'zh-TW': '最新成交價 {last} · 行情標識 {flag}',
+  },
+  '报价信息不完整。限价是订单条件，不能据此判断当前市价。': {
+    en: 'The quote is incomplete. The order limit does not establish the current market price.',
+    'zh-TW': '報價資訊不完整。限價是訂單條件，不能據此判斷目前市價。',
+  },
+
   '本轮订单记录 ·': { en: 'Order records this turn ·', 'zh-TW': '本輪訂單記錄 ·' },
   '这是当时的查单结果。刷新页面只恢复历史记录，不会重新查询或提交订单。': {
     en: 'These are the results at the time of the lookup. Reloading only restores history. It cannot refresh or submit an order.',

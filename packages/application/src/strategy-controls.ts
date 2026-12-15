@@ -1,3 +1,4 @@
+import { isIbkrPaperAccountId } from '../../contracts/src/account-id.ts';
 import { DiagnosticIdSchema } from '../../contracts/src/task-diagnostics.ts';
 import { RunDiagnosticsSchema } from '../../contracts/src/run-diagnostics.ts';
 import { createRunDiagnostics } from '../../domain/src/run-diagnostics.ts';
@@ -171,7 +172,7 @@ export function createStrategyControls(
       access(context, ['trade']);
       check(
         input.accountId &&
-          /^DU\d{1,18}$/.test(input.accountId) &&
+          isIbkrPaperAccountId(input.accountId) &&
           dependencies.isPaperAccountAllowed(input.accountId) &&
           dependencies.createDraft,
         'PAPER_EXECUTION_DENIED',

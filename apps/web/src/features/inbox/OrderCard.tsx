@@ -194,6 +194,10 @@ export function OrderCard({
   const whatIf = document(document(viewed.preview).whatIf);
   const amount = document(whatIf.amount);
   const quote = documents(document(viewed.preview).quote)[0];
+  const notice = typeof whatIf.warn === 'string' ? whatIf.warn.trim() : '';
+  const quoteIncomplete = [quote?.last, quote?.bid, quote?.ask, quote?.updated].some(
+    (v) => v == null || (typeof v === 'string' && !v.trim()),
+  );
   const expired = !!challenge && Date.parse(challenge.expiresAt) <= clock;
   async function perform(work: () => Promise<unknown>, reload = true): Promise<void> {
     const startedFor = currentBinding.current;
@@ -336,11 +340,35 @@ export function OrderCard({
         })}
         <br />
         {t('报价时点 {at} · 买价 {bid} / 卖价 {ask}', {
-          at: localizedDisplay(quote?.updated ?? document(viewed.preview).receivedAt, t),
+          at: localizedDisplay(quote?.updated, t),
           bid: localizedDisplay(quote?.bid, t),
           ask: localizedDisplay(quote?.ask, t),
         })}
+        {viewed.preview != null && (
+          <>
+            <br />
+            {t('最新成交价 {last} · 行情标识 {flag}', {
+              last: localizedDisplay(quote?.last, t),
+              flag: localizedDisplay(quote?.marketDataAvailability, t),
+            })}
+            <br />
+            {t('预览接收时间 {time}', {
+              time: localizedDisplay(document(viewed.preview).receivedAt, t),
+            })}
+          </>
+        )}
       </p>
+      {viewed.preview != null && quoteIncomplete && (
+        <p className="notice">{t('报价信息不完整。限价是订单条件，不能据此判断当前市价。')}</p>
+      )}
+      {notice && (
+        <section className="notice" role="status" aria-label={t('IBKR 预览提示')}>
+          <strong>{t('IBKR 预览提示')}</strong>
+          <p className="ibkr-preview-notice" dir="auto">
+            {notice}
+          </p>
+        </section>
+      )}
       {viewed.lastEdit && (
         <section aria-label={t('最近保存的草案差异')}>
           <h4>{t('最近保存的字段修改')}</h4>

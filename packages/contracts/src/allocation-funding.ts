@@ -1,7 +1,8 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { z } from 'zod';
 import { AllocationDraftInputSchema } from './strategy-allocation.ts';
 const id = z.string().min(1).max(160);
-const account = z.string().regex(/^DU\d{1,18}$/);
+const account = IbkrPaperAccountIdSchema;
 const revision = z.number().int().positive().safe();
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const time = z.iso.datetime({ offset: true });

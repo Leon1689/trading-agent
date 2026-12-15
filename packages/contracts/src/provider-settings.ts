@@ -1,3 +1,4 @@
+import { isIbkrPaperAccountId } from './account-id.ts';
 import { AlphaAccessSchema } from './alpha-source.ts';
 import { RockflowSettingsSchema } from './rockflow-read.ts';
 import { WebullAccountIdSchema, WebullEnvironmentSchema } from './webull-read.ts';
@@ -62,6 +63,7 @@ export const ProviderSettingsSchema = z.strictObject({
     .optional(),
   ibkr: z
     .strictObject({
+      paperOnly: z.boolean().optional(),
       baseUrl: ReadTransportSettingsSchema.shape.ibkrBaseUrl
         .unwrap()
         .transform((value) => new URL(value).href.replace(/\/$/, '')),
@@ -71,6 +73,11 @@ export const ProviderSettingsSchema = z.strictObject({
         .max(10000)
         .transform((ids) => [...new Set(ids)]),
     })
+    .refine(
+      (cfg) =>
+        !cfg.paperOnly || (cfg.accountIds.length === 1 && isIbkrPaperAccountId(cfg.accountIds[0])),
+      'PAPER-only reads require exactly one whitelisted simulated account',
+    )
     .optional(),
   rockflow: RockflowSettingsSchema.optional(),
   moomoo: z

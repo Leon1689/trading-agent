@@ -2226,3 +2226,9 @@ th {
   max-height: 12rem;
   overflow: auto;
 }
+
+.ibkr-preview-notice {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0.4rem 0 0;
+}

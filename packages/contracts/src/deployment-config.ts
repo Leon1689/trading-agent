@@ -1,3 +1,4 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { z } from 'zod';
 import { ConversionLimitsSchema } from './conversion-policy.ts';
 import { PushConfigurationSchema } from './notification-push.ts';
@@ -34,14 +35,14 @@ export const IbkrPaperConfigurationSchema = z
     allowInsecureLocal: z.boolean().optional(),
     conversionLimits: ConversionLimitsSchema.optional(),
     amendmentAccountIds: z
-      .array(z.string().regex(/^DU\d{1,18}$/))
+      .array(IbkrPaperAccountIdSchema)
       .max(10000)
       .refine((ids) => new Set(ids).size === ids.length)
       .optional(),
     baseUrl: loopback.transform((value) => new URL(value).href.replace(/\/$/, '')),
     environment: z.literal('PAPER'),
     accountIds: z
-      .array(z.string().regex(/^DU\d{1,18}$/))
+      .array(IbkrPaperAccountIdSchema)
       .min(1)
       .transform((values) => [...new Set(values)]),
   })

@@ -1,7 +1,8 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { z } from 'zod';
 import { AccessScopesSchema } from './access-scopes.ts';
 const id = z.string().trim().min(1).max(160);
-const du = z.string().regex(/^DU\d{1,18}$/);
+const du = IbkrPaperAccountIdSchema;
 const account = z.strictObject({ allowedScopes: AccessScopesSchema, accountId: du });
 const time = z.iso.datetime({ offset: true });
 const number = z.number().int().positive().safe();

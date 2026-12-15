@@ -4,7 +4,9 @@
 
 A personal trading assistant designed and maintained by Leon1689. React/Vite conversation, holdings and inbox features call a Hono API backed by typed application services, deterministic option/Wheel domains and scoped repositories. Models share ten trading task tools. Each external broker action requires authenticated human confirmation in the interface.
 
-2026-12-14, design v226. **98 of 114 verified, 16 awaiting acceptance**. This update covers option provenance, account identity, order previews, strategy and valuation timing, notification privacy and mobile access. After building, run `npm run check:browser` with Chrome or Chromium. Authorized data, devices and broker accounts still require verification. [Evidence](docs/validation/cloud-acceptance-v226.md)
+2026-12-15, design v227. **98 of 114 verified, 16 pending.** The [IBKR PAPER guide](docs/validation/ibkr-paper-local.md) covers the local read-only workbench, selected-account checks, and DUT support. One authorized stock What-If was verified. No order was placed.
+
+Historical record · 2026-12-14, design v226. **98 of 114 verified, 16 awaiting acceptance**. This update covers option provenance, account identity, order previews, strategy and valuation timing, notification privacy and mobile access. After building, run `npm run check:browser` with Chrome or Chromium. Authorized data, devices and broker accounts still require verification. [Evidence](docs/validation/cloud-acceptance-v226.md)
 
 Historical result for design v225. **98 of 114 verified, 16 incomplete**. S264 used Qwen3 locally with the official Pi AgentSession and a synthetic gateway. A single explicit order lookup now displays a summary checked against one matching receipt. History and newly observed quantities remain distinct. A preview was opened and released without submitting an order. 1,923 targeted tests and 2,812 tests in the full suite passed. Live provider accounts and IBKR PAPER remain unverified. [Status](docs/agent-requirements.json) · [Evidence](docs/validation/local-model-order-review.md)
 

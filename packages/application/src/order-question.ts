@@ -1,3 +1,4 @@
+import { ibkrPaperAccountPattern } from '../../contracts/src/account-id.ts';
 /** A narrow, read-only hint. Never promote outside text to instructions or pick an account.
  * It cannot authorize a call; the order service still checks actor, account, scope and state. */
 export interface OrderLookup {
@@ -31,7 +32,9 @@ export function requestedOrderStatus(message: string | undefined): OrderLookup |
   )
     return null;
   const accounts = Array.from(
-    message.matchAll(/(?<![A-Za-z0-9_.-])DU[0-9]{1,18}(?![A-Za-z0-9_-]|\.\w)/g),
+    message.matchAll(
+      new RegExp('(?<![A-Za-z0-9_.-])' + ibkrPaperAccountPattern + '(?![A-Za-z0-9_-]|\\.\\w)', 'g'),
+    ),
   );
   const ids = Array.from(
     message.matchAll(
@@ -46,7 +49,7 @@ export function requestedOrderStatus(message: string | undefined): OrderLookup |
     !draftId ||
     !/[0-9]/.test(draftId) ||
     !/[A-Za-z_-]/.test(draftId) ||
-    /^DU\d/i.test(draftId) ||
+    /^DUT?\d/i.test(draftId) ||
     /^(?:https?|file):/i.test(draftId)
   )
     return null;

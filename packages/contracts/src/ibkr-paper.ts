@@ -1,10 +1,14 @@
 import { z } from 'zod';
-import { accountIdSchema, UniqueSessionAccountsSchema } from './account-id.ts';
+import {
+  accountIdSchema,
+  UniqueSessionAccountsSchema,
+  IbkrPaperAccountIdSchema,
+} from './account-id.ts';
 import { OrderFieldsSchema } from './orders.ts';
 const number = z.number().finite();
 const scalar = z.union([z.string().max(4000), number]);
 const conid = z.union([z.number().int().positive().safe(), z.string().regex(/^[1-9]\d{0,14}$/)]);
-export const PaperAccountSchema = z.string().regex(/^DU\d{1,18}$/);
+export const PaperAccountSchema = IbkrPaperAccountIdSchema;
 export const PaperOrderIdSchema = z
   .union([z.string().regex(/^\d{1,30}$/), z.number().int().nonnegative().safe()])
   .transform(String);
@@ -74,15 +78,18 @@ export const PaperOptionsResultSchema = z.array(
     tradingClass: z.string().optional(),
   }),
 );
-export const PaperInstrumentSchema = z.object({
-  con_id: conid,
-  symbol: z.string(),
-  currency: z.string(),
-  instrument_type: z.string(),
-  local_symbol: z.string().optional(),
-  multiplier: scalar.optional(),
-  company_name: z.string().optional(),
-});
+export const PaperInstrumentSchema = z
+  .object({
+    con_id: conid,
+    symbol: z.string(),
+    currency: z.string(),
+    instrument_type: z.string(),
+    local_symbol: z.string().optional(),
+    // IBKR explicitly reports null for some stock contracts. Never use it as an option multiplier.
+    multiplier: scalar.nullish(),
+    company_name: z.string().optional(),
+  })
+  .refine((instrument) => instrument.multiplier !== null || instrument.instrument_type === 'STK');
 export const PaperPortfolioAccountsSchema = z.array(
   z.object({ accountId: z.string().optional(), id: z.string().optional() }),
 );

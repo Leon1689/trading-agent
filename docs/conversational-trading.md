@@ -1,5 +1,7 @@
 # Conversational trading and IBKR paper execution
 
+2026-12-15 · v227 · [IBKR 本机联调](validation/ibkr-paper-local.md)已验证单一 PAPER 的只读连接及一次股票 What-If。DU 系列现同时支持原有数字格式和 DUT 加六位数字。预览提示与订单提交后的券商警告分别显示，缺失的报价时点不使用预览接收时间代替。实际提交、成交回报和对账仍待本人操作。
+
 Application 3.4.0. The paper adapter supports structured trade preparation and human-confirmed actions. Model and Gateway connections require local configuration. Protocol tests use controlled responses rather than live brokerage access.
 
 ## 单笔查单与历史回放（S264）

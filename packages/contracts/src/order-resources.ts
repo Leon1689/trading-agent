@@ -1,8 +1,9 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { z } from 'zod';
 import { WheelCollateralViewSchema, WheelCollateralBindingSchema } from './wheel-collateral.ts';
 
 export const OrderResourceReviewSchema = z.strictObject({
-  accountId: z.string().regex(/^DU\d{1,18}$/),
+  accountId: IbkrPaperAccountIdSchema,
   checkedAt: z.iso.datetime(),
   snapshot: WheelCollateralBindingSchema.optional(),
   otherSubmittedOrders: z.number().int().min(0).max(20000),
@@ -22,7 +23,7 @@ export const WheelOrderResourceLinksSchema = z
 export const WheelOrderResourcesSchema = z.strictObject({
   id: z.string().min(1).max(200),
   revision: z.number().int().min(1),
-  accountId: z.string().regex(/^DU\d{1,18}$/),
+  accountId: IbkrPaperAccountIdSchema,
   scope: z.literal('LOCAL_ORDER_RECORDS'),
   collateral: WheelCollateralViewSchema.optional(),
   items: z

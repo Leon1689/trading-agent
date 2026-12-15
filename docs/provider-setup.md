@@ -1,5 +1,9 @@
 # 数据源接入参考
 
+## IBKR 单一模拟账户复核（v227）
+
+[IBKR 本地运行与验证](validation/ibkr-paper-local.md)给出检测、只读工作台和证书设置。新增 `providers.ibkr.paperOnly` 仅在显式开启时要求一个已配置的模拟账户，并在每次读取时复核会话身份。下方通用例子仍按既有方式配置，5000 需换成实际网关端口。
+
 本文说明应用的只读数据源。普通查询使用白名单内的 HTTP GET。[RockFlow 限定只读桥](validation/rockflow-read-bridge.md)对[官方 MCP](https://rockflow.ai/zh-Hans/mcp)主机使用专用 POST，局限于握手、目录校验和固定查询。配置仅从本机应用读取，聊天参数不能改变主机、凭据或账户范围。使用每种数据都需要相应的本次访问许可。只读接入不授予下单、撤单、换汇及账户切换权限。
 
 ## 美股历史期权链

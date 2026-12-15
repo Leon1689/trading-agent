@@ -1,3 +1,4 @@
+import { isIbkrPaperAccountId } from '../../../../../packages/contracts/src/account-id.ts';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   OrderStudyPageSchema,
@@ -41,7 +42,7 @@ export function OrderStudy({
     ['portfolio', 'compute', 'trade', 'researchWrite'].includes(s),
   );
   const access = { accountId: account, allowedScopes };
-  const valid = /^DU\d{1,18}$/.test(account);
+  const valid = isIbkrPaperAccountId(account);
   function choose(view: OrderStudyView | null, create = false): void {
     setSelected(view);
     setCreating(create);

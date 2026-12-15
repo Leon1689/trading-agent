@@ -1,3 +1,4 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import {
   AllocationCalendarSchema,
   AllocationAssetClassSchema,
@@ -32,7 +33,7 @@ const targets = z
   );
 export const AllocationConfigurationSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
-  accountId: z.string().regex(/^DU\d{1,18}$/),
+  accountId: IbkrPaperAccountIdSchema,
   environment: z.literal('PAPER'),
   currency: z.literal('USD'),
   capitalMinor: minor.refine((v) => v !== '0'),
@@ -81,7 +82,7 @@ export const AllocationOpenStockOrdersSchema = z.strictObject({
     .refine((rows) => new Set(rows.map((row) => row.orderId)).size === rows.length),
 });
 export const AllocationUnencumberedSnapshotSchema = z.strictObject({
-  accountId: z.string().regex(/^DU\d{1,18}$/),
+  accountId: IbkrPaperAccountIdSchema,
   currency: z.literal('USD'),
   asOf: time,
   source: z.string().trim().min(1).max(300),
@@ -179,7 +180,7 @@ export const AllocationReportSchema = z.strictObject({
   id,
   planId: id,
   planRevision: z.number().int().positive(),
-  accountId: z.string().regex(/^DU\d{1,18}$/),
+  accountId: IbkrPaperAccountIdSchema,
   createdAt: time,
   occurrenceAt: time.nullable(),
   status: z.enum(['REVIEW_REQUIRED', 'PAUSED', 'BLOCKED']),

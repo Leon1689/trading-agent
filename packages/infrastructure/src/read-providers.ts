@@ -1,3 +1,4 @@
+import { isIbkrPaperAccountId } from '../../contracts/src/account-id.ts';
 import { SessionAccountListSchema } from '../../contracts/src/account-activity.ts';
 import { createAlphaOptions } from './alpha-options.ts';
 import { createTaifexOptions } from './taifex-options.ts';
@@ -103,7 +104,7 @@ export function createProviders(
         !settings.ibkr ||
         settings.ibkr.baseUrl !== expectedBase ||
         !settings.ibkr.accountIds.includes(accountId) ||
-        !/^DU\d{1,18}$/.test(accountId)
+        !isIbkrPaperAccountId(accountId)
       )
         reject('ACCOUNT_SCOPE', 'IBKR read session is outside the configured scope', 403);
       const result = SessionAccountListSchema.safeParse(

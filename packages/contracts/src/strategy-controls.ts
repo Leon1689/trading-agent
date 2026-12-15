@@ -1,3 +1,4 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { RunDiagnosticsSchema } from './run-diagnostics.ts';
 import { z } from 'zod';
 import { RuleBacktestDataSchema } from './strategy-rules.ts';
@@ -27,10 +28,7 @@ export const StrategySnapshotInputSchema = z.strictObject({
 export const StrategyMonitorStartSchema = z.strictObject({
   strategyVersionId: id,
   mode: z.enum(['LOCAL_MONITOR', 'PAPER_DRAFT_ONLY']),
-  accountId: z
-    .string()
-    .regex(/^DU\d{1,18}$/)
-    .optional(),
+  accountId: IbkrPaperAccountIdSchema.optional(),
   intervalSeconds: z.number().int().min(30).max(86400),
   checkDelaySeconds: z.number().int().min(0).max(86400).optional(),
   startDate: date,

@@ -1,10 +1,11 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { z } from 'zod';
 import { ProtectionPolicySchema, ProtectionProofSchema } from './execution-protection.ts';
 const minor = z.string().regex(/^\d{1,24}$/);
 const computedMinor = z.string().regex(/^\d{1,40}$/);
 const symbol = z.string().regex(/^[A-Z][A-Z0-9.\-]{0,23}$/);
 export const ExecutionBudgetPolicySchema = z.strictObject({
-  accountId: z.string().regex(/^DU\d{1,18}$/),
+  accountId: IbkrPaperAccountIdSchema,
   currency: z.literal('USD'),
   status: z.enum(['ACTIVE', 'PAUSED']),
   protection: ProtectionPolicySchema.optional(),

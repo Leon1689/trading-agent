@@ -342,3 +342,53 @@ test('an unmatched inbox lookup separates previous receipt from the latest missi
     assert.ok(html.includes('Submitted'));
   }
 });
+
+test('PAPER preview displays escaped broker warnings and distinguishes the quote time from receipt time', () => {
+  for (const [language, header, received] of [
+    ['zh', 'IBKR 预览提示', '预览接收时间'],
+    ['en', 'IBKR preview notice', 'Preview received'],
+    ['zh-TW', 'IBKR 預覽提示', '預覽接收時間'],
+  ]) {
+    const renderPreview = (quote, warn) =>
+      render(
+        language,
+        h(OrderCard, {
+          client,
+          onChange: async () => assert.fail('automatic change'),
+          order: {
+            ...order,
+            fields: { ...fields, accountId: 'DUT000001' },
+            preview: {
+              receivedAt: order.preview.receivedAt,
+              quote: [quote],
+              whatIf: { amount: { commission: '1.00 USD' }, warn },
+            },
+          },
+        }),
+      );
+    const html = renderPreview({ conid: 1001 }, 'Review <script>test</script>');
+    for (const word of [
+      header,
+      received,
+      '1.00 USD',
+      'Review &lt;script&gt;test&lt;/script&gt;',
+      'DUT000001',
+    ])
+      assert.ok(html.includes(word), word);
+    assert.equal(html.split(order.preview.receivedAt).length, 2);
+    assert.doesNotMatch(html, /<script>|undefined|NaN/);
+    const complete = renderPreview(
+      {
+        updated: '2026-12-10T01:00:00Z',
+        last: '1.10',
+        ask: '1.11',
+        bid: '1.09',
+        marketDataAvailability: 'R',
+      },
+      '',
+    );
+    assert.ok(!complete.includes(header));
+    for (const value of ['2026-12-10T01:00:00Z', '1.10', '1.11', '1.09', order.preview.receivedAt])
+      assert.ok(complete.includes(value), value);
+  }
+});

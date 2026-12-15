@@ -1,3 +1,4 @@
+import { isIbkrPaperAccountId } from '../../../../../packages/contracts/src/account-id.ts';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -229,7 +230,7 @@ export function FundingTracking({
       onSaved();
     });
   }
-  if (!/^DU\d{1,18}$/.test(accountId) || selectionRevision < 1)
+  if (!isIbkrPaperAccountId(accountId) || selectionRevision < 1)
     return <p>{t('请先选择一个 DU 模拟账户。')}</p>;
   return (
     <section

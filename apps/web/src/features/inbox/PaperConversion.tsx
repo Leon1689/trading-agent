@@ -1,3 +1,4 @@
+import { isIbkrPaperAccountId } from '../../../../../packages/contracts/src/account-id.ts';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import type { ApiClient } from '../../shared/api.ts';
@@ -38,7 +39,7 @@ export function PaperConversion({ client, accountId, selectionRevision }: Props)
   const [checked, accept] = useState(false);
   const current = useRef<AbortController | null>(null);
   const pending = useRef<ConversionChallenge | null>(null);
-  const valid = /^DU\d{1,18}$/.test(accountId) && selectionRevision > 0;
+  const valid = isIbkrPaperAccountId(accountId) && selectionRevision > 0;
   const bound = {
     accountId,
     selectionRevision,

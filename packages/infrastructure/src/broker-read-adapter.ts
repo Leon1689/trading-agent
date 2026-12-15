@@ -50,6 +50,30 @@ export function createBrokerReadAdapter(
   ) => Promise<ProviderEnvelope>;
 } {
   const get = transport.get.bind(transport);
+  // Account shape alone never proves a paper session. Do not select or replace a session.
+  async function requirePaperSelection(expected: string, signal?: AbortSignal): Promise<void> {
+    let parsed;
+    try {
+      parsed = SessionAccountListSchema.safeParse(
+        await get('ibkr', '/iserver/accounts', {}, {}, signal),
+      );
+    } catch (error) {
+      if (error instanceof ProviderError && ['AUTH_REQUIRED', 'ACCESS_DENIED'].includes(error.code))
+        reject(
+          'IBKR_PAPER_SESSION_REQUIRED',
+          '请在本机网关登录并选中已配置的 IBKR 模拟账户。',
+          403,
+        );
+      throw error;
+    }
+    if (
+      !parsed.success ||
+      !parsed.data.isPaper ||
+      parsed.data.accounts.length !== 1 ||
+      parsed.data.selectedAccount !== expected
+    )
+      reject('IBKR_PAPER_SESSION_REQUIRED', '未能确认指定的 IBKR 模拟账户，已停止本次读取。', 403);
+  }
   async function broker(
     operation: string,
     args: ReadArguments,
@@ -62,6 +86,13 @@ export function createBrokerReadAdapter(
       if (!connection.accountIds.includes(id))
         reject('ACCOUNT_SCOPE', 'Account is outside the configured allowlist', 403);
     }
+    const paper = connection.paperOnly === true;
+    if (paper) {
+      const id = connection.accountIds[0];
+      if (!id || connection.accountIds.length !== 1)
+        reject('INVALID_CONFIG', 'PAPER-only reads require one configured account.');
+      await requirePaperSelection(id, signal);
+    }
     const list = BrokerAccountsSourceSchema.safeParse(
       await get('ibkr', '/portfolio/accounts', {}, {}, signal),
     );
@@ -70,6 +101,8 @@ export function createBrokerReadAdapter(
     const accounts = list.data.filter((account) =>
       connection.accountIds.includes(String(account.id ?? account.accountId)),
     );
+    if (paper && (accounts.length !== 1 || list.data.length !== 1))
+      reject('ACCOUNT_UNAVAILABLE', '当前账户列表未能唯一匹配已配置的 IBKR 模拟账户。', 403);
     if (operation === 'broker.accounts')
       return envelope(
         'ibkr',
@@ -150,7 +183,7 @@ export function createBrokerReadAdapter(
       const status = SessionAccountListSchema.safeParse(
         await get('ibkr', '/iserver/accounts', {}, {}, signal),
       );
-      if (status.success) {
+      if (status.success && (!paper || status.data.accounts.length === 1)) {
         const selected = status.data.selectedAccount === id;
         const listed = status.data.accounts.includes(id);
         brokerSession = {
@@ -168,6 +201,8 @@ export function createBrokerReadAdapter(
         throw error;
       missing.push('ibkr_session_unavailable:' + error.code);
     }
+    if (paper && (!brokerSession?.selected || brokerSession.isPaper !== true))
+      reject('IBKR_PAPER_SESSION_REQUIRED', '读取期间模拟会话已变化，已丢弃本次数据。', 403);
     let orders: ProviderJson[] | null = null;
     try {
       const response = upstreamObject(
@@ -214,6 +249,10 @@ export function createBrokerReadAdapter(
       if (!(error instanceof ProviderError) || ['ABORTED', 'TIMEOUT'].includes(error.code))
         throw error;
       missing.push(`executions_unavailable:${error.code}`);
+    }
+    if (paper) {
+      await requirePaperSelection(id, signal);
+      if (brokerSession) brokerSession.observedAt = new Date().toISOString();
     }
     const cash = Object.entries(ledger)
       .filter(([currency]) => currency !== 'BASE')

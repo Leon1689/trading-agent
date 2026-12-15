@@ -1,3 +1,4 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { AmendmentStateSchema } from './amendment-state.ts';
 import { WheelOrderResourceLinksSchema } from './order-resources.ts';
 import { z } from 'zod';
@@ -19,10 +20,7 @@ const day = z
   );
 export const HumanOrderActionSchema = z.enum(['SUBMIT', 'REPLY', 'DECLINE', 'CANCEL']);
 export const OrderFieldsSchema = z.strictObject({
-  accountId: z
-    .string()
-    .regex(/^DU\d{1,18}$/)
-    .optional(),
+  accountId: IbkrPaperAccountIdSchema.optional(),
   symbol: z
     .string()
     .regex(/^[A-Z][A-Z0-9.\-]{0,23}$/)

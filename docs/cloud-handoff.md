@@ -1,6 +1,10 @@
 # trading agent · 云端开发交接
 
-2026-12-14 更新，基于设计 `2026-12-14.v226`。**114 项中 98 项已验收，16 项未验收**。最初的 52 项中已有 36 项通过验收。非 BOBBY 的 G05、G08 优先。另有 14 项 BOBBY 功能已实现，仍缺完整验收。此页是交接快照，每次接手都从[需求矩阵](agent-requirements.json)复核。
+2026-12-15 更新，基于设计 `2026-12-15.v227`。**114 项中 98 项已验收，16 项未验收**。最初的 52 项中已有 36 项通过验收。非 BOBBY 的 G05、G08 优先。另有 14 项 BOBBY 功能已实现，仍缺完整验收。此页是交接快照，每次接手都从[需求矩阵](agent-requirements.json)复核。
+
+## S268 · 本阶段只推进 IBKR
+
+本机网关的个人会话不能从云端工作区直接使用。见 [IBKR 联调证据](validation/ibkr-paper-local.md)。只读账户、浏览器快照、DUT 识别和单次授权的股票 What-If 通过。没有提交订单。优先处理 IBKR 非空持仓、权限与获准回执核对，其他券商开发暂缓。所有既有验收条件与逐笔审批保持。不得为接续任务自动重发预览。
 
 ## S265 云端进展
 
@@ -8,7 +12,7 @@
 
 ## 新对话可以直接发送
 
-> 继续开发 trading agent。先读仓库根目录 AGENTS.md、agent.md、docs/cloud-handoff.md、docs/agent-design.md 和 docs/agent-requirements.json。核对工作分支、HEAD 和最新进度，先跑 npm run check:design。优先补齐非 BOBBY 的 G05、G08，随后按依赖处理其余未验收项。缺少授权的外部联调保持未验收，先做无需账户或设备的工作。全程使用隔离测试目录，保留本人逐笔确认和只读权限边界。不要读取个人密钥、接入实盘、发出订单或自行批准交易。收尾给出实际通过数、失败原因、剩余 ID 和证据。
+> 继续开发 trading agent。先读仓库根目录 AGENTS.md、agent.md、docs/cloud-handoff.md、docs/agent-design.md 和 docs/agent-requirements.json。核对工作分支、HEAD 和最新进度，先跑 npm run check:design。当前仅推进 IBKR，其他券商保持现状。G05、G08 按完整验收条件复核。缺少授权的外部联调保持未验收，先做无需账户或设备的工作。全程使用隔离测试目录，保留本人逐笔确认和只读权限边界。不要读取个人密钥、接入实盘、发出订单或自行批准交易。收尾给出实际通过数、失败原因、剩余 ID 和证据。
 
 ## 从干净的工作区开始
 

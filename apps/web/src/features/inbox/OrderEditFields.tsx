@@ -1,3 +1,4 @@
+import { ibkrPaperAccountPattern } from '../../../../../packages/contracts/src/account-id.ts';
 import { useI18n } from '../../shared/i18n.tsx';
 import type { ReactNode } from 'react';
 import type { Order } from '../../shared/models.ts';
@@ -8,7 +9,7 @@ export function OrderEditFields({ fields }: { fields: Order['fields'] }): ReactN
     <div className="form-grid">
       <label>
         {t('账户')}
-        <input name="accountId" defaultValue={fields.accountId} pattern="DU[0-9]+" />
+        <input name="accountId" defaultValue={fields.accountId} pattern={ibkrPaperAccountPattern} />
       </label>
       <label>
         {t('标的代码')}

@@ -74,6 +74,7 @@ export function createBrokerReadConnectionAdapter(input: {
           mode,
           configured,
           baseUrl: settings.ibkr?.baseUrl ?? null,
+          ...(settings.ibkr?.paperOnly ? { paperOnly: true } : {}),
           ...(settings.moomoo ? { moomoo: settings.moomoo } : {}),
           ...(settings.webull ? { webull: settings.webull } : {}),
           ...(settings.rockflow ? { rockflow: settings.rockflow } : {}),

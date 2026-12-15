@@ -1,3 +1,4 @@
+import { isIbkrPaperAccountId } from '../../contracts/src/account-id.ts';
 import { createTaskApplication } from './task-runtime.ts';
 import type { TaskRuntimeInput } from './task-runtime.ts';
 import type { TaskDraftAccess } from './task-capability-adapters.ts';
@@ -31,7 +32,7 @@ export function createTaskHost(input: TaskHostInput, bindings: TaskToolBindings)
         enabled: () => trades.enabled(),
         isPaperAccountAllowed: (accountId) =>
           trades.config?.execution?.mode === 'IBKR_PAPER' &&
-          /^DU\d{1,18}$/.test(accountId) &&
+          isIbkrPaperAccountId(accountId) &&
           trades.config.execution.ibkr?.accountIds?.includes(accountId) === true,
         get: (id) => trades.get(id),
         upsert: (value, context) => trades.upsert(value, context),

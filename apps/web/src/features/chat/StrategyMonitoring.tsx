@@ -1,3 +1,4 @@
+import { ibkrPaperAccountPattern } from '../../../../../packages/contracts/src/account-id.ts';
 import { MonitorPaperSession } from './MonitorPaperSession.tsx';
 import { useI18n } from '../../shared/i18n.tsx';
 import { UiInputError } from '../../shared/input-error.ts';
@@ -424,7 +425,7 @@ export function StrategyMonitoring({
             {mode === 'PAPER_DRAFT_ONLY' && (
               <label>
                 {t('独立获准的 DU 模拟账户')}
-                <input name="accountId" pattern="DU[0-9]+" required />
+                <input name="accountId" pattern={ibkrPaperAccountPattern} required />
               </label>
             )}
             <label>

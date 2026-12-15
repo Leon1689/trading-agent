@@ -1,3 +1,4 @@
+import { ibkrPaperAccountPattern } from '../../contracts/src/account-id.ts';
 import type { ConversionLimit } from '../../contracts/src/conversion-policy.ts';
 import { FxEnvelopeSchema } from '../../contracts/src/ibkr-conversion.ts';
 import { currencyUnits } from '../../domain/src/paper-conversion.ts';
@@ -18,6 +19,17 @@ interface RequestOptions {
   guard?: () => void;
   signal?: AbortSignal;
 }
+// All account-bearing routes use the same grammar as the frozen order and exact allowlist.
+const fundsPath = new RegExp('^/portfolio/(' + ibkrPaperAccountPattern + ')/(?:summary|ledger)$');
+const positionsPath = new RegExp(
+  '^/portfolio/(' + ibkrPaperAccountPattern + ')/positions/([0-9]{1,2})$',
+);
+const orderPath = new RegExp(
+  '^/iserver/account/(' + ibkrPaperAccountPattern + ')/orders(?:/whatif)?$',
+);
+const orderIdPath = new RegExp(
+  '^/iserver/account/(' + ibkrPaperAccountPattern + ')/order/([0-9]{1,30})$',
+);
 const querySchema = z.record(z.string(), z.union([z.string(), z.number().finite(), z.boolean()]));
 function validateRequest(
   method: string,
@@ -49,7 +61,7 @@ function validateRequest(
     conversions.some((p) => p.targets.some((t) => t === options.query?.currency))
   )
     keys = ['currency'];
-  const money = path.match(/^\/portfolio\/(DU\d{1,18})\/(?:summary|ledger)$/);
+  const money = path.match(fundsPath);
   if (
     money &&
     conversions.some((p) => p.accountId === money[1]) &&
@@ -59,7 +71,7 @@ function validateRequest(
   if (/^\/iserver\/contract\/[1-9]\d{0,14}\/info-and-rules$/.test(path)) keys = ['isBuy'];
   if (amendments.length && /^\/iserver\/account\/order\/status\/[1-9]\d{0,29}$/.test(path))
     keys = [];
-  const positions = path.match(/^\/portfolio\/(DU\d{1,18})\/positions\/(\d{1,2})$/);
+  const positions = path.match(positionsPath);
   if (positions) {
     assertTrading(
       accounts.includes(positions[1] ?? ''),
@@ -92,7 +104,7 @@ function validateRequest(
     '写入接口不接受查询参数。',
     403,
   );
-  const order = path.match(/^\/iserver\/account\/(DU\d{1,18})\/orders(?:\/whatif)?$/);
+  const order = path.match(orderPath);
   if (method === 'POST' && order) {
     assertTrading(
       accounts.includes(order[1] ?? ''),
@@ -128,12 +140,12 @@ function validateRequest(
     );
     return;
   }
-  const cancel = path.match(/^\/iserver\/account\/(DU\d{1,18})\/order\/\d{1,30}$/);
+  const cancel = path.match(orderIdPath);
   if (method === 'POST' && cancel && amendments.includes(cancel[1] ?? '')) {
     const parsed = AmendmentPayloadSchema.safeParse(options.body);
     assertTrading(
       accounts.includes(cancel[1] ?? '') &&
-        /^\/iserver\/account\/DU\d{1,18}\/order\/[1-9]\d{0,29}$/.test(path) &&
+        /^[1-9][0-9]{0,29}$/.test(cancel[2] ?? '') &&
         parsed.success &&
         parsed.data.acctId === cancel[1],
       'IBKR_ENDPOINT_DENIED',

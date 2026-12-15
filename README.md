@@ -4,7 +4,9 @@
 
 由 Leon1689 设计并维护的个人交易助手，将期权计算、Wheel策略账本、市场研究与IBKR模拟订单放在对话、持仓简报、收件箱三块界面中。React/Vite → Hono → TypeScript应用服务与领域模块；10个交易任务工具与原生基础能力分别管理，券商动作逐笔由人在界面确认。
 
-2026-12-14，设计 v226。**98/114 项已验收，16 项待验收**。本批修复跨页期权指标、账户归属、订单复核、策略资金时效、通知隐私和移动端访问问题。构建后可运行 `npm run check:browser`。真实订阅、设备和券商环境仍待验收。[矩阵](docs/agent-requirements.json) · [本批验证](docs/validation/cloud-acceptance-v226.md)
+2026-12-15，设计 v227。**98/114 项已验收，16 项待验收**。本阶段专注 [IBKR 模拟账户](docs/validation/ibkr-paper-local.md)，新增 `npm run ibkr:check`、`npm run ibkr:workbench` 和 DUT 账户兼容。已验证本机只读工作台和一次获准的股票 What-If，未提交订单。
+
+历史记录 · 2026-12-14，设计 v226。**98/114 项已验收，16 项待验收**。本批修复跨页期权指标、账户归属、订单复核、策略资金时效、通知隐私和移动端访问问题。构建后可运行 `npm run check:browser`。真实订阅、设备和券商环境仍待验收。[矩阵](docs/agent-requirements.json) · [本批验证](docs/validation/cloud-acceptance-v226.md)
 
 历史记录，设计 v225。**98/114 项完整验收，16 项未完整验收**。S264 补验 G05、F32 和 F57。真实本地模型在合成账户下完成拟单与查单。单笔查询按回执显示成交单位，查无匹配时区分历史与未知。新增 43 项，专项 1,923 项和全量 2,812 项通过。仍待真实券商联调。 [矩阵](docs/agent-requirements.json) · [本批证据](docs/validation/local-model-order-review.md)
 
@@ -201,7 +203,7 @@ npm start -- --home "$HOME/.local/share/trading-agent" --port 3100
 | `LOCAL_PAPER` | 本地模拟订单簿 | 人工记录模拟成交，不连接券商撮合 |
 | `IBKR_PAPER` | IBKR 券商模拟账户 | 仅允许指定 DU 账户，每次提交与警告回复都需人工确认 |
 
-真实资金账户、FX、托管跟单和复杂多腿执行尚未提供。IBKR 适配器已实现协议流程，测试使用合成响应；真实模型、账户、行情订阅需自行配置和验收。配置方法见[数据源](docs/provider-setup.md)和[对话交易](docs/conversational-trading.md)。
+真实资金账户、FX、托管跟单和复杂多腿执行尚未提供。已验证一个 IBKR 模拟账户的只读连接和一次预览。成交、换汇、订阅及其余外部行为仍待逐项验收。配置方法见[数据源](docs/provider-setup.md)和[对话交易](docs/conversational-trading.md)。
 
 ## 使用交易助手
 

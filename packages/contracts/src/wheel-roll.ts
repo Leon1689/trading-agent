@@ -1,3 +1,4 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { z } from 'zod';
 import { OrderFieldsSchema } from './orders.ts';
 
@@ -6,7 +7,7 @@ const revision = z.number().int().positive();
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const cents = z.string().regex(/^(?:0|[1-9]\d{0,17})$/);
 const amount = z.string().regex(/^-?(?:0|[1-9]\d{0,29})$/);
-export const RollAccountSchema = z.string().regex(/^DU\d{1,18}$/);
+export const RollAccountSchema = IbkrPaperAccountIdSchema;
 export const WheelRollCreateSchema = z.strictObject({
   accountId: RollAccountSchema,
   closeOrderId: id,

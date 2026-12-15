@@ -1,8 +1,9 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { z } from 'zod';
 const unsigned = z.string().regex(/^(?:0|[1-9]\d{0,23})$/);
 const positive = unsigned.refine((x) => x !== '0');
 const amount = z.string().regex(/^-?(?:0|[1-9]\d{0,40})$/);
-const id = z.string().regex(/^DU\d{1,18}$/);
+const id = IbkrPaperAccountIdSchema;
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const stamp = z.iso.datetime({ offset: true });
 const revision = z.number().int().positive();

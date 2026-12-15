@@ -1,3 +1,4 @@
+import { isIbkrPaperAccountId } from '../../../../../packages/contracts/src/account-id.ts';
 import { useRef, useEffect, useState, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import type { Order } from '../../shared/models.ts';
@@ -102,7 +103,7 @@ export function PaperAmendment({
     v.selectionRevision === selectionRevision;
   const valid =
     !!accountId &&
-    /^DU\d{1,18}$/.test(accountId) &&
+    isIbkrPaperAccountId(accountId) &&
     selectionRevision > 0 &&
     order.mode === 'IBKR_PAPER';
   if (!valid || !original || (!order.amendment && order.status !== 'ACKNOWLEDGED')) return null;

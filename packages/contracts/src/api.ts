@@ -1,3 +1,4 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { ChatContextFields } from './chat-context.ts';
 import { pageInteger } from './http-parameters.ts';
 import { AccessScopeSchema, AccessScopesSchema } from './access-scopes.ts';
@@ -78,10 +79,7 @@ const price = z
   .regex(/^\d{1,8}(\.\d{1,4})?$/)
   .refine((value) => Number(value) > 0);
 export const OrderFieldsSchema = z.strictObject({
-  accountId: z
-    .string()
-    .regex(/^DU\d{1,18}$/)
-    .optional(),
+  accountId: IbkrPaperAccountIdSchema.optional(),
   symbol: z
     .string()
     .regex(/^[A-Za-z][A-Za-z0-9.-]{0,23}$/)

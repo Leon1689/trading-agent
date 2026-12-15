@@ -1,10 +1,11 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { z } from 'zod';
 export const FxTargetSchema = z.enum(['EUR', 'GBP', 'AUD', 'NZD']);
 export const FxMinorSchema = z.string().regex(/^(?:0|[1-9]\d{0,12})$/);
 export const FxDebitSchema = z.string().regex(/^[1-9]\d{0,12}$/);
 export const ConversionLimitSchema = z
   .strictObject({
-    accountId: z.string().regex(/^DU\d{1,18}$/),
+    accountId: IbkrPaperAccountIdSchema,
     source: z.literal('USD'),
     targets: z
       .array(FxTargetSchema)

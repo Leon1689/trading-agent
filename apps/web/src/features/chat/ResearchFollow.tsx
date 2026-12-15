@@ -1,3 +1,4 @@
+import { isIbkrPaperAccountId } from '../../../../../packages/contracts/src/account-id.ts';
 import { useI18n } from '../../shared/i18n.tsx';
 import { UiInputError } from '../../shared/input-error.ts';
 import type { MessageKey } from '../../shared/messages.ts';
@@ -346,7 +347,7 @@ function Workspace({
                         <td>
                           <button
                             type="button"
-                            disabled={busy || !trade || !/^DU\d{1,18}$/.test(account)}
+                            disabled={busy || !trade || !isIbkrPaperAccountId(account)}
                             onClick={() => {
                               void perform(async (signal) => {
                                 const value = await client.write(

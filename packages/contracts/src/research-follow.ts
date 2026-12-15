@@ -1,3 +1,4 @@
+import { IbkrPaperAccountIdSchema } from './account-id.ts';
 import { AccessScopesSchema as scopes } from './access-scopes.ts';
 import { z } from 'zod';
 import {
@@ -75,7 +76,7 @@ export const ResearchFollowDraftSchema = z.strictObject({
   id,
   revision: z.number().int().positive(),
   symbol,
-  accountId: z.string().regex(/^DU\d{1,18}$/),
+  accountId: IbkrPaperAccountIdSchema,
   reviewedSourceAndAccount: z.literal(true),
   allowedScopes: scopes,
 });

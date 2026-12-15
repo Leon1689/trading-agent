@@ -1,3 +1,4 @@
+import { ibkrPaperAccountPattern } from '../../../../../packages/contracts/src/account-id.ts';
 import { PredictionSelection } from './research/PredictionSelection.tsx';
 import { StrategyClarification } from './StrategyClarification.tsx';
 import { OrderStudy } from './OrderStudy.tsx';
@@ -383,7 +384,7 @@ export function TaskWorkbench({
                     name="accountId"
                     defaultValue={accountId}
                     required
-                    pattern="DU[0-9]+"
+                    pattern={ibkrPaperAccountPattern}
                     placeholder="DU…"
                   />
                 </label>
