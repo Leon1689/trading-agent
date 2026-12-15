@@ -205,3 +205,70 @@ test('invalid streamed POST response keeps uncertainty explicit and does not sen
   await assert.rejects(f.gateway.submit(order, 'local'), { code: 'IBKR_SCHEMA' });
   assert.equal(f.calls.length, 1);
 });
+
+const book = '/iserver/account/orders';
+const openOrder = {
+  account: 'DU1',
+  acct: 'DU1',
+  orderId: 101,
+  order_ref: 'test-01',
+  conid: 265598,
+  side: 'BUY',
+  totalSize: 2,
+  filledQuantity: 0,
+  remainingQuantity: 2,
+  status: 'PreSubmitted',
+};
+test('IBKR: a forced empty order cache is read once without forcing before reporting a missing order', async () => {
+  const flags = [];
+  const f = fixture({
+    [book]: (url) => {
+      const force = url.searchParams.get('force');
+      flags.push(force);
+      return Response.json(
+        force === 'true' ? { orders: [], snapshot: true } : { orders: [openOrder], snapshot: true },
+      );
+    },
+  });
+  const receipt = await f.gateway.find(order, 'test-01', '101');
+  assert.equal(receipt?.status, 'PreSubmitted');
+  assert.equal(receipt.snapshot, true);
+  assert.deepEqual(flags, ['true', 'false']);
+  assert.ok(f.calls.every((v) => v.method === 'GET'));
+});
+test('IBKR: a working order in the second snapshot blocks a conflicting preview', async () => {
+  const f = fixture({
+    [book]: (url) =>
+      Response.json(
+        url.searchParams.get('force') === 'true'
+          ? { orders: [], snapshot: true }
+          : { orders: [openOrder], snapshot: true },
+      ),
+  });
+  await assert.rejects(f.gateway.preview(order, 'test-02'), { code: 'POSITION_ORDER_CONFLICT' });
+  assert.ok(f.calls.every((x) => x.method === 'GET'));
+});
+test('IBKR: two empty snapshots stay unresolved without retrying a write or declaring cancellation', async () => {
+  const f = fixture();
+  assert.equal(await f.gateway.find(order, 'test-01', '101'), null);
+  assert.equal(f.calls.filter((x) => x.path === book).length, 2);
+  assert.ok(f.calls.every((x) => x.method === 'GET'));
+});
+test('IBKR: order lookups reject conflicting account aliases, local references and recycled identifiers', async () => {
+  for (const rows of [
+    [{ ...openOrder, acct: 'DU2' }],
+    [{ ...openOrder, order_ref: 'another-ref' }],
+    [{ ...openOrder, orderId: 102 }],
+    [openOrder, { ...openOrder, orderId: 102 }],
+    [{ ...openOrder, orderId: '101', totalSize: '2.0000000000000001' }],
+  ]) {
+    const f = fixture({ [book]: () => Response.json({ orders: rows, snapshot: true }) });
+    await assert.rejects(f.gateway.find(order, 'test-01', '101'), { code: 'IBKR_RECONCILIATION' });
+    assert.ok(f.calls.every((x) => x.method === 'GET'));
+  }
+});
+test('IBKR: an unconfirmed empty snapshot cannot clear a prior order conflict', async () => {
+  const f = fixture({ [book]: () => Response.json({ orders: [], snapshot: false }) });
+  await assert.rejects(f.gateway.preview(order, 'test-02'), { code: 'IBKR_POSITION_UNAVAILABLE' });
+  assert.ok(f.calls.every((x) => x.method === 'GET'));
+});

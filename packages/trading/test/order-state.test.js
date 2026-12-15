@@ -84,7 +84,7 @@ function fixture() {
     },
     cancel: async () => {
       state.cancelCalls++;
-      return { accepted: true };
+      return state.cancelResponse ?? { accepted: true };
     },
     find: async () => state.receipt,
   };
@@ -558,4 +558,72 @@ test('release transition cannot rewind an order that was already reserved or sub
     const pending = transitionOrder(frozen, { type: 'RESERVE' });
     assert.equal(transitionOrder(pending, { type: 'RELEASE_REVIEW' }), null);
   }
+});
+
+test('IBKR: a rejected or ambiguous cancel keeps the original order and requires read-only reconciliation', async () => {
+  for (const response of [
+    { error: 'No such order' },
+    [{ error: 'No such order' }],
+    {},
+    [],
+    { accepted: false },
+    { msg: 'rejected' },
+    { msg: 'Request was submitted', order_id: 102 },
+    { msg: 'Request was submitted', account: 'DU2' },
+    { msg: 'Request was submitted', conid: 99 },
+    { msg: 'Request was submitted', order_id: 101, conid: -1, account: 'DU1' },
+  ]) {
+    const f = fixture();
+    const original = await f.confirm(f.review(await f.preview()));
+    f.state.cancelResponse = response;
+    const card = f.review(original, 'CANCEL');
+    const row = await f.confirm(card);
+    assert.deepEqual(row.state, { kind: 'UNKNOWN', action: 'CANCEL' });
+    assert.equal(row.brokerOrderId, '101');
+    assert.equal(row.receipt.status, 'Submitted');
+    assert.equal(row.receipt.cancellationRequested, undefined);
+    await assert.rejects(f.confirm(card), { code: 'CONFIRMATION_REQUIRED' });
+    assert.equal(f.state.cancelCalls, 1);
+    f.state.receipt = {
+      orderId: '101',
+      status: 'Submitted',
+      filledQuantity: 0,
+      remainingQuantity: 2,
+      snapshot: true,
+    };
+    const seen = await f.app.refresh({ id: row.id });
+    assert.equal(seen.state.kind, 'ACKNOWLEDGED');
+    assert.equal(f.state.cancelCalls, 1);
+  }
+});
+test('IBKR: a cancellation request acknowledgment still requires an independent terminal snapshot', async () => {
+  for (const response of [
+    { msg: 'Request was submitted', order_id: 101, conid: 100, account: 'DU1' },
+    { msg: 'Request was submitted', order_id: '101', conid: -1, account: null },
+  ]) {
+    const f = fixture();
+    const original = await f.confirm(f.review(await f.preview()));
+    f.state.cancelResponse = response;
+    const row = await f.confirm(f.review(original, 'CANCEL'));
+    assert.equal(row.state.kind, 'CANCEL_PENDING');
+    assert.equal(row.receipt.cancellationRequested, true);
+    assert.equal(row.receipt.status, 'Submitted');
+    f.state.receipt = {
+      orderId: '101',
+      status: 'Cancelled',
+      filledQuantity: 0,
+      remainingQuantity: 0,
+      snapshot: true,
+    };
+    assert.equal((await f.app.refresh({ id: row.id })).state.kind, 'CANCELLED');
+  }
+});
+test('IBKR: the order state machine cannot turn a failed cancellation request into rejection of its original order', () => {
+  assert.equal(
+    transitionOrder(
+      { kind: 'SUBMITTING', action: 'CANCEL' },
+      { type: 'BROKER_RESPONSE', state: { kind: 'REJECTED' } },
+    ),
+    null,
+  );
 });

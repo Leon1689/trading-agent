@@ -61,13 +61,14 @@ export async function inspectPaperOrder(
       v.filledQuantity <= f.quantity &&
       v.remainingQuantity <= f.quantity,
   );
-  const limit = v.limitPrice ?? v.price;
-  consistent(limit);
   const full = AmendmentDetailSchema.safeParse(
     await gateway.request('GET', '/iserver/account/order/status/' + brokerOrderId, { signal }),
   );
   consistent(full.success);
   const info = full.data;
+  // Use only an explicit price on the matched limit order or its independently checked detail.
+  const limit = v.limitPrice ?? v.price ?? info.limit_price;
+  consistent(limit);
   consistent(
     info.account === f.accountId &&
       info.order_id === brokerOrderId &&

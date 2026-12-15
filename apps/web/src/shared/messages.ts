@@ -1,5 +1,17 @@
 /** Reviewed UI copy. Dynamic account, numeric, document and model content stays unchanged. */
 export const messages = {
+  '撤单请求已受理，仍需确认最终结果。请点击「只读查询最新状态」，核对成交和剩余数量。': {
+    en: 'Cancellation requested. Check the latest status to verify fills and the remaining quantity.',
+    'zh-TW': '撤單請求已受理，仍需確認最終結果。請點擊「唯讀查詢最新狀態」，核對成交和剩餘數量。',
+  },
+  '撤单结果未核实，原单可能仍有效。请先查单，切勿重复发送。': {
+    en: 'Cancellation is unverified. The original order may still be working. Check its status before taking further action.',
+    'zh-TW': '撤單結果未核實，原單可能仍有效。請先查單，切勿重複傳送。',
+  },
+  '已收到订单编号。请先只读查单，核对成交和剩余数量，再决定是否改价或撤单。': {
+    en: 'Order ID received. Check the latest fills and remaining quantity before considering a price change or cancellation.',
+    'zh-TW': '已收到訂單編號。請先唯讀查單，核對成交和剩餘數量，再決定是否改價或撤單。',
+  },
   'IBKR 预览提示': { en: 'IBKR preview notice', 'zh-TW': 'IBKR 預覽提示' },
   '预览接收时间 {time}': { en: 'Preview received {time}', 'zh-TW': '預覽接收時間 {time}' },
   '最新成交价 {last} · 行情标识 {flag}': {

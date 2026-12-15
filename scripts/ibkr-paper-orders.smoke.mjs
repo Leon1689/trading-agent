@@ -1,0 +1,295 @@
+// Synthetic only. The test has no configurable gateway, broker profile, session URL or real data.
+// Never run the browser steps against an externally supplied server. All gateway I/O stays in memory.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+import { openOrderDesk } from './ibkr-paper-orders.mjs';
+
+const account = 'DUT000001';
+const conid = 1001;
+function exampleBroker() {
+  let order = null;
+  const writes = [];
+  const receipts = [];
+  let previews = 0;
+  async function respond(input, options) {
+    const u = new URL(input);
+    assert.equal(u.origin, 'https://localhost:59999');
+    assert.equal(u.pathname.startsWith('/v1/api/'), true);
+    const path = u.pathname.slice('/v1/api'.length);
+    const method = options.method;
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (path === '/iserver/auth/status' && method === 'POST')
+      return Response.json({ authenticated: true, connected: true, competing: false });
+    if (method === 'GET') {
+      if (path === '/iserver/accounts')
+        return Response.json({ accounts: [account], selectedAccount: account, isPaper: true });
+      if (path === '/portfolio/accounts') return Response.json([{ id: account, currency: 'USD' }]);
+      if (path === '/portfolio/' + account + '/positions/0') return Response.json([]);
+      if (path === '/iserver/contract/1001/info-and-rules')
+        return Response.json({
+          con_id: conid,
+          symbol: 'TEST',
+          currency: 'USD',
+          instrument_type: 'STK',
+          multiplier: null,
+        });
+      if (path === '/iserver/marketdata/snapshot')
+        return Response.json([
+          { conid, 31: '10.50', 84: '10.49', 86: '10.51', 6509: 'D', _updated: Date.now() },
+        ]);
+      if (path === '/iserver/account/orders') {
+        const blank = u.searchParams.get('force') === 'true';
+        if (!blank && order) receipts.push([order.status, order.price]);
+        return Response.json({ snapshot: true, orders: blank || !order ? [] : [order] });
+      }
+      if (path === '/iserver/account/order/status/901' && order) {
+        return Response.json({
+          order_id: 901,
+          account,
+          conid,
+          symbol: 'TEST',
+          side: 'B',
+          sec_type: 'STK',
+          currency: 'USD',
+          order_type: 'LMT',
+          tif: 'DAY',
+          order_status: order.status,
+          order_not_editable: false,
+          size: '1.0',
+          cum_fill: '0.0',
+          total_size: '1.0',
+          limit_price: String(order.price),
+          editable_fields: 'price,quantity',
+        });
+      }
+    }
+    if (method === 'POST' && path === '/iserver/account/' + account + '/orders/whatif') {
+      assert.equal(body.orders.length, 1);
+      assert.equal(body.orders[0].acctId, account);
+      assert.equal(body.orders[0].price, order ? 10.24 : 10.25);
+      previews++;
+      return Response.json({ amount: { commission: '1.00 USD' }, warn: 'Synthetic preview only' });
+    }
+    if (method === 'POST' && path === '/iserver/account/' + account + '/orders') {
+      assert.equal(order, null);
+      assert.equal(body.orders.length, 1);
+      const f = body.orders[0];
+      assert.equal(f.acctId, account);
+      assert.deepEqual(
+        [f.conid, f.side, f.orderType, f.tif, f.quantity, f.price, f.outsideRTH],
+        [conid, 'BUY', 'LMT', 'DAY', 1, 10.25, false],
+      );
+      order = {
+        account,
+        acct: account,
+        orderId: 901,
+        order_ref: f.cOID,
+        conid,
+        ticker: 'TEST',
+        cashCcy: 'USD',
+        side: 'BUY',
+        secType: 'STK',
+        price: 10.25,
+        totalSize: 1,
+        filledQuantity: 0,
+        remainingQuantity: 1,
+        orderType: 'Limit',
+        origOrderType: 'LMT',
+        timeInForce: 'DAY',
+        status: 'PreSubmitted',
+      };
+      writes.push('SUBMIT');
+      return Response.json([
+        { order_id: '901', order_status: order.status, local_order_id: f.cOID },
+      ]);
+    }
+    if (path === '/iserver/account/' + account + '/order/901' && order) {
+      if (method === 'POST') {
+        assert.deepEqual(
+          [
+            body.acctId,
+            body.conid,
+            body.cOID,
+            body.side,
+            body.tif,
+            body.quantity,
+            body.price,
+            body.outsideRTH,
+          ],
+          [account, conid, order.order_ref, 'BUY', 'DAY', 1, 10.24, false],
+        );
+        order.price = 10.24;
+        writes.push('AMEND');
+        return Response.json([
+          { order_id: '901', order_status: order.status, local_order_id: order.order_ref },
+        ]);
+      }
+      if (method === 'DELETE') {
+        assert.equal(body, null);
+        writes.push('CANCEL');
+        order.status = 'Cancelled';
+        order.remainingQuantity = 0;
+        return Response.json({ msg: 'Request was submitted', order_id: 901, conid, account });
+      }
+    }
+    throw Error('Unexpected request to the in-memory fixture');
+  }
+  return { respond, writes, receipts, previews: () => previews };
+}
+test(
+  'IBKR PAPER UI: a synthetic stock order requires three independent reviews and a final cancellation readback',
+  { timeout: 180000 },
+  async (t) => {
+    const isolated = mkdtempSync(join(tmpdir(), 'paper-orders-ui-'));
+    const previous = process.env.HOME;
+    process.env.HOME = isolated;
+    const broker = exampleBroker();
+    t.mock.method(globalThis, 'fetch', broker.respond);
+    let app;
+    let browser;
+    let phase = 'initialization';
+    try {
+      const args = [
+        '--authorize-selected-paper',
+        '--allow-price-change',
+        '--port',
+        '59999',
+        '--buy-draft',
+        'TEST',
+        '1001',
+        '1',
+        '10.25',
+      ];
+      app = await openOrderDesk(args);
+      assert.equal(app.draft, 'CREATED');
+      assert.equal(broker.previews(), 0);
+      assert.equal(broker.writes.length, 0);
+      const executablePath =
+        process.env.CHROME_PATH ||
+        [
+          '/usr/bin/google-chrome',
+          '/usr/bin/chromium',
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        ].find((p) => existsSync(p));
+      browser = await chromium.launch({
+        executablePath,
+        channel: executablePath ? undefined : 'chrome',
+        env: { HOME: isolated, TMPDIR: isolated, PATH: process.env.PATH },
+      });
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        locale: 'zh-CN',
+        serviceWorkers: 'block',
+      });
+      page.setDefaultTimeout(25000);
+      const origin = new URL(app.url).origin;
+      await page.route('**/*', (r) =>
+        new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
+      );
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      const go = async (name, endpoint) => {
+        phase = name;
+        t.diagnostic(name + ' / synthetic events ' + broker.writes.length);
+        const received = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith(endpoint));
+        const [, result] = await Promise.all([button(name).click(), received]);
+        assert.ok(result.ok(), name + ' HTTP ' + result.status());
+      };
+      const confirm = async (kind, count) => {
+        phase = 'synthetic UI ' + kind;
+        t.diagnostic(phase);
+        const change = kind === 'AMEND';
+        const control = change
+          ? page.locator('[name="amendChecked"]')
+          : page.getByRole('checkbox', { name: /我已逐项核对/ });
+        const action = page.getByRole('button', { name: /Human in the loop/ });
+        await action.waitFor();
+        assert.equal(broker.writes.length, count);
+        assert.equal(await action.isDisabled(), true);
+        await control.check();
+        assert.equal(broker.writes.length, count);
+        const done = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/confirm'));
+        const [, response] = await Promise.all([action.click(), done]);
+        assert.ok(response.ok(), kind + ' HTTP ' + response.status());
+        assert.equal(broker.writes[count], kind);
+        await action.waitFor({ state: 'hidden' });
+      };
+      phase = 'select a synthetic account';
+      await page.goto(app.url);
+      const nav = page.getByRole('navigation');
+      await nav.getByRole('button', { name: '持仓简报', exact: true }).click();
+      const selection = page.locator('select[data-feature-target="account"]');
+      await selection.locator('option').nth(1).waitFor({ state: 'attached' });
+      await selection.selectOption({ value: account });
+      await page.locator('.account-context strong').filter({ hasText: account }).waitFor();
+      await nav.getByRole('button', { name: '收件箱', exact: true }).click();
+      await go('刷新券商预览', '/preview');
+      await page.getByText('Synthetic preview only', { exact: true }).waitFor();
+      await go('核对并生成冻结确认卡', '/challenge');
+      await confirm('SUBMIT', 0);
+      await go('只读查询最新状态', '/refresh');
+      await page.locator('.receipt').filter({ hasText: '1' }).waitFor();
+      const changes = page.locator('[data-price-change]');
+      async function checkPrice() {
+        const details = changes.locator('details').first();
+        if (!(await details.evaluate((el) => el.open)))
+          await details.locator('summary').first().click();
+        await go('检查改价条件', '/amendments/status');
+      }
+      await checkPrice();
+      await changes.locator('[name=newLimit]').fill('10.24');
+      await go('请求改价预览', '/amendments/review');
+      await confirm('AMEND', 1);
+      phase = 'waiting for the revision that acknowledged the amendment';
+      await page.locator('[data-amendment="ACKNOWLEDGED"]').waitFor();
+      await checkPrice();
+      await go('查询并核实新限价', '/amendments/reconcile');
+      phase = 'waiting for independent price verification';
+      await page.locator('[data-amendment="OBSERVED"][data-protection="CHECKED"]').waitFor();
+      await page.getByText('10.24', { exact: true }).first().waitFor();
+      await go('准备撤单确认', '/challenge');
+      await confirm('CANCEL', 2);
+      await button('准备撤单确认').waitFor({ state: 'hidden' });
+      await go('只读查询最新状态', '/refresh');
+      await page
+        .locator('.receipt')
+        .filter({ hasText: /Cancelled|已撤|已取消/ })
+        .waitFor();
+      assert.equal(await button('准备撤单确认').count(), 0);
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        true,
+      );
+      assert.deepEqual(broker.writes, ['SUBMIT', 'AMEND', 'CANCEL']);
+      assert.ok(broker.receipts.some(([s, v]) => s === 'PreSubmitted' && v === 10.24));
+      assert.deepEqual(broker.receipts.at(-1), ['Cancelled', 10.24]);
+      assert.ok(broker.previews() >= 2);
+      await browser.close();
+      await app.close();
+      app = null;
+      phase = 'reopening an isolated order history';
+      const before = broker.previews();
+      app = await openOrderDesk(args);
+      assert.equal(app.draft, 'RESUMED');
+      assert.equal(broker.previews(), before);
+      assert.equal(broker.writes.length, 3);
+    } catch (e) {
+      t.diagnostic(
+        'Synthetic transport events ' +
+          broker.writes.join(', ') +
+          ', reads ' +
+          broker.receipts.length,
+      );
+      throw Error('Synthetic workflow halted at ' + phase + ' (' + (e?.code || e.name) + ')');
+    } finally {
+      await browser?.close();
+      await app?.close();
+      if (previous === undefined) delete process.env.HOME;
+      else process.env.HOME = previous;
+      rmSync(isolated, { recursive: true, force: true });
+    }
+  },
+);

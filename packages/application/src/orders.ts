@@ -106,6 +106,32 @@ type Schema<T> = {
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
+function cancellationAcknowledged(response: Record<string, unknown>, row: OrderRecord): boolean {
+  const { msg, accepted, account, order_id: orderId, conid } = response;
+  if (accepted !== undefined && accepted !== true) return false;
+  if (
+    msg !== undefined &&
+    (typeof msg !== 'string' || !/^(?:Request was )?submitted[.!]?$/i.test(msg.trim()))
+  )
+    return false;
+  if (
+    orderId !== undefined &&
+    ((typeof orderId !== 'string' &&
+      !(typeof orderId === 'number' && Number.isSafeInteger(orderId))) ||
+      String(orderId) !== row.brokerOrderId)
+  )
+    return false;
+  const immediate = conid === -1 && account === null && orderId !== undefined;
+  if (
+    !immediate &&
+    ((account !== undefined && account !== row.fields.accountId) ||
+      (conid !== undefined &&
+        (!['string', 'number'].includes(typeof conid) ||
+          String(conid) !== String(row.fields.conid))))
+  )
+    return false;
+  return accepted === true || msg !== undefined || orderId !== undefined;
+}
 function checkpoint(signal?: AbortSignal, guard?: () => void): void {
   signal?.throwIfAborted();
   guard?.();
@@ -815,7 +841,10 @@ export class OrderApplication {
           {
             ...row,
             approval: null,
-            lastError: '请求可能已送达券商；禁止自动重发，请刷新查单或到IBKR核对。',
+            lastError:
+              row.pendingAction === 'CANCEL'
+                ? '撤单结果未核实，原委托可能仍然有效。请先只读查单或到 IBKR 核对，禁止自动重发。'
+                : '请求可能已送达券商；禁止自动重发，请刷新查单或到IBKR核对。',
           },
           this.transition(row, { type: 'SUBMISSION_UNCERTAIN' }),
           row.revision,
@@ -829,18 +858,28 @@ export class OrderApplication {
   ): { state: BrokerOutcomeState; changes: Record<string, unknown> } {
     const first: unknown = Array.isArray(response) ? response[0] : undefined;
     const rejected = object(response) ? response.error : object(first) ? first.error : undefined;
-    if (rejected)
-      return {
-        state: { kind: 'REJECTED' },
-        changes: { receipt: { error: String(rejected).slice(0, 4000) } },
-      };
     if (row.pendingAction === 'CANCEL') {
-      this.check(response && typeof response === 'object', 'IBKR_SCHEMA', '撤单响应不明确。');
+      // A failed cancellation describes the request only. Keep the original order and exposure.
+      // The caller records UNKNOWN on ambiguous outcomes and allows a read-only reconciliation.
+      this.check(
+        object(response) &&
+          !Array.isArray(response) &&
+          !rejected &&
+          cancellationAcknowledged(response, row),
+        'IBKR_CANCEL_UNCONFIRMED',
+        '未能核实撤单请求，原单可能仍在工作。请先查单。',
+        409,
+      );
       return {
         state: { kind: 'CANCEL_PENDING' },
         changes: { receipt: { ...row.receipt, cancellationRequested: true } },
       };
     }
+    if (rejected)
+      return {
+        state: { kind: 'REJECTED' },
+        changes: { receipt: { error: String(rejected).slice(0, 4000) } },
+      };
     if (row.pendingAction === 'DECLINE') {
       this.check(response && typeof response === 'object', 'IBKR_SCHEMA', '拒绝警告响应不明确。');
       return { state: { kind: 'DECLINED' }, changes: { receipt: { warningDeclined: true } } };

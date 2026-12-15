@@ -282,7 +282,7 @@ export function transitionOrder(current: OrderState, event: OrderEvent): OrderSt
       if (current.kind !== 'SUBMITTING' || current.action === null) return null;
       const accepted =
         current.action === 'CANCEL'
-          ? ['CANCEL_PENDING', 'REJECTED']
+          ? ['CANCEL_PENDING']
           : current.action === 'DECLINE'
             ? ['DECLINED', 'REJECTED']
             : ['ACKNOWLEDGED', 'AWAITING_BROKER_REPLY', 'REJECTED'];

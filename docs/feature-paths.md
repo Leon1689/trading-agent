@@ -357,7 +357,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 持仓简报 › 选择账户与快照 › 账户资金与成交
 
-分别呈现账户资料与本机仿真。券商订单和成交完整性取决于只读授权及真实回执，待验。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。
+分别呈现账户资料与本机仿真。券商订单和成交完整性取决于只读授权及真实回执，待验。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。
 
 - 界面组件　[`PositionsFeature`](../apps/web/src/features/positions/PositionsFeature.tsx)、[`PortfolioBrief`](../apps/web/src/features/positions/PortfolioBrief.tsx)、[`LocalPaperWorkspace`](../apps/web/src/features/positions/LocalPaperWorkspace.tsx)、[`AccountActivityPanel`](../apps/web/src/features/positions/AccountActivity.tsx)、[`AccountActivityView`](../apps/web/src/features/positions/AccountActivity.tsx)
 - 应用服务　[`capture`](../packages/application/src/accounts.ts)、[`preparePortfolioBrief`](../packages/application/src/tasks/portfolio-brief.ts)、[`accounts`](../packages/application/src/local-paper.ts)、[`readAccountActivity`](../packages/application/src/account-activity.ts)、[`accountPolicy`](../packages/application/src/account-activity.ts)
@@ -370,6 +370,8 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [GET-only IBKR adapter keeps unrounded wire amounts, one selected session, attributed order fills and a minimal response](../packages/trading/test/account-activity.test.js)
   - [IBKR: valid PAPER read projects a bounded snapshot and retains zero authority](../packages/trading/test/ibkr-paper-identity.test.js)
   - [IBKR: PAPER-only stops if the portfolio listing has an extra account](../packages/trading/test/ibkr-paper-identity.test.js)
+  - [IBKR: a forced empty order cache is read once without forcing before reporting a missing order](../packages/trading/test/ibkr-paper-boundary.test.js)
+  - [IBKR: order lookups reject conflicting account aliases, local references and recycled identifiers](../packages/trading/test/ibkr-paper-boundary.test.js)
 
 ## F14
 
@@ -828,7 +830,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 对话 › 拟定订单或查询已有订单，收件箱 › 核对回执与 Human in the loop
 
-模型只可拟单和查单。单笔查询核对账户、原单和数量，未匹配时保留历史标记。已验本地模型与合成网关，预览由本人单次复核，真实券商 PAPER 联调仍待。 S268 一次经授权的股票 What-If 返回预估佣金和提示，审批卡分列预览提示和行情信息。未确认、提交或成交。
+模型只可拟单和查单。单笔查询核对账户、原单和数量，未匹配时保留历史标记。已验本地模型与合成网关，预览由本人单次复核，真实券商 PAPER 联调仍待。 S268 一次经授权的股票 What-If 返回预估佣金和提示，审批卡分列预览提示和行情信息。未确认、提交或成交。 S270 启动不预览或自动发送。收件箱区分订单编号、撤单请求及未核实状态，三次独立审批通过合成回归。
 
 - 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`InboxFeature`](../apps/web/src/features/inbox/InboxFeature.tsx)、[`OrderTurnResult`](../apps/web/src/features/chat/OrderTurnResult.tsx)
 - 应用服务　[`draftOrder`](../packages/application/src/tasks/order-draft.ts)、[`prepare`](../packages/application/src/orders.ts)、[`confirm`](../packages/application/src/orders.ts)、[`release`](../packages/application/src/orders.ts)、[`checkExistingOrder`](../packages/application/src/tasks/order-check.ts)、[`requestedOrderStatus`](../packages/application/src/order-question.ts)、[`checkedOrderAnswer`](../packages/application/src/order-answer.ts)
@@ -869,6 +871,8 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [isolated order harness rejects tool attempts carrying changed terms, unsupported actions or no receipt match](../apps/trading-agent/test/order-local-model.test.js)
   - [IBKR: DUT preview uses exact identity, fixed contract, and only the what-if endpoint](../packages/trading/test/ibkr-paper-identity.test.js)
   - [PAPER preview displays escaped broker warnings and distinguishes the quote time from receipt time](../apps/web/test/language-orders.test.js)
+  - [IBKR: the inbox distinguishes receipt, pending cancellation and unknown cancellation in every locale](../apps/web/test/language-orders.test.js)
+  - [IBKR: a working order in the second snapshot blocks a conflicting preview](../packages/trading/test/ibkr-paper-boundary.test.js)
 
 ## F33
 
@@ -914,7 +918,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 收件箱 › 订单状态、原单改价与替换计划 / PAPER 换汇 / PAPER 策略资金跟踪
 
-仅获准的模拟账户。独立启用原单改价和美元支出换汇，按本人会话逐次核对预览、警告、撤单与订单状态。资金跟踪只调整本地计划，不划款。外部 IBKR PAPER 仍待验收，LIVE 拒绝。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。
+仅获准的模拟账户。独立启用原单改价和美元支出换汇，按本人会话逐次核对预览、警告、撤单与订单状态。资金跟踪只调整本地计划，不划款。外部 IBKR PAPER 仍待验收，LIVE 拒绝。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。
 
 - 界面组件　[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`OrderReplacement`](../apps/web/src/features/inbox/OrderReplacement.tsx)、[`FundingTracking`](../apps/web/src/features/inbox/FundingTracking.tsx)、[`FundingReview`](../apps/web/src/features/inbox/FundingReview.tsx)、[`PaperAmendment`](../apps/web/src/features/inbox/PaperAmendment.tsx)、[`AmendmentReview`](../apps/web/src/features/inbox/AmendmentReview.tsx)、[`AmendmentRecord`](../apps/web/src/features/inbox/AmendmentReview.tsx)、[`PaperConversion`](../apps/web/src/features/inbox/PaperConversion.tsx)、[`ConversionReview`](../apps/web/src/features/inbox/ConversionReview.tsx)、[`ConversionHistory`](../apps/web/src/features/inbox/ConversionReview.tsx)
 - 应用服务　[`refresh`](../packages/application/src/orders.ts)、[`plan`](../packages/application/src/order-replacement.ts)、[`watch`](../packages/application/src/order-monitor.ts)、[`FundingTrackingService`](../packages/application/src/funding-tracking.ts)、[`freezeTracking`](../packages/application/src/funding-decision.ts)、[`PaperAmendments`](../packages/application/src/paper-amendment.ts)、[`verifyDispatch`](../packages/application/src/amendment-checks.ts)、[`recordAmendment`](../packages/application/src/amendment-outcomes.ts)、[`PaperConversions`](../packages/application/src/paper-conversion.ts)、[`verifyConversionDispatch`](../packages/application/src/conversion-checks.ts)、[`observedConversion`](../packages/application/src/conversion-outcomes.ts)
@@ -1020,6 +1024,9 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [ordinary trading stays locked if a currency reservation pointer or event is removed](../packages/trading/test/paper-conversion.test.js)
   - [IBKR: masked DUT account cannot be substituted in a route, order, conversion or amendment](../packages/trading/test/ibkr-paper-identity.test.js)
   - [IBKR stock info accepts a null multiplier but a null option multiplier never establishes a contract](../packages/trading/test/ibkr-paper-identity.test.js)
+  - [IBKR: a cancellation request acknowledgment still requires an independent terminal snapshot](../packages/trading/test/order-state.test.js)
+  - [IBKR: a matching detail can supply a structured limit and nullable UI fields without reusing execution prices](../packages/trading/test/ibkr-amendment.test.js)
+  - [IBKR: a conflicting live price or unrelated status detail cannot supply the original limit](../packages/trading/test/ibkr-amendment.test.js)
 
 ## F36
 
@@ -1448,7 +1455,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 持仓简报 › 选择账户 › 账户资金与成交 › 会话与权限
 
-选择与授权分离。草案、查单与回执在读取前后核对账户和选择版本，未匹配不重复提交。实际多券商环境与交易权限需再验。 S268 IBKR 只读工作台锁定单个 PAPER 账户。失联、选中账户变化和非 PAPER 拒绝已在合成环境测试。真实跨账户仍待核对。
+选择与授权分离。草案、查单与回执在读取前后核对账户和选择版本，未匹配不重复提交。实际多券商环境与交易权限需再验。 S268 IBKR 只读工作台锁定单个 PAPER 账户。失联、选中账户变化和非 PAPER 拒绝已在合成环境测试。真实跨账户仍待核对。 S270 新订单工作台独立授权唯一模拟账户，启动和交易操作分别核对身份。多账户实际切换待验。
 
 - 界面组件　[`PositionsFeature`](../apps/web/src/features/positions/PositionsFeature.tsx)、[`useAccountSelection`](../apps/web/src/app/useAccountSelection.ts)、[`AccountActivityPanel`](../apps/web/src/features/positions/AccountActivity.tsx)、[`AccountActivityView`](../apps/web/src/features/positions/AccountActivity.tsx)、[`OrderTurnResult`](../apps/web/src/features/chat/OrderTurnResult.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)
 - 应用服务　[`HumanAccountSelection`](../packages/application/src/account-selection.ts)、[`list`](../packages/application/src/accounts.ts)、[`readAccountActivity`](../packages/application/src/account-activity.ts)、[`accountPolicy`](../packages/application/src/account-activity.ts)、[`checkExistingOrder`](../packages/application/src/tasks/order-check.ts)、[`checkedOrderAnswer`](../packages/application/src/order-answer.ts)
@@ -1475,6 +1482,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [denial, mismatch, replayed data, malformed sources or multiple responses cannot imply a fill](../packages/trading/test/order-answer.test.js)
   - [IBKR: status-only chat lookup preserves the entire account token and rejects ambiguity](../packages/trading/test/ibkr-paper-identity.test.js)
   - [IBKR: PAPER-only discards a newly ambiguous session even if the selection has not changed](../packages/trading/test/ibkr-paper-identity.test.js)
+  - [IBKR: order lookups reject conflicting account aliases, local references and recycled identifiers](../packages/trading/test/ibkr-paper-boundary.test.js)
 
 ## F58
 
@@ -1713,7 +1721,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 持仓简报 › 资金占用，收件箱 › 账户共享交易额度
 
-本人启用单一 USD 账户保护后，所有策略的确认与警告继续均核对同一资金、仓位、频率、快照峰值和回撤。保护不授予执行，不连续监盘。真实 IBKR PAPER 仍待联调。 S268 账户级保护与预算规则沿用独立白名单。已核对模拟身份，未通过外部并发、强制暂停及恢复验收。
+本人启用单一 USD 账户保护后，所有策略的确认与警告继续均核对同一资金、仓位、频率、快照峰值和回撤。保护不授予执行，不连续监盘。真实 IBKR PAPER 仍待联调。 S268 账户级保护与预算规则沿用独立白名单。已核对模拟身份，未通过外部并发、强制暂停及恢复验收。 S270 撤单请求失败不释放原订单的风险占用，状态不明需先只读对账。外部保护与并发仍待验。
 
 - 界面组件　[`StrategyAllocation`](../apps/web/src/features/positions/StrategyAllocation.tsx)、[`ExecutionBudgets`](../apps/web/src/features/inbox/ExecutionBudgets.tsx)、[`ExecutionBudgetSummary`](../apps/web/src/features/inbox/ExecutionBudgets.tsx)、[`ExecutionProtectionReview`](../apps/web/src/features/inbox/ExecutionProtection.tsx)、[`ProtectionFields`](../apps/web/src/features/inbox/ExecutionProtection.tsx)、[`ProtectionDetails`](../apps/web/src/features/inbox/ExecutionProtection.tsx)
 - 应用服务　[`ExecutionBudgetService`](../packages/application/src/execution-budget.ts)、[`reserve`](../packages/application/src/orders.ts)、[`ExecutionProtectionService`](../packages/application/src/execution-protection.ts)
@@ -1747,3 +1755,5 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [execution protection HTTP cannot discard the stop with a stale form or a changed policy revision](../apps/api/test/execution-protection.test.js)
   - [execution protection HTTP outages invalidate the previous quote and expose only the safe failure code](../apps/api/test/execution-protection.test.js)
   - [IBKR: study, monitoring, funding, budget and protection keep the same exact PAPER account](../packages/trading/test/ibkr-paper-identity.test.js)
+  - [IBKR: a rejected or ambiguous cancel keeps the original order and requires read-only reconciliation](../packages/trading/test/order-state.test.js)
+  - [IBKR: the order state machine cannot turn a failed cancellation request into rejection of its original order](../packages/trading/test/order-state.test.js)

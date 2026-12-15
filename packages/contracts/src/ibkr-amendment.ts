@@ -70,7 +70,6 @@ export const AmendmentOpenOrderSchema = z
   })
   .refine(
     (x) =>
-      (x.price !== undefined || x.limitPrice !== undefined) &&
       (!x.price || !x.limitPrice || Number(x.price) === Number(x.limitPrice)) &&
       (!x.tif || x.tif === x.timeInForce) &&
       (!x.conidex || x.conidex === String(x.conid)),
@@ -90,7 +89,7 @@ export const AmendmentDetailSchema = z.object({
   total_size: whole,
   side: z.enum(['BUY', 'SELL', 'B', 'S']),
   currency: z.literal('USD'),
-  editable_fields: z.string().max(1000).optional(),
+  editable_fields: z.string().max(1000).nullish(),
   deactivate_order: z.boolean().optional(),
   outside_rth: z.literal(false).optional(),
   limit_price: limit.optional(),

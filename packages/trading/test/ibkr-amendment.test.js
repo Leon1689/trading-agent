@@ -281,3 +281,29 @@ test('the synchronous dispatch check runs after session checks before both trans
   assert.equal(guards, 2);
   assert.equal(f.calls.filter((row) => row.method === 'POST').length, 0);
 });
+
+test('IBKR: a matching detail can supply a structured limit and nullable UI fields without reusing execution prices', async () => {
+  const f = protocol();
+  delete f.live.price;
+  f.live.avgPrice = '90';
+  f.detail.limit_price = '100.00';
+  f.detail.editable_fields = null;
+  const row = await f.gateway.inspectAmendment(terms);
+  assert.equal(row.limitPrice, '100.00');
+  assert.equal(row.editable, true);
+  f.detail.order_not_editable = true;
+  assert.equal((await f.gateway.inspectAmendment(terms)).editable, false);
+  f.detail.order_not_editable = false;
+  delete f.detail.limit_price;
+  await assert.rejects(f.gateway.inspectAmendment(terms), { code: 'AMENDMENT_OBSERVATION' });
+  assert.ok(f.calls.every((c) => c.method === 'GET'));
+});
+test('IBKR: a conflicting live price or unrelated status detail cannot supply the original limit', async () => {
+  const f = protocol();
+  f.detail.limit_price = '99.99';
+  await assert.rejects(f.gateway.inspectAmendment(terms), { code: 'AMENDMENT_OBSERVATION' });
+  delete f.live.price;
+  f.detail.order_id = 902;
+  await assert.rejects(f.gateway.inspectAmendment(terms), { code: 'AMENDMENT_OBSERVATION' });
+  assert.ok(f.calls.every((c) => c.method === 'GET'));
+});

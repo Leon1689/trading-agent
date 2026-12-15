@@ -392,3 +392,36 @@ test('PAPER preview displays escaped broker warnings and distinguishes the quote
       assert.ok(complete.includes(value), value);
   }
 });
+
+test('IBKR: the inbox distinguishes receipt, pending cancellation and unknown cancellation in every locale', () => {
+  for (const [language, ack, pending, unknown] of [
+    ['zh', '已收到订单编号', '撤单请求已受理', '撤单结果未核实'],
+    ['zh-TW', '已收到訂單編號', '撤單請求已受理', '撤單結果未核實'],
+    ['en', 'Order ID received', 'Cancellation requested.', 'Cancellation is unverified.'],
+  ]) {
+    const card = (state, receipt = { status: 'Submitted' }) =>
+      render(
+        language,
+        h(OrderCard, {
+          order: { ...order, state, status: state.kind, receipt },
+          client,
+          onChange: async () => assert.fail('no background writes'),
+        }),
+      );
+    const seen = card({ kind: 'ACKNOWLEDGED' });
+    assert.ok(seen.includes(ack));
+    const waiting = card({ kind: 'CANCEL_PENDING' });
+    assert.ok(waiting.includes(pending));
+    assert.ok(!waiting.includes(unknown));
+    const unclear = card({ kind: 'UNKNOWN', action: 'CANCEL' });
+    assert.ok(unclear.includes(unknown));
+    assert.ok(!unclear.includes(pending));
+    assert.ok(!card({ kind: 'UNKNOWN', action: 'SUBMIT' }).includes(unknown));
+    assert.ok(
+      !card(
+        { kind: 'CANCELLED' },
+        { status: 'Cancelled', snapshot: true, filledQuantity: 0, remainingQuantity: 0 },
+      ).includes(pending),
+    );
+  }
+});

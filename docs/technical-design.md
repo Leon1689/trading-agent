@@ -1,6 +1,8 @@
 # trading agent technical design
 
-2026-12-15 · design v227 · S268. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-15 · design v228 · S270. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+
+S270 adds a separate [IBKR PAPER order launcher](validation/ibkr-paper-orders.md). Read-only access stays independent. Only the local human review routes can approve a broker action. The dedicated order workspace keeps per-account history for recovery and requires exactly one selected simulated account. When a forced order refresh returns an empty array, a single paced non-forced read checks the refreshed list. A cancellation error preserves the source order and its commitments until reconciled. Conflicting order identities or limit prices stop the workflow. The end-to-end exercise uses a fully synthetic gateway.
 
 S268 adds an [isolated IBKR PAPER workbench](validation/ibkr-paper-local.md). A single selected account is bound to the read-only provider for one process. The optional paperOnly check verifies selection and environment before portfolio access, again before orders and after the snapshot. The account contract covers the existing DU form and the observed DUT form. Independent execution grants and per-action human review stay in force. Quote time, preview receipt and broker notices are shown separately. One broker What-If succeeded. No order was sent.
 

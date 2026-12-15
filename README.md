@@ -4,7 +4,9 @@
 
 由 Leon1689 设计并维护的个人交易助手，将期权计算、Wheel策略账本、市场研究与IBKR模拟订单放在对话、持仓简报、收件箱三块界面中。React/Vite → Hono → TypeScript应用服务与领域模块；10个交易任务工具与原生基础能力分别管理，券商动作逐笔由人在界面确认。
 
-2026-12-15，设计 v227。**98/114 项已验收，16 项待验收**。本阶段专注 [IBKR 模拟账户](docs/validation/ibkr-paper-local.md)，新增 `npm run ibkr:check`、`npm run ibkr:workbench` 和 DUT 账户兼容。已验证本机只读工作台和一次获准的股票 What-If，未提交订单。
+2026-12-15，设计 v228。**98/114 项通过，16 项未完整验收**。[IBKR 模拟订单工作台](docs/validation/ibkr-paper-orders.md)支持独立启动、人工复核、查单、原单改价及撤单核实。浏览器回归使用合成网关。真实委托必须由本人逐次确认。
+
+历史记录 · 2026-12-15，设计 v227。**98/114 项已验收，16 项待验收**。本阶段专注 [IBKR 模拟账户](docs/validation/ibkr-paper-local.md)，新增 `npm run ibkr:check`、`npm run ibkr:workbench` 和 DUT 账户兼容。已验证本机只读工作台和一次获准的股票 What-If，未提交订单。
 
 历史记录 · 2026-12-14，设计 v226。**98/114 项已验收，16 项待验收**。本批修复跨页期权指标、账户归属、订单复核、策略资金时效、通知隐私和移动端访问问题。构建后可运行 `npm run check:browser`。真实订阅、设备和券商环境仍待验收。[矩阵](docs/agent-requirements.json) · [本批验证](docs/validation/cloud-acceptance-v226.md)
 

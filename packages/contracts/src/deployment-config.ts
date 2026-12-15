@@ -33,6 +33,7 @@ export const IbkrPaperConfigurationSchema = z
   .strictObject({
     // Historical no-op field: it never changes the loopback or PAPER policy.
     allowInsecureLocal: z.boolean().optional(),
+    requireSingleAccount: z.literal(true).optional(),
     conversionLimits: ConversionLimitsSchema.optional(),
     amendmentAccountIds: z
       .array(IbkrPaperAccountIdSchema)
@@ -46,6 +47,7 @@ export const IbkrPaperConfigurationSchema = z
       .min(1)
       .transform((values) => [...new Set(values)]),
   })
+  .refine((x) => !x.requireSingleAccount || x.accountIds.length === 1)
   .refine(
     (v) => !v.amendmentAccountIds || v.amendmentAccountIds.every((id) => v.accountIds.includes(id)),
   )
@@ -53,13 +55,23 @@ export const IbkrPaperConfigurationSchema = z
     (x) =>
       !x.conversionLimits || x.conversionLimits.every((v) => x.accountIds.includes(v.accountId)),
   )
-  .transform(({ baseUrl, environment, accountIds, amendmentAccountIds, conversionLimits }) => ({
-    ...(conversionLimits ? { conversionLimits } : {}),
-    baseUrl,
-    environment,
-    accountIds,
-    ...(amendmentAccountIds ? { amendmentAccountIds } : {}),
-  }));
+  .transform(
+    ({
+      baseUrl,
+      environment,
+      accountIds,
+      amendmentAccountIds,
+      conversionLimits,
+      requireSingleAccount,
+    }) => ({
+      ...(requireSingleAccount ? { requireSingleAccount } : {}),
+      ...(conversionLimits ? { conversionLimits } : {}),
+      baseUrl,
+      environment,
+      accountIds,
+      ...(amendmentAccountIds ? { amendmentAccountIds } : {}),
+    }),
+  );
 export type IbkrPaperConfiguration = z.infer<typeof IbkrPaperConfigurationSchema>;
 
 export const ComputerConfigurationSchema = z.strictObject({

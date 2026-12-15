@@ -31,7 +31,7 @@ export function paperOptions(argv) {
     refuse('OPTIONS');
   return { mode, baseUrl: 'https://localhost:' + raw + '/v1/api' };
 }
-export function paperProfile(baseUrl, identity) {
+export function selectedPaperAccount(identity) {
   const s = SessionAccountListSchema.safeParse(identity);
   if (
     !s.success ||
@@ -40,17 +40,14 @@ export function paperProfile(baseUrl, identity) {
     !IbkrPaperAccountIdSchema.safeParse(s.data.selectedAccount).success
   )
     refuse('IBKR_PAPER_SESSION_REQUIRED');
-  return readConfiguration(baseUrl, s.data.selectedAccount);
+  return s.data.selectedAccount;
+}
+export function paperProfile(baseUrl, identity) {
+  return readConfiguration(baseUrl, selectedPaperAccount(identity));
 }
 function readConfiguration(baseUrl, accountId) {
   if (!IbkrPaperAccountIdSchema.safeParse(accountId).success) refuse('IDENTITY');
-  const { baseUrl: verified } = paperOptions([
-    '--check',
-    '--selected-paper',
-    '--port',
-    new URL(baseUrl).port,
-  ]);
-  if (verified !== baseUrl) refuse('OPTIONS');
+  verifyBase(baseUrl);
   return {
     providers: { ibkr: { baseUrl, accountIds: [accountId], paperOnly: true } },
     execution: { mode: 'READ_ONLY' },
@@ -61,10 +58,24 @@ function readConfiguration(baseUrl, accountId) {
     computer: { files: { read: false, write: false }, shell: { enabled: false, write: false } },
   };
 }
+function verifyBase(baseUrl) {
+  const { baseUrl: verified } = paperOptions([
+    '--check',
+    '--selected-paper',
+    '--port',
+    new URL(baseUrl).port,
+  ]);
+  if (verified !== baseUrl) refuse('OPTIONS');
+}
 // The selected account is pinned in memory for this process only. Do not switch accounts or
 // modify any existing application's config, watch lists, approvals, records or connection policy.
 export async function discoverPaper(argv) {
   const { mode, baseUrl } = paperOptions(argv);
+  const id = await verifyPaperSession(baseUrl);
+  return { mode, config: readConfiguration(baseUrl, id) };
+}
+export async function verifyPaperSession(baseUrl) {
+  verifyBase(baseUrl);
   if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') refuse('TLS');
   const res = await fetch(baseUrl + '/iserver/auth/status', {
     method: 'POST',
@@ -102,10 +113,10 @@ export async function discoverPaper(argv) {
     minIntervalMs: 250,
   });
   const accounts = await transport.get('ibkr', '/iserver/accounts');
-  const config = paperProfile(baseUrl, accounts);
+  const selected = selectedPaperAccount(accounts);
   // The per-provider timer is local to each instance. Respect pacing across the handoff too.
   await wait(5200);
-  return { mode, config };
+  return selected;
 }
 function validateReadProfile(config) {
   if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') refuse('TLS');

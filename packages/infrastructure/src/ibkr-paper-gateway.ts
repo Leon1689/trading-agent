@@ -84,6 +84,7 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
     requireThat(
       a.isPaper === true &&
         Array.isArray(a.accounts) &&
+        (!this.config?.requireSingleAccount || a.accounts.length === 1) &&
         a.accounts.includes(accountId) &&
         a.selectedAccount === accountId,
       'IBKR_PAPER_SESSION_REQUIRED',
@@ -230,7 +231,10 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
     );
     requireThat(
       Array.isArray(accounts) &&
-        accounts.some((a) => a.accountId === f.accountId || a.id === f.accountId),
+        (!this.config?.requireSingleAccount || accounts.length === 1) &&
+        accounts.some(
+          (a) => (a.accountId ?? a.id) === f.accountId && (!a.id || a.id === f.accountId),
+        ),
       'IBKR_POSITION_UNAVAILABLE',
       '无法核对账户持仓范围。',
       409,
@@ -326,23 +330,41 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
       { body: this.payload(f, terms.clientOrderId), signal, guard },
     );
   }
+  private async currentOrders(
+    accountId: string,
+    signal?: AbortSignal,
+  ): Promise<z.infer<typeof PaperOrdersSchema>> {
+    const read = async (force: boolean): Promise<z.infer<typeof PaperOrdersSchema>> =>
+      parse(
+        PaperOrdersSchema,
+        await this.request('GET', '/iserver/account/orders', {
+          query: { accountId, force },
+          signal,
+        }),
+      );
+    // IBKR can return an empty array as it clears the order cache, even with snapshot=true.
+    // Read the repopulated cache once, respecting the transport pace. Never replay a write.
+    const first = await read(true);
+    return first.orders.length === 0 ? read(false) : first;
+  }
   async positionEffect(
     raw: unknown,
     signal?: AbortSignal,
   ): Promise<{ position: number; observedAt: string; atomic: boolean }> {
     const f = parse(PaperOrderSchema, raw, 'INVALID_ORDER', '订单字段尚未完整或无效。', 400);
     const qty = await this.positionQuantity(f, signal);
-    const orders = parse(
-      PaperOrdersSchema,
-      await this.request('GET', '/iserver/account/orders', {
-        query: { accountId: f.accountId, force: true },
-        signal,
-      }),
-    );
+    const orders = await this.currentOrders(f.accountId, signal);
     requireThat(
       orders.snapshot === true &&
         Array.isArray(orders.orders) &&
-        orders.orders.every((o) => o.account ?? o.acct),
+        orders.orders.every((o) => {
+          const ids = [o.account, o.acct, o.accountId].filter((v) => v !== undefined);
+          return (
+            ids[0] &&
+            ids.every((v) => v === ids[0]) &&
+            (ids[0] !== f.accountId || (o.conid !== undefined && !!o.status))
+          );
+        }),
       'IBKR_POSITION_UNAVAILABLE',
       '当前挂单快照不完整。',
       409,
@@ -452,32 +474,41 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
     parse(ClientOrderIdSchema, clientOrderId);
     if (brokerOrderId !== undefined) parse(PaperOrderIdSchema, brokerOrderId);
     await this.session(f.accountId, signal);
-    const x = parse(
-      PaperOrdersSchema,
-      await this.request('GET', '/iserver/account/orders', {
-        query: { accountId: f.accountId, force: true },
-        signal,
-      }),
-    );
-    requireThat(Array.isArray(x.orders), 'IBKR_SCHEMA', '券商订单簿响应无效。', 502);
-    const rows = x.orders.filter(
-      (o) =>
-        (o.account ?? o.acct ?? o.accountId) === f.accountId &&
-        (brokerOrderId
-          ? String(o.orderId) === String(brokerOrderId)
-          : o.order_ref === clientOrderId),
-    );
+    const x = await this.currentOrders(f.accountId, signal);
+    const rows = x.orders.filter((o) => {
+      const sameId = brokerOrderId !== undefined && String(o.orderId) === brokerOrderId;
+      const sameRef = o.order_ref === clientOrderId;
+      if (!sameId && !sameRef) return false;
+      const accounts = [o.account, o.acct, o.accountId].filter((a) => a !== undefined);
+      requireThat(
+        accounts[0] && accounts.every((a) => a === accounts[0]),
+        'IBKR_RECONCILIATION',
+        '券商回执的账户标识缺失或不一致。',
+        409,
+      );
+      if (accounts[0] !== f.accountId) return false;
+      requireThat(
+        (brokerOrderId === undefined || sameId) && (o.order_ref === undefined || sameRef),
+        'IBKR_RECONCILIATION',
+        '券商订单编号和客户引用指向不同记录，请核对原单。',
+        409,
+      );
+      return true;
+    });
     requireThat(rows.length <= 1, 'IBKR_RECONCILIATION', '发现多个相同订单标识，需人工核对。', 409);
     const o = rows[0];
     if (!o) return null;
     requireThat(
-      Number(o.conid) === f.conid && o.side === f.side && Number(o.totalSize) === f.quantity,
+      Number(o.conid) === f.conid &&
+        o.side === f.side &&
+        /^[1-9]\d*(?:\.0+)?$/.test(String(o.totalSize)) &&
+        Number(o.totalSize) === f.quantity,
       'IBKR_RECONCILIATION',
       '券商订单与保存需求不匹配。',
       409,
     );
     requireThat(
-      /^\d{1,30}$/.test(String(o.orderId)) &&
+      PaperOrderIdSchema.safeParse(o.orderId).success &&
         typeof o.status === 'string' &&
         o.status.length <= 100,
       'IBKR_SCHEMA',

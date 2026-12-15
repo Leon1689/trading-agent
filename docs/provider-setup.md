@@ -1,5 +1,9 @@
 # 数据源接入参考
 
+## IBKR 独立模拟订单工作台（v228）
+
+[启动与复核步骤](validation/ibkr-paper-orders.md)说明单账户订单许可和单独的改价开关。只读入口不授予任何执行权限。选填的 `execution.ibkr.requireSingleAccount: true` 同时约束单一白名单和网关返回的账户范围。
+
 ## IBKR 单一模拟账户复核（v227）
 
 [IBKR 本地运行与验证](validation/ibkr-paper-local.md)给出检测、只读工作台和证书设置。新增 `providers.ibkr.paperOnly` 仅在显式开启时要求一个已配置的模拟账户，并在每次读取时复核会话身份。下方通用例子仍按既有方式配置，5000 需换成实际网关端口。

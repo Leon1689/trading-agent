@@ -4,7 +4,9 @@
 
 A personal trading assistant designed and maintained by Leon1689. React/Vite conversation, holdings and inbox features call a Hono API backed by typed application services, deterministic option/Wheel domains and scoped repositories. Models share ten trading task tools. Each external broker action requires authenticated human confirmation in the interface.
 
-2026-12-15, design v227. **98 of 114 verified, 16 pending.** The [IBKR PAPER guide](docs/validation/ibkr-paper-local.md) covers the local read-only workbench, selected-account checks, and DUT support. One authorized stock What-If was verified. No order was placed.
+2026-12-15, design v228. **98 of 114 verified, 16 pending.** The [IBKR PAPER order workbench](docs/validation/ibkr-paper-orders.md) separates order review from read-only access. Submission, price changes and cancellation each require personal confirmation. The browser regression uses an in-memory broker.
+
+Historical record · 2026-12-15, design v227. **98 of 114 verified, 16 pending.** The [IBKR PAPER guide](docs/validation/ibkr-paper-local.md) covers the local read-only workbench, selected-account checks, and DUT support. One authorized stock What-If was verified. No order was placed.
 
 Historical record · 2026-12-14, design v226. **98 of 114 verified, 16 awaiting acceptance**. This update covers option provenance, account identity, order previews, strategy and valuation timing, notification privacy and mobile access. After building, run `npm run check:browser` with Chrome or Chromium. Authorized data, devices and broker accounts still require verification. [Evidence](docs/validation/cloud-acceptance-v226.md)
 

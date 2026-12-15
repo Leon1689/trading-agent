@@ -396,7 +396,32 @@ export function OrderCard({
           {warning}
         </p>
       ))}
-      {viewed.lastError && <p className="notice">{viewed.lastError}</p>}
+      {presentation.kind === 'CANCEL_PENDING' && (
+        <p role="status" className="notice">
+          {t('撤单请求已受理，仍需确认最终结果。请点击「只读查询最新状态」，核对成交和剩余数量。')}
+        </p>
+      )}
+      {viewed.state?.kind === 'UNKNOWN' && viewed.state.action === 'CANCEL' ? (
+        <div role="status" className="notice">
+          {t('撤单结果未核实，原单可能仍有效。请先查单，切勿重复发送。')}
+          {viewed.lastError && (
+            <details>
+              <summary>{t('服务端原始说明')}</summary>
+              {viewed.lastError}
+            </details>
+          )}
+        </div>
+      ) : (
+        viewed.lastError && <p className="notice">{viewed.lastError}</p>
+      )}
+      {!challenge &&
+        !unmatched &&
+        presentation.kind === 'ACKNOWLEDGED' &&
+        viewed.receipt?.snapshot !== true && (
+          <p role="status" className="fine-print">
+            {t('已收到订单编号。请先只读查单，核对成交和剩余数量，再决定是否改价或撤单。')}
+          </p>
+        )}
       {unmatched && (
         <p role="status" className="notice">
           {t('本次未查到订单。无法据此判定失败，请在券商核对，避免重复提交。')}{' '}
