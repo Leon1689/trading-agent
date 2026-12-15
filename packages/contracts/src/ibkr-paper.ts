@@ -151,3 +151,69 @@ export const PaperPayloadSchema = z
 export type PaperOrder = z.infer<typeof PaperOrderSchema>;
 export type PaperOptions = z.infer<typeof PaperOptionsSchema>;
 export type PaperPosition = z.infer<typeof PaperPositionsSchema>[number];
+
+// A warning, a rejection, and an acknowledgment are mutually exclusive for one order.
+const brokerNotice = z
+  .string()
+  .min(1)
+  .max(4000)
+  .refine((value) => value.trim().length > 0);
+const submittedIdentity = {
+  local_order_id: ClientOrderIdSchema.optional(),
+  order_ref: ClientOrderIdSchema.optional(),
+  cOID: ClientOrderIdSchema.optional(),
+  account: PaperAccountSchema.optional(),
+  accountId: PaperAccountSchema.optional(),
+  acctId: PaperAccountSchema.optional(),
+  acct: PaperAccountSchema.optional(),
+  conid: conid.optional(),
+};
+const submissionError = z.strictObject({ error: brokerNotice });
+const submissionWarning = z.strictObject({
+  ...submittedIdentity,
+  id: PaperReplyIdSchema,
+  message: z.array(brokerNotice).min(1).max(10),
+  isSuppressed: z.literal(false).optional(),
+  messageIds: z.array(z.string().min(1).max(120)).max(10).optional(),
+});
+const submissionAcknowledgment = z.strictObject({
+  ...submittedIdentity,
+  order_id: PaperOrderIdSchema,
+  order_status: z.enum([
+    'PendingSubmit',
+    'PreSubmitted',
+    'Submitted',
+    'PartiallyFilled',
+    'Filled',
+    'Inactive',
+    'PendingCancel',
+    'PreCancelled',
+    'Cancelled',
+    'Canceled',
+    'Rejected',
+    'Expired',
+  ]),
+  encrypt_message: z.string().max(20).optional(),
+  warning_message: brokerNotice.optional(),
+  text: brokerNotice.optional(),
+});
+export const PaperSubmissionResponseSchema = z
+  .union([
+    submissionError,
+    z.tuple([z.union([submissionError, submissionWarning, submissionAcknowledgment])]),
+  ])
+  .transform((v) => (Array.isArray(v) ? v[0] : v));
+export const PaperDeclineResponseSchema = z.tuple([]);
+export const PaperCancellationResponseSchema = z
+  .strictObject({
+    msg: z
+      .string()
+      .trim()
+      .regex(/^(?:Request was )?submitted[.!]?$/i)
+      .optional(),
+    accepted: z.literal(true).optional(),
+    order_id: PaperOrderIdSchema.optional(),
+    account: PaperAccountSchema.nullish(),
+    conid: z.union([conid, z.literal(-1)]).optional(),
+  })
+  .refine((v) => v.msg !== undefined || v.accepted === true || v.order_id !== undefined);

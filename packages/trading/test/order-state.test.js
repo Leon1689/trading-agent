@@ -249,6 +249,8 @@ test('each broker warning requires a new human capability; decline is a separate
   f.state.response = [{ id: 'warning-1', message: ['Review terms'] }];
   let row = await f.confirm(f.review(await f.preview()));
   assert.equal(row.state.kind, 'AWAITING_BROKER_REPLY');
+  assert.equal(Object.hasOwn(row, 'replyId'), false);
+  assert.equal(f.records.get(row.id).replyId, 'warning-1');
   assert.equal(f.state.replyCalls, 0);
   assert.throws(() => f.review(row, 'SUBMIT'), { code: 'INTENT_STATE' });
   const approval = f.review(row, 'REPLY');
@@ -256,6 +258,7 @@ test('each broker warning requires a new human capability; decline is a separate
   row = await f.confirm(approval);
   assert.equal(row.state.kind, 'AWAITING_BROKER_REPLY');
   await assert.rejects(f.confirm(approval), { code: 'CONFIRMATION_REQUIRED' });
+  f.state.response = [];
   row = await f.confirm(f.review(row, 'DECLINE'));
   assert.equal(row.state.kind, 'DECLINED');
   assert.equal(f.state.replyCalls, 2);
@@ -626,4 +629,160 @@ test('IBKR: the order state machine cannot turn a failed cancellation request in
     ),
     null,
   );
+});
+
+test('IBKR: conflicting submission IDs or echoed fields never bind a different order to the approved draft', async () => {
+  const ok = { order_id: '101', order_status: 'Submitted' };
+  for (const body of [
+    { ...ok, local_order_id: 'unrelated' },
+    { ...ok, order_ref: 'other' },
+    { ...ok, cOID: 'other' },
+    { ...ok, acctId: 'DU2' },
+    { ...ok, account: 'DU1', accountId: 'DU2' },
+    { ...ok, conid: 200 },
+    { ...ok, order_id: Number.MAX_SAFE_INTEGER + 1 },
+    { ...ok, order_id: ['101'] },
+    { ...ok, order_status: '' },
+    { ...ok, error: 'Submission result conflicts with the ID' },
+    { ...ok, id: 'reply-1', message: ['Warning'] },
+  ]) {
+    const f = fixture();
+    f.state.response = [body];
+    const review = f.review(await f.preview());
+    const row = await f.confirm(review);
+    assert.deepEqual(row.state, { kind: 'UNKNOWN', action: 'SUBMIT' });
+    assert.equal(row.brokerOrderId, undefined);
+    assert.equal(f.state.submitCalls, 1);
+    assert.throws(() => f.review(row, 'CANCEL'), { code: 'INTENT_STATE' });
+    await assert.rejects(f.confirm(review), { code: 'CONFIRMATION_REQUIRED' });
+    const unmatched = await f.app.refresh({ id: row.id });
+    assert.equal(unmatched.reconciliation, 'NOT_FOUND_NOT_PROOF_OF_FAILURE');
+    assert.equal(f.state.submitCalls, 1);
+  }
+});
+
+test('IBKR: a single matching acknowledgment preserves exact numeric or string IDs and never proves a fill', async () => {
+  for (const id of [101, '9876543210123456789012']) {
+    const f = fixture();
+    const original = await f.preview();
+    const ref = f.records.get(original.id).clientOrderId;
+    f.state.response = [
+      {
+        order_id: id,
+        order_status: 'Submitted',
+        local_order_id: ref,
+        order_ref: ref,
+        account: fields.accountId,
+        acctId: fields.accountId,
+        conid: String(fields.conid),
+        encrypt_message: '1',
+        warning_message: 'Review this notice',
+      },
+    ];
+    const row = await f.confirm(f.review(original));
+    assert.equal(row.state.kind, 'ACKNOWLEDGED');
+    assert.equal(row.brokerOrderId, String(id));
+    assert.equal(row.executionResultIsFill, false);
+    assert.deepEqual(row.warnings, ['Review this notice']);
+    assert.equal(f.state.submitCalls, 1);
+  }
+});
+
+test('IBKR: mixed, suppressed, repeated or incomplete warnings stay uncertain and cannot be answered again', async () => {
+  const warning = { id: 'prompt-a', message: ['Review limit'] };
+  for (const answer of [
+    [{ ...warning, isSuppressed: true }],
+    [{ ...warning, message: [' '] }],
+    [{ ...warning, id: 'invalid reply' }],
+    [{ ...warning, message: ['A'.repeat(4001)] }],
+    [{ ...warning, local_order_id: 'another' }],
+    [{ error: 'first' }, { ...warning }],
+    { error: 'unclear', order_id: '999' },
+  ]) {
+    const f = fixture();
+    f.state.response = answer;
+    const row = await f.confirm(f.review(await f.preview()));
+    assert.equal(row.state.kind, 'UNKNOWN');
+    assert.throws(() => f.review(row, 'REPLY'), { code: 'INTENT_STATE' });
+    assert.equal(f.state.replyCalls, 0);
+  }
+  for (const next of [
+    [warning],
+    [{ order_id: '888', order_status: 'Submitted', local_order_id: 'other' }],
+    { error: 'expired' },
+  ]) {
+    const f = fixture();
+    f.state.response = [warning];
+    const prior = await f.confirm(f.review(await f.preview()));
+    f.state.response = next;
+    const row = await f.confirm(f.review(prior, 'REPLY'));
+    assert.deepEqual(row.state, { kind: 'UNKNOWN', action: 'REPLY' });
+    assert.throws(() => f.review(row, 'REPLY'), { code: 'INTENT_STATE' });
+    assert.equal(f.state.replyCalls, 1);
+    assert.equal(f.state.submitCalls, 1);
+  }
+});
+
+test('IBKR: a contradictory reply to a decline is not evidence of a final rejection or a released commitment', async () => {
+  for (const response of [
+    [{ order_id: '101', order_status: 'Submitted' }],
+    [{ id: 'warning-2', message: ['Review again'] }],
+    { error: 'reply expired' },
+    {},
+    { accepted: true },
+  ]) {
+    const f = fixture();
+    f.state.response = [{ id: 'warning-1', message: ['Confirm terms'] }];
+    const prior = await f.confirm(f.review(await f.preview()));
+    f.state.response = response;
+    const row = await f.confirm(f.review(prior, 'DECLINE'));
+    assert.deepEqual(row.state, { kind: 'UNKNOWN', action: 'DECLINE' });
+    assert.equal(f.state.replyCalls, 1);
+    assert.equal(f.state.submitCalls, 1);
+    assert.equal((await f.app.refresh({ id: row.id })).state.kind, 'UNKNOWN');
+  }
+});
+
+test('IBKR: only an unambiguous initial rejection closes the draft; an uncertain response recovers by lookup', async () => {
+  for (const response of [{ error: 'Rejected by broker' }, [{ error: 'Rejected by broker' }]]) {
+    const f = fixture();
+    f.state.response = response;
+    assert.equal((await f.confirm(f.review(await f.preview()))).state.kind, 'REJECTED');
+  }
+  const f = fixture();
+  f.state.response = [
+    { order_id: '808', order_status: 'Submitted', local_order_id: 'other-draft' },
+  ];
+  const row = await f.confirm(f.review(await f.preview()));
+  assert.equal(row.state.kind, 'UNKNOWN');
+  f.state.receipt = {
+    orderId: '101',
+    status: 'Submitted',
+    filledQuantity: 0,
+    remainingQuantity: 2,
+    snapshot: true,
+  };
+  const found = await f.app.refresh({ id: row.id });
+  assert.equal(found.state.kind, 'ACKNOWLEDGED');
+  assert.equal(found.brokerOrderId, '101');
+  assert.equal(f.state.submitCalls, 1);
+});
+
+test('IBKR: cancellation acknowledgments with competing identities or contrary signals remain unresolved', async () => {
+  for (const extra of [
+    { orderId: 999 },
+    { acctId: 'DU2' },
+    { local_order_id: 'different' },
+    { error: '' },
+    { order_status: 'Rejected' },
+  ]) {
+    const f = fixture();
+    const initial = await f.confirm(f.review(await f.preview()));
+    f.state.cancelResponse = { order_id: '101', msg: 'Request was submitted', ...extra };
+    const updated = await f.confirm(f.review(initial, 'CANCEL'));
+    assert.deepEqual(updated.state, { kind: 'UNKNOWN', action: 'CANCEL' });
+    assert.equal(updated.brokerOrderId, initial.brokerOrderId);
+    assert.deepEqual(updated.receipt, initial.receipt);
+    assert.equal(f.state.cancelCalls, 1);
+  }
 });

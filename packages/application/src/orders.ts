@@ -1,3 +1,8 @@
+import {
+  PaperCancellationResponseSchema,
+  PaperDeclineResponseSchema,
+  PaperSubmissionResponseSchema,
+} from '../../contracts/src/ibkr-paper.ts';
 import type { PaperConversions } from './paper-conversion.ts';
 import type { PaperAmendments } from './paper-amendment.ts';
 import { budgetBlockCode } from '../../domain/src/execution-budget.ts';
@@ -106,31 +111,17 @@ type Schema<T> = {
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
-function cancellationAcknowledged(response: Record<string, unknown>, row: OrderRecord): boolean {
-  const { msg, accepted, account, order_id: orderId, conid } = response;
-  if (accepted !== undefined && accepted !== true) return false;
-  if (
-    msg !== undefined &&
-    (typeof msg !== 'string' || !/^(?:Request was )?submitted[.!]?$/i.test(msg.trim()))
-  )
-    return false;
-  if (
-    orderId !== undefined &&
-    ((typeof orderId !== 'string' &&
-      !(typeof orderId === 'number' && Number.isSafeInteger(orderId))) ||
-      String(orderId) !== row.brokerOrderId)
-  )
-    return false;
-  const immediate = conid === -1 && account === null && orderId !== undefined;
-  if (
-    !immediate &&
-    ((account !== undefined && account !== row.fields.accountId) ||
-      (conid !== undefined &&
-        (!['string', 'number'].includes(typeof conid) ||
-          String(conid) !== String(row.fields.conid))))
-  )
-    return false;
-  return accepted === true || msg !== undefined || orderId !== undefined;
+function cancellationAcknowledged(response: unknown, row: OrderRecord): boolean {
+  const parsed = PaperCancellationResponseSchema.safeParse(response);
+  if (!parsed.success) return false;
+  const { account, order_id: orderId, conid } = parsed.data;
+  if (orderId !== undefined && orderId !== row.brokerOrderId) return false;
+  if (account === null || conid === -1)
+    return conid === -1 && account === null && orderId !== undefined;
+  return (
+    (account === undefined || account === row.fields.accountId) &&
+    (conid === undefined || String(conid) === String(row.fields.conid))
+  );
 }
 function checkpoint(signal?: AbortSignal, guard?: () => void): void {
   signal?.throwIfAborted();
@@ -213,7 +204,7 @@ export class OrderApplication {
     );
   }
   private public(row: OrderRecord): PublicOrder {
-    const { approval: _approval, ...safe } = row;
+    const { approval: _approval, replyId: _replyId, ...safe } = row;
     return {
       ...safe,
       state: orderState(row),
@@ -856,16 +847,11 @@ export class OrderApplication {
     response: unknown,
     row: OrderRecord,
   ): { state: BrokerOutcomeState; changes: Record<string, unknown> } {
-    const first: unknown = Array.isArray(response) ? response[0] : undefined;
-    const rejected = object(response) ? response.error : object(first) ? first.error : undefined;
     if (row.pendingAction === 'CANCEL') {
       // A failed cancellation describes the request only. Keep the original order and exposure.
       // The caller records UNKNOWN on ambiguous outcomes and allows a read-only reconciliation.
       this.check(
-        object(response) &&
-          !Array.isArray(response) &&
-          !rejected &&
-          cancellationAcknowledged(response, row),
+        cancellationAcknowledged(response, row),
         'IBKR_CANCEL_UNCONFIRMED',
         '未能核实撤单请求，原单可能仍在工作。请先查单。',
         409,
@@ -875,47 +861,54 @@ export class OrderApplication {
         changes: { receipt: { ...row.receipt, cancellationRequested: true } },
       };
     }
-    if (rejected)
+    if (row.pendingAction === 'DECLINE') {
+      // An order ID, a stale warning or an error cannot establish a successful decline.
+      this.check(
+        PaperDeclineResponseSchema.safeParse(response).success,
+        'IBKR_SCHEMA',
+        '无法核实拒绝警告的结果，请先查单。',
+      );
+      return {
+        state: { kind: 'DECLINED' },
+        changes: { receipt: { warningDeclined: true }, replyId: null, warnings: [] },
+      };
+    }
+    const parsed = PaperSubmissionResponseSchema.safeParse(response);
+    this.check(parsed.success, 'IBKR_SCHEMA', '无法核实单笔委托的券商响应，请先查单。');
+    const entry = parsed.data;
+    if ('error' in entry) {
+      // A reply can fail after the initial request reached the broker.
+      this.check(row.pendingAction === 'SUBMIT', 'IBKR_SCHEMA', '券商警告回复结果不明，请先查单。');
       return {
         state: { kind: 'REJECTED' },
-        changes: { receipt: { error: String(rejected).slice(0, 4000) } },
+        changes: { receipt: { error: entry.error } },
       };
-    if (row.pendingAction === 'DECLINE') {
-      this.check(response && typeof response === 'object', 'IBKR_SCHEMA', '拒绝警告响应不明确。');
-      return { state: { kind: 'DECLINED' }, changes: { receipt: { warningDeclined: true } } };
     }
     this.check(
-      Array.isArray(response) && response.length === 1 && object(first),
-      'IBKR_SCHEMA',
-      '券商返回不明确，需查单。',
+      [entry.account, entry.acct, entry.acctId, entry.accountId].every(
+        (id) => id === undefined || id === row.fields.accountId,
+      ) &&
+        [entry.local_order_id, entry.order_ref, entry.cOID].every(
+          (ref) => ref === undefined || ref === row.clientOrderId,
+        ) &&
+        (entry.conid === undefined || Number(entry.conid) === row.fields.conid),
+      'IBKR_RECONCILIATION',
+      '券商响应与原委托身份不符，请核对原单。',
     );
-    if (
-      first.id &&
-      Array.isArray(first.message) &&
-      first.message.length &&
-      first.message.every((message) => typeof message === 'string')
-    ) {
+    if ('id' in entry) {
+      this.check(entry.id !== row.replyId, 'IBKR_SCHEMA', '券商返回同一个警告编号，请先核实结果。');
       return {
         state: { kind: 'AWAITING_BROKER_REPLY' },
-        changes: {
-          replyId: String(first.id),
-          warnings: first.message.map((message) => String(message).slice(0, 4000)),
-          receipt: null,
-        },
+        changes: { replyId: entry.id, warnings: entry.message, receipt: null },
       };
     }
-    this.check(
-      /^\d{1,30}$/.test(String(first.order_id)) && typeof first.order_status === 'string',
-      'IBKR_SCHEMA',
-      '券商未返回可核对的订单编号。',
-    );
     return {
       state: { kind: 'ACKNOWLEDGED' },
       changes: {
-        brokerOrderId: String(first.order_id),
+        brokerOrderId: entry.order_id,
         replyId: null,
-        warnings: [],
-        receipt: { orderId: String(first.order_id), status: first.order_status },
+        warnings: [entry.warning_message, entry.text].filter((s): s is string => s !== undefined),
+        receipt: { orderId: entry.order_id, status: entry.order_status },
       },
     };
   }

@@ -1,6 +1,8 @@
 # trading agent architecture
 
-2026-12-15 · design v228 · S270. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-15 · design v229 · S271. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+
+S271 checks each IBKR submission or warning response against one frozen order. The contract requires a single unambiguous outcome. The application verifies supplied account and client references and keeps warning identifiers private. Uncertain results require reconciliation. The isolated browser tests cover both a blank desktop workflow and a narrow-screen draft.
 
 S270 adds a separate [IBKR PAPER order launcher](validation/ibkr-paper-orders.md). Read-only access stays independent. Only the local human review routes can approve a broker action. The dedicated order workspace keeps per-account history for recovery and requires exactly one selected simulated account. When a forced order refresh returns an empty array, a single paced non-forced read checks the refreshed list. A cancellation error preserves the source order and its commitments until reconciled. Conflicting order identities or limit prices stop the workflow. The end-to-end exercise uses a fully synthetic gateway.
 

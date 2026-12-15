@@ -1,6 +1,8 @@
 # trading agent technical design
 
-2026-12-15 · design v228 · S270. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-15 · design v229 · S271. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+
+S271 parses one broker outcome with Zod before saving it. Conflicting identifiers, unsafe numeric IDs, mixed errors, repeated warnings and ambiguous replies to a decline stay pending reconciliation. A bare order ID cannot establish a fill. A cancellation response must match the source order. The simulated desktop exercise also covers contract selection and an extra warning.
 
 S270 adds a separate [IBKR PAPER order launcher](validation/ibkr-paper-orders.md). Read-only access stays independent. Only the local human review routes can approve a broker action. The dedicated order workspace keeps per-account history for recovery and requires exactly one selected simulated account. When a forced order refresh returns an empty array, a single paced non-forced read checks the refreshed list. A cancellation error preserves the source order and its commitments until reconciled. Conflicting order identities or limit prices stop the workflow. The end-to-end exercise uses a fully synthetic gateway.
 

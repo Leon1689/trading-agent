@@ -1,6 +1,8 @@
 # Conversational trading and IBKR paper execution
 
-2026-12-15 · v228 · [当前 IBKR PAPER 复核流程](validation/ibkr-paper-orders.md)包含独立的模拟订单启动器、委托缓存复查、原单改价和撤单结果处理。下方原版流程保留历史语境，以本页顶部及对应版本说明为准。
+2026-12-15 · v229 · [IBKR 模拟订单操作步骤](validation/ibkr-paper-orders.md)覆盖「本轮权限 → 订单拟定/查询」、手动核对合约及每层警告。资料完整的表单会请求预览，点击提交、改价和撤单分别由本人确认。委托标识或错误提示冲突时须先查原单。
+
+2026-12-15 · v228 · [IBKR PAPER 复核流程](validation/ibkr-paper-orders.md)包含独立的模拟订单启动器、委托缓存复查、原单改价和撤单结果处理。下方原版流程保留历史语境，以本页顶部及对应版本说明为准。
 
 2026-12-15 · v227 · [IBKR 本机联调](validation/ibkr-paper-local.md)已验证单一 PAPER 的只读连接及一次股票 What-If。DU 系列现同时支持原有数字格式和 DUT 加六位数字。预览提示与订单提交后的券商警告分别显示，缺失的报价时点不使用预览接收时间代替。实际提交、成交回报和对账仍待本人操作。
 
