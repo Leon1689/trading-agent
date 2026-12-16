@@ -96,11 +96,17 @@ export function FixedReconciliationDetails({
             .filter(Boolean)
             .join(' · '),
           kindName:
-            row.kind === 'OPTION_OPEN'
-              ? t('期权开仓')
-              : row.kind === 'OPTION_CLOSE'
-                ? t('期权买回')
-                : t('股票交割'),
+            row.kind === 'LONG_OPEN'
+              ? t('买入开仓')
+              : row.kind === 'LONG_CLOSE'
+                ? t('卖出平仓')
+                : row.kind === 'LONG_EXPIRY'
+                  ? t('无价值到期')
+                  : row.kind === 'OPTION_OPEN'
+                    ? t('期权开仓')
+                    : row.kind === 'OPTION_CLOSE'
+                      ? t('期权买回')
+                      : t('股票交割'),
           unitsLabel:
             row.quantity + ' ' + (row.units === 'CONTRACTS' ? t('张（期权）') : t('股（股票）')),
           cash: row.link?.cashEventId,

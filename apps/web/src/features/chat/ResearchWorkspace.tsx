@@ -1,3 +1,4 @@
+import { IbkrOptionWorkbench } from './IbkrOptionResearch.tsx';
 import { useI18n } from '../../shared/i18n.tsx';
 import { ConversationStrategies } from './ConversationStrategies.tsx';
 import { StrategyArena } from './StrategyArena.tsx';
@@ -79,6 +80,12 @@ export function ResearchWorkspace({
       </button>
       {watchlist && <PredictionWatchlist client={client} scopes={scopes} onResult={addResult} />}
       <CompoundingWorkbench client={client} scopes={scopes} onResult={addResult} />
+      <IbkrOptionWorkbench
+        client={client}
+        accountId={accountId}
+        selectionRevision={selectionRevision}
+        scopes={scopes}
+      />
       <OptionResearchWorkbench client={client} scopes={scopes} />
       <FilingsWorkbench client={client} scopes={scopes} chatId={chatId} />
       <EarningsCalendarWorkbench client={client} scopes={scopes} />

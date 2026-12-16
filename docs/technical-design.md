@@ -1,6 +1,18 @@
 # trading agent technical design
 
-2026-12-15 · design v231 · S275. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-16 · design v232 · S277 and S278. The [design](agent-design.md) covers 114 requirements. The [acceptance matrix](agent-requirements.json) records 100 verified, 12 implemented and 2 blocked. Dated sections describe their respective versions.
+
+## Conversational research and per-stock cost
+
+`scripts/deepseek-workbench.mjs` resolves an opt-in profile. `apps/api/src/standalone-runtime.ts` passes the selected model secret into the model runner. The macOS launcher uses a fresh environment, runs the installed Node binary and reopens Chrome with the local origin. Research and PAPER data remain in separate stores. The PAPER profile denies LIVE, unrestricted amendment, conversion and unattended activity.
+
+`research_market.companyBrief` accepts a stock and report view. CIK hints require issuer verification. Ambiguous periods and amendments fail closed. Index and XBRL observations are reused within a request. Only completed read-only company lookups can be reused within a turn. The final permitted DeepSeek call can be reserved for prose. A length-limited turn never inherits an old answer. `research_market.ibkrOptions` is session-bound, requires three scopes and returns typed observations. Disconnection aborts pending reads.
+
+`assess_position.showStockCost` carries a symbol and local-display marker. The human browser separately reads the current account selection, matching ledger version and eligible saved observation. Receipt previews bind the exact input and revision. A separate explicit mapping choice may confirm the single next ledger revision. If it fails, the receipt remains saved and requires review. No automatic replay follows. Confirmed long-option debit, credit and fees affect P immediately. No fair-value mark enters cash.
+
+[Usage](deepseek-workbench.md) · [Evidence and limitations](validation/conversational-research.md)
+
+## Previous records
 
 S275 persists the first unmatched lookup and a constrained detail result. UNMATCHED is a non-reviewable projection of a previously acknowledged record. An unchanged miss leaves its revision intact. A matching snapshot clears the gap even if the older receipt has the same fingerprint. A status returned outside the order list is advisory. The separate reader checks identities and quantities through a GET-only transport after Gateway authentication.
 

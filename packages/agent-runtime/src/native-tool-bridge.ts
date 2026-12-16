@@ -2,7 +2,7 @@ import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { z } from 'zod';
 import { NativeToolResultSchema } from '../../contracts/src/native-tool-result.ts';
 import type { NativeToolResult } from '../../contracts/src/native-tool-result.ts';
-import { TaskResultSchema } from '../../contracts/src/trading-tasks.ts';
+import { TASK_INPUT_SCHEMAS, TaskResultSchema } from '../../contracts/src/trading-tasks.ts';
 import {
   nativeToolFailure,
   PiRunError,
@@ -39,6 +39,9 @@ export function createNativeToolBridge(
   const limit = z.number().int().min(0).max(1000).parse(maxToolCalls);
   let toolCalls = 0;
   let executedToolCalls = 0;
+  // One turn, one set of grants. Only single-purpose, read-only SEC queries may share a result.
+  // A new turn, a different CIK/period, private data or any write always reaches the normal gate.
+  const filings = new Map<string, NativeToolResult>();
   const tools = inputs.map((definition) => {
     // Capture the selected implementation and metadata, so a caller cannot swap it mid-turn.
     const tool = { ...definition };
@@ -84,6 +87,27 @@ export function createNativeToolBridge(
           combined.throwIfAborted();
           if (ports.closed())
             return { ...nativeToolFailure({ code: 'CANCELLED' }), terminate: true };
+          const query =
+            tool.name === 'research_market'
+              ? TASK_INPUT_SCHEMAS.research_market.safeParse(safeArgs)
+              : null;
+          const data = query?.success ? query.data : null;
+          const key =
+            data?.companyBrief &&
+            !data.symbols.length &&
+            !data.fileIds.length &&
+            !data.inspectEventFiles &&
+            Object.keys(data).every((k) =>
+              ['companyBrief', 'question', 'symbols', 'fileIds', 'inspectEventFiles'].includes(k),
+            )
+              ? JSON.stringify([
+                  data.companyBrief.symbol,
+                  data.companyBrief.view,
+                  data.companyBrief.cik ?? null,
+                ])
+              : null;
+          const previous = key ? filings.get(key) : undefined;
+          if (previous) return structuredClone(previous);
           executedToolCalls++;
           const result = await untilRuntimeAbort(
             tool.execute(id, safeArgs, combined, (partial) => {
@@ -109,6 +133,16 @@ export function createNativeToolBridge(
               return parsed.data;
             }
             return nativeToolFailure(parsed.data.details);
+          }
+          if (key) {
+            const receipt = TaskResultSchema.safeParse(parsed.data.details);
+            if (
+              receipt.success &&
+              receipt.data.task === 'research_market' &&
+              !receipt.data.effects.length &&
+              (receipt.data.data?.filingReport || receipt.data.data?.publicEvents)
+            )
+              filings.set(key, structuredClone(parsed.data));
           }
           return parsed.data;
         } catch (error) {

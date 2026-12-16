@@ -76,8 +76,13 @@ export function VoiceInput({
           checked={consent}
           disabled={disabled || !supported}
           onChange={(event) => {
-            if (event.target.checked) setConsent(true);
-            else clear();
+            if (!event.target.checked) {
+              clear();
+              return;
+            }
+            // A fresh opt-in must not keep an empty result from the previous attempt.
+            if (state.phase === 'ERROR' && !text) controller.current?.cancel();
+            setConsent(true);
           }}
         />
         {t('本次允许使用浏览器麦克风与语音服务')}
@@ -123,7 +128,11 @@ export function VoiceInput({
             ? t('正在听取语音…')
             : state.phase === 'STOPPING'
               ? t('等待最终识别文字…')
-              : t('请核对后加入草稿')}
+              : text.trim()
+                ? t('请核对后加入草稿')
+                : consent && state.phase === 'IDLE'
+                  ? t('准备就绪。点击「开始语音输入」，看到「正在听取语音」后再说话。')
+                  : null}
         {state.interim ? ' ' + t('临时识别：{text}', { text: state.interim }) : ''}
       </p>
       <label>

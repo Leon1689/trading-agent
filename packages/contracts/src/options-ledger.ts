@@ -1,3 +1,9 @@
+import { StockBasisSaveSchema } from './stock-basis.ts';
+import {
+  LongOptionListSchema,
+  LongOptionSaveSchema,
+  LongOptionAuditSchema,
+} from './long-options.ts';
 import {
   LedgerOptionOpenSaveSchema,
   LedgerOptionOpenEvidenceSchema,
@@ -90,6 +96,7 @@ export const LedgerStateSchema = z
     revision,
     positions: z.record(symbol, position),
     trades: z.array(trade),
+    longOptionEvents: LongOptionListSchema.optional(),
     proposals: z.array(
       z.looseObject({
         id: z.string().min(1).max(120),
@@ -180,6 +187,8 @@ const pending = z
   })
   .refine((v) => entry(v.action).safeParse(v.data).success);
 export const LedgerCommandSchema = z.discriminatedUnion('action', [
+  StockBasisSaveSchema.extend({ action: z.literal('applyStockBasis') }),
+  LongOptionSaveSchema.extend({ action: z.literal('applyLongOption') }),
   LedgerOptionOpenSaveSchema.extend({ action: z.literal('applyOptionOpen') }),
   LedgerOptionCloseSaveSchema.extend({ action: z.literal('applyOptionClose') }),
   LedgerDeliverySaveSchema.extend({ action: z.literal('applyDelivery') }),
@@ -243,6 +252,7 @@ export const LedgerEventSchema = z.looseObject({
     correctionReversal: LedgerCorrectionReversalAuditSchema.optional(),
     delivery: LedgerDeliveryAuditSchema.optional(),
     optionClose: LedgerOptionCloseAuditSchema.optional(),
+    longOption: LongOptionAuditSchema.optional(),
     optionOpen: LedgerOptionOpenAuditSchema.optional(),
   }),
 });

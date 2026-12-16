@@ -149,6 +149,12 @@ export function createTaskApplication(input: TaskRuntimeInput): TaskApplication 
     const { market, prediction } = createTaskProviderPorts({
       request: (operation, args, context) => providers.request(operation, args, context),
     });
+    const directory = providers.secIssuer?.bind(providers);
+    if (directory) market.secIssuer = (symbol, context) => directory(symbol, context.signal);
+    const readOptions = providers.ibkrOptions?.bind(providers);
+    if (readOptions)
+      market.ibkrOptions = (accountId, query, context) =>
+        readOptions(accountId, query, context.signal);
     dependencies.market = market;
     dependencies.prediction = prediction;
   }

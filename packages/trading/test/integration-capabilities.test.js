@@ -29,6 +29,7 @@ test('adapter capability inventory separates eleven read sources and the indepen
   assert.deepEqual(rows.find((r) => r.id === 'sec').operations, [
     'market.filings',
     'market.disclosures',
+    'market.companyBrief',
   ]);
   assert.deepEqual(rows.find((r) => r.id === 'federalreserve').operations, ['market.policy']);
   assert.equal(

@@ -26,6 +26,7 @@ export function IntegrationCapabilities({ items }: { items: IntegrationCapabilit
     'market.profile': t('公司资料'),
     'market.financials': t('财务报表'),
     'market.filings': t('SEC 申报核对'),
+    'market.companyBrief': t('最近一期公开财报'),
     'market.disclosures': t('公司事件与修订申报'),
     'market.policy': t('宏观与银行业政策公告'),
     'market.alphaOptions': t('历史期权与供应商指标'),

@@ -95,7 +95,7 @@ export function integrationCapabilities(input: IntegrationConfiguration): Integr
     read(
       'sec',
       config.sec === true,
-      ['market.filings', 'market.disclosures'],
+      ['market.filings', 'market.disclosures', 'market.companyBrief'],
       ['仅固定 SEC 公开申报索引与公司事实。按 CIK、标的、报告期、币种和申报编号核对，不读取账户。'],
     ),
     read(

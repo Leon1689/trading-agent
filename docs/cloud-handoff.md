@@ -1,6 +1,10 @@
 # trading agent · 云端开发交接
 
-2026-12-15 更新，基于设计 `2026-12-15.v231`。**114 项中 98 项已验收，16 项未验收**。最初的 52 项中已有 36 项通过验收。非 BOBBY 的 G05、G08 优先。另有 14 项 BOBBY 功能已实现，仍缺完整验收。此页是交接快照，每次接手都从[需求矩阵](agent-requirements.json)复核。
+2026-12-16 更新，基于设计 `2026-12-16.v232`。**114 项中 100 项已验收，14 项未验收**。G05、G08 受阻，12 项 BOBBY 功能已实现待验。交接时从[需求矩阵](agent-requirements.json)核对。
+
+## S277 与 S278 · 本轮结果
+
+[对话入口](deepseek-workbench.md)已跑通公开年报和公告追问。个股可本机显示个人成本，支持买入的长期期权回单。F14 在获准 PAPER 上按期限与数量返回实际标识和报价时间，冻结报价与缺项不通过流动性判断。F52 已在独立数据中走完无信号监控的启动、名额限制、暂停、重启、恢复和结束。未向券商写入。原单情况继续按 S275 核对。详见[核验记录](validation/conversational-research.md)。
 
 ## S275 · 重新登录后仍须核对原单
 
@@ -55,21 +59,19 @@ bash scripts/cloud-setup.sh -- npm run check:publication
 | G05 | BLOCKED · 真实行为验收 | 补齐各真实部署、获准行情与券商环境的关键路径及失败反例。已有[本机真实模型与合成订单](validation/local-model-order-review.md)、[历史行情演示](validation/historical-us-options.md)和[多券商受控测试](validation/broker-probe-coverage.md)。按来源分别验收。 |
 | G08 | BLOCKED · 可复现运行与完整完成门槛 | 持续复验[干净安装与迁移](validation/clean-bootstrap-journeys.md)、构建、启动、全量行为及严格完成检查。依赖其余要求通过，不能先行勾选。 |
 
-## 仍需完整验收的 14 项 BOBBY 功能
+## 仍需完整验收的 12 项 BOBBY 功能
 
 下表均为 `IMPLEMENTED`。所列链接记录当前已有证据。外部数据、个人操作和设备实测须另有对应授权。
 
 | ID | 功能 | 验收缺口与当前证据 |
 | --- | --- | --- |
-| F13 | [账户与交易查询](validation/account-environment-and-balances.md) | 逐账户核对现金、可用资金、持仓、委托、成交与来源时间。 |
-| F14 | [期权候选与报价](validation/historical-us-options.md) | 用获准行情验证到期、期限、数量和流动性过滤、精确合约及有效时点。 |
-| F15 | [供应商期权指标](validation/historical-us-options.md) | 核实 IV、Greeks、OI 的来源、单位、倍率和时点。推导值和未知项必须标明。 |
-| F31 | [通知中心](validation/notification-channel-delivery.md) | 核验实际操作系统展示、远端设备送达、撤权、超时与隐私。 |
+| F13 | [账户与交易查询](validation/account-environment-and-balances.md) | 已见模拟现金和空列表，待核对可归属的非空委托、成交和来源时点。 |
+| F15 | [供应商期权指标](validation/historical-us-options.md) | 已读真实冻结 IV 和四个 Greeks。待验证精确 OI、Theta 单位、数据权益及倍率。 |
+| F31 | [通知中心](validation/notification-channel-delivery.md) | 已核对 Mac 展示、未读筛选和标读。实际远端送达与撤权仍需验证。 |
 | F32 | [对话拟单与人工确认](validation/local-model-order-review.md) | 待本人在独立授权的 IBKR PAPER 环境逐笔操作，验证受理、回报与对账。 |
 | F34 | [条件单及复杂订单](validation/conditional-capability-and-leg-review.md) | 逐种核对券商条件、止盈止损、OCO、多腿和触发范围。不能证明支持时明确阻断。 |
 | F35 | [交易动作及换汇](validation/paper-fx-conversion.md) | 核对 PAPER 订单全生命周期、改单、换汇、资金和结算。LIVE 继续拒绝。 |
-| F46 | [移动端与语音](validation/mobile-voice.md) | 实机核验安装、权限、录音转写、人工校对与朗读。语音不提供审批。 |
-| F52 | [策略监控与名额](validation/strategy-paper-evidence.md) | 在获准 PAPER 环境验证暂停、恢复、结束、重启及配额，不自动发单。 |
+| F46 | [移动端与语音](validation/mobile-voice.md) | 已核对 Mac 朗读和语音草稿。实体手机安装和权限仍待验。 |
 | F56 | [多券商接入](validation/broker-probe-coverage.md) | 逐家验证 IBKR、RockFlow、moomoo、Webull 的地区、许可、可用能力和错误。 |
 | F57 | [多账户选择](validation/account-environment-and-balances.md) | 核实不同账户身份及只读和执行能力，验证切换使旧审批失效。 |
 | F61 | [策略与收益历史](validation/strategy-history-and-reconciliation.md) | 使用经授权且可核对的真实记录验证 30 天与创建以来视图，分别核对收益、回撤、持仓和交易。 |

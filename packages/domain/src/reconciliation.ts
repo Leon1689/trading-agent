@@ -1,4 +1,4 @@
-import type { LedgerTrade } from './options-ledger-types.ts';
+import type { LedgerTrade, LongOptionReceipt } from './options-ledger-types.ts';
 import type { LedgerOpeningCoverage } from './ledger-opening-coverage.ts';
 import type { LedgerAccountBinding } from './ledger-bindings.ts';
 import type {
@@ -25,6 +25,7 @@ export interface LedgerComparisonView {
       openingCoverage?: LedgerOpeningCoverage;
     }
   >;
+  longOptionEvents?: LongOptionReceipt[];
   trades?: LedgerTrade[];
 }
 export interface ReconciliationBinding {

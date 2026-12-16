@@ -6,7 +6,8 @@
     ".pi/extensions/trading.js",
     "packages/trading/computer-worker.js",
     "packages/trading/pi-native-bridge.js",
-    "scripts/data-archive.mjs"
+    "scripts/data-archive.mjs",
+    "scripts/deepseek-workbench.mjs"
   ],
   "javascript": {
     "apps/trading-agent/cli.js": {
@@ -92,6 +93,18 @@
     "scripts/data-archive.mjs": {
       "role": "ENTRY",
       "exitPlan": "Host-only argument binding for the typed offline archive infrastructure; never model-facing or an execution authority."
+    },
+    "scripts/deepseek-workbench.mjs": {
+      "role": "ENTRY",
+      "exitPlan": "\u4ec5\u4fdd\u7559\u672c\u673a\u542f\u52a8\u3001\u53c2\u6570\u4e0e\u80fd\u529b\u6838\u9a8c\u3002\u8fc1\u5165\u7c7b\u578b\u5316\u5165\u53e3\u65f6\u7ee7\u7eed\u9694\u79bb\u7814\u7a76\u4e0e\u6a21\u62df\u73af\u5883\uff0c\u7981\u6b62\u6a21\u578b\u6216\u540e\u53f0\u786e\u8ba4\u4ea4\u6613\u3002"
+    },
+    "scripts/ibkr-paper-orders.mjs": {
+      "role": "ENTRY",
+      "exitPlan": "\u4ec5\u4fdd\u7559\u672c\u673a\u542f\u52a8\u3001\u53c2\u6570\u4e0e\u80fd\u529b\u6838\u9a8c\u3002\u8fc1\u5165\u7c7b\u578b\u5316\u5165\u53e3\u65f6\u7ee7\u7eed\u9694\u79bb\u7814\u7a76\u4e0e\u6a21\u62df\u73af\u5883\uff0c\u7981\u6b62\u6a21\u578b\u6216\u540e\u53f0\u786e\u8ba4\u4ea4\u6613\u3002"
+    },
+    "scripts/ibkr-paper-read.mjs": {
+      "role": "ENTRY",
+      "exitPlan": "\u4ec5\u4fdd\u7559\u672c\u673a\u542f\u52a8\u3001\u53c2\u6570\u4e0e\u80fd\u529b\u6838\u9a8c\u3002\u8fc1\u5165\u7c7b\u578b\u5316\u5165\u53e3\u65f6\u7ee7\u7eed\u9694\u79bb\u7814\u7a76\u4e0e\u6a21\u62df\u73af\u5883\uff0c\u7981\u6b62\u6a21\u578b\u6216\u540e\u53f0\u786e\u8ba4\u4ea4\u6613\u3002"
     }
   }
 }

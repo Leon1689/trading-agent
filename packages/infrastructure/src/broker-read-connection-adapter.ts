@@ -20,6 +20,8 @@ interface Store {
   append(value: object): void;
 }
 interface Provider extends ServiceReadPort {
+  ibkrOptions?: ReadProviders['ibkrOptions'];
+  secIssuer?: ReadProviders['secIssuer'];
   observeIbkrSession?: ReadProviders['observeIbkrSession'];
   capabilities(): unknown;
 }
@@ -202,11 +204,27 @@ export function createBrokerReadConnectionAdapter(input: {
     transaction: (work) => store.transaction(work),
     audit: (value) => store.append(value),
   });
+  const optionReader = raw.ibkrOptions?.bind(raw);
+  const issuer = raw.secIssuer?.bind(raw);
   return {
     control,
     guardBrokerRead: gated,
     providers: {
       capabilities: () => raw.capabilities(),
+      ...(optionReader
+        ? {
+            ibkrOptions: (accountId: string, query: unknown, signal?: AbortSignal) =>
+              gated(signal, (active) => optionReader(accountId, query, active)),
+          }
+        : {}),
+      ...(issuer
+        ? {
+            secIssuer: (symbol: string, signal?: AbortSignal) => {
+              ensureOpen();
+              return issuer(symbol, signal);
+            },
+          }
+        : {}),
       readAccountIds: () => {
         ensureOpen();
         return read().enabled ? configuration().accountIds : [];

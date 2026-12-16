@@ -1,3 +1,4 @@
+import { ReplyText } from './ReplyText.tsx';
 import type { ReactNode } from 'react';
 import { inspectRestatement } from '../../../../../packages/contracts/src/response-literals.ts';
 import { useI18n } from '../../shared/i18n.tsx';
@@ -11,7 +12,7 @@ export function RestatementCheck({
 }): ReactNode {
   const t = useI18n();
   const result = inspectRestatement(question, answer);
-  if (!result) return <p>{answer}</p>;
+  if (!result) return <ReplyText answer={answer} />;
   return (
     <>
       <section

@@ -59,11 +59,11 @@ export interface EventComparison {
   symbol: string;
   tradeId: string;
   eventId: string;
-  kind: 'OPTION_OPEN' | 'OPTION_CLOSE' | 'DELIVERY';
+  kind: 'OPTION_OPEN' | 'OPTION_CLOSE' | 'DELIVERY' | 'LONG_OPEN' | 'LONG_CLOSE' | 'LONG_EXPIRY';
   day: string;
   units: 'CONTRACTS' | 'SHARES';
   quantity: string;
-  side: 'BUY' | 'SELL';
+  side: 'BUY' | 'SELL' | 'NONE';
   contractRef: string | null;
   sourceRef: string;
   netUsd: string;

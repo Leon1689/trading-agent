@@ -137,6 +137,12 @@ export function createLedgerBindings(dependencies: LedgerBindingDependencies): L
           409,
         );
         checkpoint(context, true);
+        check(
+          dependencies.receiptOwnerMatches?.(args.symbol, args.accountId, args.currency) !== false,
+          'ACCOUNT_MAPPING_CONFLICT',
+          '该标的有已确认的来源账户或美元现金流，不能绑定到其他账户或币种。',
+          409,
+        );
         const saved = dependencies.bindings.save(
           {
             symbol: args.symbol,

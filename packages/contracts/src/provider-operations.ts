@@ -8,6 +8,7 @@ export const ReadProviderOperationSchema = z.enum([
   'market.profile',
   'market.financials',
   'market.filings',
+  'market.companyBrief',
   'market.disclosures',
   'market.policy',
   'market.alphaOptions',

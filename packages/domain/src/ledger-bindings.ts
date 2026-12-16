@@ -48,6 +48,7 @@ export interface LedgerBindingRepository {
 export interface LedgerBindingDependencies {
   ledger: { read(): LedgerBindingSnapshot };
   bindings: LedgerBindingRepository;
+  receiptOwnerMatches?(symbol: string, accountId: string, currency: string): boolean;
   allowedAccountIds(): readonly string[];
   createError(code: string, message: string, status: number): Error;
 }

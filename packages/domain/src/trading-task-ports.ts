@@ -99,6 +99,8 @@ export interface TradingTaskDependencies {
   now(): number;
   createId(): string;
   market?: {
+    secIssuer?(symbol: string, context: TaskContext): Promise<unknown>;
+    ibkrOptions?(accountId: string, input: unknown, context: TaskContext): Promise<unknown>;
     overview?(
       input: {
         exchange: 'NASDAQ' | 'NYSE';
@@ -126,6 +128,10 @@ export interface TradingTaskDependencies {
     ): Promise<TaskProviderResult>;
     disclosures?(
       input: { symbol: string; cik: string },
+      context: TaskContext,
+    ): Promise<TaskProviderResult>;
+    companyBrief?(
+      input: { symbol: string; cik: string; view: 'LATEST' | 'ANNUAL' | 'QUARTERLY' },
       context: TaskContext,
     ): Promise<TaskProviderResult>;
     filings?(

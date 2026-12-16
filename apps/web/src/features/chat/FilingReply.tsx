@@ -1,3 +1,4 @@
+import { ReplyText } from './ReplyText.tsx';
 import { RestatementCheck } from './RestatementCheck.tsx';
 import { filingCalculations } from '../../../../../packages/contracts/src/filings.ts';
 import { memo } from 'react';
@@ -53,7 +54,7 @@ export const FilingReply = memo(function FilingReply({
           <p>{answer}</p>
         </details>
       ) : (
-        <p>{answer}</p>
+        <ReplyText answer={answer} />
       )}
       <details className="review-attachment filing-reference">
         <summary>

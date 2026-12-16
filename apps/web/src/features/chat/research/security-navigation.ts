@@ -9,6 +9,7 @@ export type SecuritySelection = {
 };
 export interface SecurityNavigationState {
   client: ApiClient;
+  costSelection?: { accountId: string; selectionRevision: number };
   chatId?: string | undefined;
   binding: string;
   allowed: boolean;

@@ -1,3 +1,5 @@
+import { LedgerStateSchema } from '../../contracts/src/options-ledger.ts';
+import { ledgerSourceAccountMismatch, ledgerTradeSources } from '../../domain/src/ledger-source.ts';
 import { createLedgerBindings } from '../../application/src/ledger-bindings.ts';
 import {
   ledgerAccountBindingForSymbol,
@@ -17,6 +19,7 @@ export interface LedgerBindingStore {
 export function createLedgerBindingAdapter(input: {
   store: LedgerBindingStore;
   readLedger(): unknown;
+  readReceipts?(): unknown;
   allowedAccountIds(): readonly string[];
   createError(code: string, message: string, status: number): Error;
 }): ReturnType<typeof createLedgerBindings> {
@@ -46,6 +49,20 @@ export function createLedgerBindingAdapter(input: {
   return createLedgerBindings({
     ledger: { read: () => LedgerBindingSnapshotSchema.parse(input.readLedger()) },
     bindings,
+    receiptOwnerMatches: (symbol, account, currency) => {
+      if (!input.readReceipts) return true;
+      const raw = input.readReceipts();
+      if (!raw || typeof raw !== 'object' || (!('trades' in raw) && !('longOptionEvents' in raw)))
+        return true;
+      const parsed = LedgerStateSchema.safeParse(raw);
+      if (!parsed.success) return false;
+      const state = parsed.data;
+      if (ledgerSourceAccountMismatch(state, symbol, account)) return false;
+      const hasReceipts =
+        state.longOptionEvents?.some((row) => row.symbol === symbol) ||
+        state.trades.some((t) => t.symbol === symbol && ledgerTradeSources(t).length > 0);
+      return !hasReceipts || currency === 'USD';
+    },
     allowedAccountIds: input.allowedAccountIds,
     createError: input.createError,
   });

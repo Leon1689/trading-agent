@@ -24,6 +24,7 @@ export const ReadProviderSourceSchema = z.enum([
   'webull_sandbox',
 ]);
 export type ReadProviderSource = z.infer<typeof ReadProviderSourceSchema>;
+export const secIssuerPath = '/files/company_tickers_exchange.json';
 const gateway = z.string().refine((value) => {
   try {
     const url = new URL(value);
@@ -116,10 +117,11 @@ export const ReadTransportRequestSchema = z
   .refine(
     (v) =>
       v.source !== 'sec' ||
-      (/^\/(?:submissions|api\/xbrl\/companyfacts)\/CIK\d{10}\.json$/.test(v.path) &&
+      ((v.path === secIssuerPath ||
+        /^\/(?:submissions|api\/xbrl\/companyfacts)\/CIK\d{10}\.json$/.test(v.path)) &&
         Object.keys(v.params).length === 0 &&
         Object.keys(v.headers).length === 0),
-    'Only public CIK index and company facts reads are supported',
+    'Only the fixed ticker directory, public CIK index and company facts are supported',
   )
   .refine(
     fixedOptionRead,

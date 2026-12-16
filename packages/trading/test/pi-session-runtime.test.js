@@ -109,6 +109,32 @@ const calc = (execute) => ({
     })),
 });
 
+test('ordinary DeepSeek requests omit local workspace and SDK installation paths and retain tool policy', async (t) => {
+  const f = fixture(t, ['No files'], { provider: 'deepseek', model: 'deepseek-flash' });
+  await f.runner({
+    chatId: 'path-test',
+    message: 'Talk about a report',
+    tools: [calc()],
+    scopes: ['compute'],
+  });
+  const ctx = f.contexts[0];
+  const all = JSON.stringify(ctx);
+  const refs = [f.dir, process.cwd(), '/node_modules/@earendil-works/'];
+  assert.ok(
+    !refs.some((s) => all.includes(s)),
+    'local paths should not be included: ' +
+      Object.entries(ctx)
+        .filter(([, v]) => refs.some((s) => JSON.stringify(v)?.includes(s)))
+        .map(([k]) => k)
+        .join(', '),
+  );
+  assert.match(all, /Never confirm, submit, cancel or replace broker orders/);
+  assert.match(all, /README\.md/);
+  assert.ok(
+    f.sessions[0].systemPrompt.includes(f.dir),
+    'native local session still has its own directory',
+  );
+});
 test('real AgentSession calls scoped tools, persists official JSONL tree and resumes from it', async (t) => {
   const f = fixture(t, [toolResponse(toolCall()), 'Result: 6', 'Remembered result']);
   const events = [];
@@ -1509,5 +1535,58 @@ test('explicit prediction lookup reminders use the validated key, respect predic
       isError: true,
     }),
     /lookup failed/,
+  );
+});
+
+test('a truncated follow-up with no text never reuses the prior turn as an answer', async (t) => {
+  const f = fixture(t, [
+    'Only the first answer',
+    toolResponse(toolCall('followup')),
+    { content: [], stopReason: 'length' },
+  ]);
+  const first = await f.runner({
+    chatId: 'shortfollowup',
+    message: 'first question',
+    scopes: ['compute'],
+    tools: [calc()],
+  });
+  assert.equal(first.answer, 'Only the first answer');
+  await assert.rejects(
+    f.runner({
+      chatId: 'shortfollowup',
+      message: 'different question',
+      scopes: ['compute'],
+      tools: [calc()],
+    }),
+    (e) => e.code === 'PROVIDER_ERROR',
+  );
+});
+
+test('model reserves the last request for a public research response and restores tools next turn', async (t) => {
+  const f = fixture(
+    t,
+    [toolResponse(toolCall('look', 'research_market', {})), 'No current data.', 'Continue.'],
+    { maxModelCalls: 2 },
+  );
+  const market = {
+    ...calc(),
+    name: 'research_market',
+    parameters: { type: 'object', properties: {} },
+    execute: async () => ({ content: [{ type: 'text', text: 'missing' }], details: {} }),
+  };
+  const input = {
+    chatId: 'finish-research',
+    message: 'Research',
+    tools: [market],
+    scopes: ['market'],
+  };
+  const result = await f.runner(input);
+  assert.equal(result.answer, 'No current data.');
+  assert.equal(f.requests[1].toolChoice, 'none');
+  await f.runner({ ...input, message: 'Next' });
+  assert.notEqual(f.requests[2].toolChoice, 'none');
+  assert.deepEqual(
+    f.contexts[2].messages[0].toolsAdded.map((t) => t.name),
+    ['research_market'],
   );
 });

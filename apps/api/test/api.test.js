@@ -844,6 +844,8 @@ function allRoutesFixture() {
       for (const name of [
         'wheelRolls',
         'ledgerDelivery',
+        'stockCosts',
+        'longOption',
         'ledgerOptionOpen',
         'ledgerOptionClose',
         'brokerReadConnection',
@@ -1290,4 +1292,49 @@ test('order selections abort late order results across switches and validate ret
       .status,
     403,
   );
+});
+
+test('IBKR option reads require matching session selection and keep identity outside tool arguments', async () => {
+  const f = fixture({
+    configure: (ports) => {
+      ports.positions.accounts = accountCatalogue;
+    },
+  });
+  const b = await f.login();
+  const select = async (accountId, revision) => {
+    const response = await b.post('/api/session/account-selection', { accountId, revision });
+    assert.equal(response.status, 200);
+    return (await response.json()).data;
+  };
+  const chosen = await select('DU1', 0);
+  const input = { question: 'Option months', ibkrOptions: { symbol: 'AAPL' } };
+  const body = { input, allowedScopes: ['broker', 'market', 'compute'] };
+  const url = '/api/tasks/research_market';
+  const run = (args) => b.post(url, args);
+  const calls = () => f.calls.filter((c) => c.name === 'task.research_market');
+  assert.equal((await run(body)).status, 400);
+  assert.equal(
+    (await run({ ...body, selection: chosen, input: { question: 'Plain research' } })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await run({
+        ...body,
+        selection: chosen,
+        input: { ...input, ibkrOptions: { ...input.ibkrOptions, accountId: 'DU2' } },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(calls().length, 0);
+  assert.equal((await run({ ...body, selection: chosen })).status, 200);
+  const [params, meta] = calls()[0].args;
+  assert.equal(meta.selectedAccountId, 'DU1');
+  assert.deepEqual(meta.allowedScopes, body.allowedScopes);
+  assert.equal(params.ibkrOptions.symbol, 'AAPL');
+  assert.ok(!JSON.stringify(params).includes('DU1'));
+  await select('DU2', chosen.revision);
+  assert.equal((await run({ ...body, selection: chosen })).status, 409);
+  assert.equal(calls().length, 1);
 });

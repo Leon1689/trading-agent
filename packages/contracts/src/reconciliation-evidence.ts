@@ -58,24 +58,37 @@ const opening = z.strictObject({
   overlappingTradeIds: z.array(id),
   unmappedTrades: count,
 });
-const event = z.strictObject({
-  symbol: id,
-  tradeId: id,
-  eventId: id,
-  kind: z.enum(['OPTION_OPEN', 'OPTION_CLOSE', 'DELIVERY']),
-  day: z.iso.date(),
-  units: z.enum(['CONTRACTS', 'SHARES']),
-  quantity: amount,
-  side: z.enum(['BUY', 'SELL']),
-  contractRef: nullable,
-  sourceRef: z.string().min(1).max(500),
-  netUsd: amount,
-  link: link.nullable(),
-  bookedNet: amount.nullable(),
-  executionNet: amount.nullable(),
-  status: z.enum(['MATCH_DECLARED', 'DIFFERENCE', 'UNRESOLVED', 'NOT_LINKED']),
-  issues,
-});
+const event = z
+  .strictObject({
+    symbol: id,
+    tradeId: id,
+    eventId: id,
+    kind: z.enum([
+      'OPTION_OPEN',
+      'OPTION_CLOSE',
+      'DELIVERY',
+      'LONG_OPEN',
+      'LONG_CLOSE',
+      'LONG_EXPIRY',
+    ]),
+    day: z.iso.date(),
+    units: z.enum(['CONTRACTS', 'SHARES']),
+    quantity: amount,
+    side: z.enum(['BUY', 'SELL', 'NONE']),
+    contractRef: nullable,
+    sourceRef: z.string().min(1).max(500),
+    netUsd: amount,
+    link: link.nullable(),
+    bookedNet: amount.nullable(),
+    executionNet: amount.nullable(),
+    status: z.enum(['MATCH_DECLARED', 'DIFFERENCE', 'UNRESOLVED', 'NOT_LINKED']),
+    issues,
+  })
+  .refine((e) =>
+    e.kind === 'LONG_EXPIRY'
+      ? e.side === 'NONE' && e.link === null && e.netUsd === '0'
+      : e.side !== 'NONE',
+  );
 export const FixedComparisonSchema = z.strictObject({
   snapshotHash: hash,
   ledgerHash: hash,

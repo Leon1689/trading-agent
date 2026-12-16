@@ -1,3 +1,8 @@
+import type { StockCostRequest } from '../../../packages/contracts/src/stock-cost-report.ts';
+import type {
+  StockBasisInput,
+  StockBasisSaveSchema,
+} from '../../../packages/contracts/src/stock-basis.ts';
 import type { MonitorSessionRequest } from '../../../packages/contracts/src/strategy-session.ts';
 import type { PushNotice, PushSend } from '../../../packages/contracts/src/notification-push.ts';
 import type {
@@ -9,6 +14,11 @@ import type {
   PersonalRecordPrepare,
   PersonalRecordConfirm,
 } from '../../../packages/contracts/src/personal-records.ts';
+import type {
+  LongOptionReadRequestSchema,
+  LongOptionPreviewRequestSchema,
+  LongOptionSaveRequestSchema,
+} from '../../../packages/contracts/src/long-options.ts';
 import type {
   LedgerOptionOpenReadRequestSchema,
   LedgerOptionOpenPreviewRequestSchema,
@@ -534,6 +544,22 @@ export interface BrokerReadApiPort {
     context: HumanRequestContext,
   ): ApiResult;
 }
+export interface StockCostPort {
+  view(input: StockCostRequest, context: HumanRequestContext): ApiResult;
+  preview(input: StockBasisInput, context: HumanRequestContext): ApiResult;
+  save(input: z.infer<typeof StockBasisSaveSchema>, context: HumanRequestContext): ApiResult;
+}
+export interface LongOptionApiPort {
+  context(
+    input: z.infer<typeof LongOptionReadRequestSchema>,
+    context: HumanRequestContext,
+  ): ApiResult;
+  preview(
+    input: z.infer<typeof LongOptionPreviewRequestSchema>,
+    context: HumanRequestContext,
+  ): ApiResult;
+  save(input: z.infer<typeof LongOptionSaveRequestSchema>, context: HumanRequestContext): ApiResult;
+}
 export interface LedgerOptionOpenApiPort {
   context(
     input: z.infer<typeof LedgerOptionOpenReadRequestSchema>,
@@ -583,6 +609,8 @@ export interface TradingApiPorts {
     complete(info: HttpRequestDiagnostics, result: HttpResponseDiagnostics): boolean;
   };
   readonly ledgerDelivery?: LedgerDeliveryApiPort;
+  readonly stockCosts?: StockCostPort;
+  readonly longOption?: LongOptionApiPort;
   readonly ledgerOptionOpen?: LedgerOptionOpenApiPort;
   readonly ledgerOptionClose?: LedgerOptionCloseApiPort;
   readonly brokerReadConnection?: BrokerReadApiPort;

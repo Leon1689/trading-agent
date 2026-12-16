@@ -1,3 +1,4 @@
+import { longOptionBook, emptyLongTotals } from './long-options.ts';
 import type { LedgerOpeningCoverage, OpeningCoverageStatus } from './ledger-opening-coverage.ts';
 import { inspectOpeningCoverage, validOpeningCoverage } from './ledger-opening-coverage.ts';
 import type {
@@ -356,6 +357,7 @@ export function assertOpeningCoverage(position: LedgerPosition, trades: LedgerTr
 
 /** Derive views from confirmed cash flows. No cross-symbol cost attribution. */
 export function summarize(state: LedgerState): LedgerSummary {
+  const long = longOptionBook(state, fail).totals;
   const symbols = [
     ...new Set([...Object.keys(state.positions), ...state.trades.map((t) => t.symbol)]),
   ].sort();
@@ -365,7 +367,8 @@ export function summarize(state: LedgerState): LedgerSummary {
     const gross = trades.reduce((s, t) => s + BigInt(t.grossCents), 0n);
     const buyback = trades.reduce((s, t) => s + BigInt(t.buybackCents), 0n);
     const fees = trades.reduce((s, t) => s + BigInt(t.feesCents), 0n);
-    const net = BigInt(p?.openingNetCents ?? 0) + gross - buyback - fees;
+    const calls = long.get(symbol) ?? emptyLongTotals();
+    const net = BigInt(p?.openingNetCents ?? 0) + gross - buyback - fees + calls.net;
     const shares = p?.shares ?? null;
     const actual =
       p && shares !== null && shares > 0 ? dollars(BigInt(p.nominalCostCents) - net) : null;
@@ -377,7 +380,19 @@ export function summarize(state: LedgerState): LedgerSummary {
         p && shares !== null && shares > 0 ? dollars(BigInt(p.nominalCostCents)) / shares : null,
       grossPremium: dollars(gross),
       buyback: dollars(buyback),
-      fees: dollars(fees),
+      fees: dollars(fees + calls.fees),
+      ...(calls.lastDate
+        ? {
+            longOptions: {
+              buys: dollars(calls.bought),
+              sales: dollars(calls.sold),
+              fees: dollars(calls.fees),
+              net: dollars(calls.net),
+              contracts: calls.contracts,
+              asOf: calls.lastDate,
+            },
+          }
+        : {}),
       openingNetPremium: dollars(BigInt(p?.openingNetCents ?? 0)),
       openingCoverage: p?.openingCoverage ?? null,
       openingCoverageAudit: inspectOpeningCoverage(symbol, p?.openingCoverage, trades),
@@ -444,6 +459,14 @@ export type LedgerSummary = {
     grossPremium: number;
     buyback: number;
     fees: number;
+    longOptions?: {
+      buys: number;
+      sales: number;
+      fees: number;
+      net: number;
+      contracts: number;
+      asOf: string;
+    };
     openingNetPremium: number;
     openingCoverage: LedgerOpeningCoverage | null;
     openingCoverageAudit: { status: OpeningCoverageStatus; overlappingTradeIds: string[] };

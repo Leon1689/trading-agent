@@ -1,8 +1,20 @@
 # trading agent
 
-[English](README.en.md) · [使用指南](docs/workbench-usage.md) · [架构](docs/architecture.md) · [接口目录](docs/api-catalog.md) · [云端交接与剩余 16 项](docs/cloud-handoff.md)
+[English](README.en.md) · [使用指南](docs/workbench-usage.md) · [架构](docs/architecture.md) · [接口目录](docs/api-catalog.md) · [云端交接与剩余 14 项](docs/cloud-handoff.md)
 
 由 Leon1689 设计并维护的个人交易助手，将期权计算、Wheel策略账本、市场研究与IBKR模拟订单放在对话、持仓简报、收件箱三块界面中。React/Vite → Hono → TypeScript应用服务与领域模块；10个交易任务工具与原生基础能力分别管理，券商动作逐笔由人在界面确认。
+
+## 先聊一个问题
+
+打开 **trading agent**，看到 **DeepSeek Flash** 后，可直接问“帮我看苹果最近年报，盈利和经营现金流怎样？给我原文。”接着问“那它最近有哪些公告？”系统按当前权限选择工具，在对话内给出结果、来源和缺项。问题卡只会填入草稿。发送问题会将本轮内容和获准上下文交给模型，按服务商计费。
+
+- 在 Mac 的钥匙串配置好密钥后用 `npm run deepseek -- --keychain --open`。也可以从安装好的 `trading agent.app` 打开。独立研究版没有券商连接。单独的 `trading agent PAPER.app` 要求本机唯一的 IBKR 模拟会话。提交、改价和撤单仍须各自复核。实盘关闭。
+- 在 **持仓简报 → 管理持股和期权收支** 核对账户、剩余股数、股票总成本和历史期权净额。个股旁自动显示名义成本、期权摊薄和个人实际成本。可直接问“苹果现在的实际成本呢？”本机成本卡不会把个人账本传给模型。
+- [安装、权限、回单与样例](docs/deepseek-workbench.md) · [本轮验证](docs/validation/conversational-research.md) · [完整清单](docs/agent-requirements.json)
+
+**2026-12-16 · 设计 v232**。100/114 项已验收，12 项已实现待验，G05 和 G08 仍受阻。PAPER 原单没有可核验终态，真实改单和撤单仍缺券商回执。保留全部 70 项 BOBBY 能力要求。
+
+## 历史记录
 
 2026-12-15，设计 v231。**98/114 项通过，16 项未完整验收**。[IBKR 模拟订单工作台](docs/validation/ibkr-paper-orders.md)支持独立启动、人工复核、查单、原单改价及撤单核实。未激活时可继续查单，界面会标出有效期差异，暂停改撤和同合约重复委托。浏览器回归在合成网关分别验证空白拟单、已有草案及未激活原单。重连后如查不到原单，会保留历史回执并暂停操作。[只读复查](docs/validation/ibkr-paper-local.md)可比对原单和近期成交。每次交易操作均须本人确认。
 

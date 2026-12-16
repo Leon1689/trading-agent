@@ -39,3 +39,28 @@ export function createNativeModelProjection(apiKey: string): {
     },
   };
 }
+
+/** Replace PI's machine-specific prompt metadata for remote research. Original local sessions,
+ * resource grants, user text, the tool registry and all confirmation rules remain unchanged. */
+export function projectResearchPaths(messages: Messages, scopes: readonly string[]): Messages {
+  if (scopes.some((s) => ['localRead', 'localWrite', 'shell', 'resources'].includes(s)))
+    return messages;
+  return messages.map((message) => {
+    if (message.role !== 'system' || !message.sections) return message;
+    const sections = { ...message.sections };
+    if (sections.cwd) sections.cwd = '<cwd>\n.\n</cwd>';
+    if (sections.docs)
+      sections.docs = sections.docs
+        .split('\n')
+        .map((line) => {
+          const pkg = '/@earendil-works/pi-coding-agent/';
+          const normalized = line.replaceAll('\\', '/');
+          const end = normalized.lastIndexOf(pkg);
+          const start = line.indexOf(': ');
+          if (end < 0 || start < 0 || start > end) return line;
+          return line.slice(0, start + 2) + '[PI package]/' + line.slice(end + pkg.length);
+        })
+        .join('\n');
+    return { ...message, sections };
+  });
+}

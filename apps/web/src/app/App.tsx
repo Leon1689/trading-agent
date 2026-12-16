@@ -1,3 +1,4 @@
+import { ChatModelSchema } from '../features/chat/Discussion.tsx';
 import type { PersonalRecordRemoval } from '../../../../packages/contracts/src/personal-records.ts';
 import { PersonalRecordSettings } from './PersonalRecordSettings.tsx';
 import { UiInputError } from '../shared/input-error.ts';
@@ -239,7 +240,7 @@ export function App(): ReactNode {
   }
   return (
     <LanguageProvider language={language} timeZone={bootstrap?.settings.timezone ?? 'UTC'}>
-      <div className="app-shell">
+      <div className="app-shell" data-screen={view}>
         <a className="skip-link" href="#main">
           {t('跳转到主要内容')}
         </a>
@@ -318,11 +319,14 @@ export function App(): ReactNode {
               <strong>{accountId || t('未限定账户')}</strong> {t('· 选择版本')}{' '}
               {accountContext.selection?.revision ?? t('待核对')}
             </p>
-            <p className="fine-print">
-              {t(
-                '在持仓简报中切换账户会使本浏览器旧确认卡失效，并清除界面授权。已提交订单不会自动撤销；执行状态不明时须刷新对账。',
-              )}
-            </p>
+            <details className="account-info">
+              <summary>{t('账户切换说明')}</summary>
+              <p className="fine-print">
+                {t(
+                  '在持仓简报中切换账户会使本浏览器旧确认卡失效，并清除界面授权。已提交订单不会自动撤销；执行状态不明时须刷新对账。',
+                )}
+              </p>
+            </details>
             {accountContext.busy && <p role="status">{t('正在核对服务端账户选择…')}</p>}
             <ErrorNotice error={accountContext.error} />
             {accountContext.error !== null && (
@@ -363,6 +367,7 @@ export function App(): ReactNode {
           <Suspense fallback={<p role="status">{t('正在加载工作区…')}</p>}>
             {bootstrap && accountReady && view === 'chat' && (
               <ChatFeature
+                model={ChatModelSchema.safeParse(bootstrap.capabilities.chat).data}
                 selectionRevision={accountContext.selection?.revision ?? 0}
                 key={accountContext.selection?.revision}
                 client={client}

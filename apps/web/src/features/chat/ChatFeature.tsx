@@ -1,3 +1,11 @@
+import { CostForDiscussion } from '../positions/StockCostWorkspace.tsx';
+import {
+  DiscussionTitle,
+  DiscussionPrompts,
+  ModelLabel,
+  EvidenceLabel,
+  type ChatModel,
+} from './Discussion.tsx';
 import type { PersonalRecordRemoval } from '../../../../../packages/contracts/src/personal-records.ts';
 import { SecurityNavigation, type SecuritySelection } from './research/security-navigation.ts';
 import { researchReadKey } from './research-permissions.ts';
@@ -39,7 +47,7 @@ import { z } from 'zod';
 import type { ApiClient } from '../../shared/api.ts';
 import { ChatSchema, ChatsSchema } from '../../shared/models.ts';
 import type { Chat } from '../../shared/models.ts';
-import { EmptyState, ErrorNotice, Status } from '../../shared/ui.tsx';
+import { ErrorNotice, Status } from '../../shared/ui.tsx';
 import { JsonObjectSchema } from '../../../../../packages/contracts/src/api.ts';
 import { downloadFile } from '../../shared/download.ts';
 import { appendImages, chatTurnBody } from './image-attachments.ts';
@@ -54,12 +62,14 @@ import type { SearchHit } from '../../app/UnifiedSearch.tsx';
 export function ChatFeature({
   client,
   accountId,
+  model,
   selectionRevision,
   onOrder,
   searchTarget,
   removedRecord,
 }: {
   client: ApiClient;
+  model?: ChatModel;
   accountId: string;
   selectionRevision: number;
   onOrder: () => void;
@@ -83,6 +93,10 @@ export function ChatFeature({
     ['resources', t('原生资源')],
   ];
 
+  // Keep only presentation choices when remounting the research subtree for a new grant.
+  // Sensitive results and outstanding requests still belong to the original dataBinding.
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
+  const [researchOpen, setResearchOpen] = useState(!model?.enabled);
   const [scopes, setScopes] = useState<string[]>(['market', 'compute', 'predict']);
   const [chats, setChats] = useState<Chat[]>([]);
   const [chat, setChat] = useState<Chat | null>(null);
@@ -122,6 +136,32 @@ export function ChatFeature({
   }, []);
   const turn = useChatTurn(client, chat?.id, scopes, updateChat);
   const busy = switching || starting || turn.running;
+  const intro = !chat?.messages.length && !turn.running;
+  const timeline = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const area = timeline.current;
+    if (area && chat?.messages.length) {
+      const latest = area.querySelector('.message:last-of-type');
+      area.scrollTop =
+        latest && latest.clientHeight > area.clientHeight
+          ? Math.max(
+              0,
+              area.scrollTop +
+                latest.getBoundingClientRect().top -
+                area.getBoundingClientRect().top,
+            )
+          : area.scrollHeight;
+    }
+  }, [chat?.id, chat?.messages.length]);
+  const compose = (text: string): void => {
+    const value = message.trim() ? message + '\n\n' + text : text;
+    if (value.length > 20000) {
+      setError(new Error(t('对话草稿过长，请先缩短已有问题。')));
+      return;
+    }
+    setMessage(value);
+    document.getElementById('message')?.focus();
+  };
   const inventory = turn.view.toolNames ? observedInventory(turn.view.toolNames) : null;
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
@@ -235,7 +275,23 @@ export function ChatFeature({
       const value = await client.write(
         '/api/chats',
         {
-          title: t('新的研究会话'),
+          title: forSend
+            ? [
+                /财报|年报|季报|財報|年報|季報|earnings|10-[kq]/i.test(message)
+                  ? t('财报分析')
+                  : /期权|期權|options?|权利金|權利金/i.test(message)
+                    ? t('期权讨论')
+                    : /披露|情报|情報|公告|disclosure/i.test(message)
+                      ? t('公司情报')
+                      : t('研究会话'),
+                new Date().toLocaleString(undefined, {
+                  month: 'numeric',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+              ].join(' · ')
+            : t('新的研究会话'),
           selection: { accountId: accountId || null, revision: selectionRevision },
         },
         ChatSchema,
@@ -409,6 +465,7 @@ export function ChatFeature({
           client,
           chatId: chat?.id,
           binding: dataBinding,
+          costSelection: { accountId, selectionRevision },
           allowed: scopes.includes('market') && scopes.includes('compute'),
           disabled: busy || readingImages || chat?.deleted === true,
           selection: activeSecurity,
@@ -432,22 +489,25 @@ export function ChatFeature({
                 placeholder={t('按标题查找')}
               />
             </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={deleted}
-                onChange={(event) => setDeleted(event.target.checked)}
-              />
-              {t('包含回收站会话')}
-            </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={archived}
-                onChange={(event) => setArchived(event.target.checked)}
-              />
-              {t('包含已归档会话')}
-            </label>
+            <details className="history-filters">
+              <summary>{t('历史与筛选')}</summary>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={deleted}
+                  onChange={(event) => setDeleted(event.target.checked)}
+                />
+                {t('包含回收站会话')}
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={archived}
+                  onChange={(event) => setArchived(event.target.checked)}
+                />
+                {t('包含已归档会话')}
+              </label>
+            </details>
             {loading && <p role="status">{t('正在读取会话…')}</p>}
             {!loading && !chats.length && <p className="muted">{t('暂无匹配的会话。')}</p>}
             {chats.map((item) => (
@@ -464,12 +524,13 @@ export function ChatFeature({
               </button>
             ))}
           </aside>
-          <section className="conversation-main" aria-labelledby="conversation-title">
-            <div className="section-heading">
-              <div>
-                <span className="eyebrow">{t('先理解，再核对，再行动')}</span>
-                <h2 id="conversation-title">{chat?.title ?? t('从一个投资问题开始')}</h2>
-              </div>
+          <section
+            className={'conversation-main ' + (intro ? 'intro' : 'in-discussion')}
+            aria-labelledby="conversation-title"
+          >
+            {!chat && <DiscussionTitle model={model} />}
+            <div className="section-heading conversation-title-row">
+              {chat && <h2 id="conversation-title">{chat.title}</h2>}
               {chat && (
                 <details className="rename" key={`${chat.id}-${chat.title}`}>
                   <summary data-feature-target="rename">{t('重命名')}</summary>
@@ -487,14 +548,7 @@ export function ChatFeature({
                 </details>
               )}
             </div>
-            <div className="messages" aria-live="polite" aria-busy={busy}>
-              {!chat?.messages.length && (
-                <EmptyState title={t('研究有依据，行动有边界')}>
-                  {t(
-                    '你可以比较股票、核对 Wheel 成本、研究期权和制定策略。模型尚未配置时，下方任务仍可直接运行本地计算。',
-                  )}
-                </EmptyState>
-              )}
+            <div ref={timeline} className="messages" aria-live="polite" aria-busy={busy}>
               {chat?.messages.map((item, index) => (
                 <article className={`message message-${item.role}`} key={`${chat.id}-${index}`}>
                   <strong>{item.role === 'user' ? t('你') : 'trading agent'}</strong>
@@ -576,378 +630,485 @@ export function ChatFeature({
             <ErrorNotice error={turn.error} />
             {turn.job && (
               <section className="turn-status" aria-label={t('本轮任务与事件')}>
-                <div className="section-heading">
-                  <strong>
-                    {t('本轮任务')}
-                    <TurnStatus value={turn.display?.status ?? turn.job.status} />
-                  </strong>
-                  <span className="muted">
-                    {t('事件游标')}
-                    {turn.view.cursor} · {turn.connected ? t('读取中') : t('连接已结束')}
-                  </span>
-                </div>
-                <TurnDiagnostics job={turn.job} />
-                <HistoryRecovery mode={turn.view.historyRecovery} />
                 {turn.view.text && turn.running && (
                   <article className="message message-assistant">
                     <strong>{t('trading agent · 生成中')}</strong>
                     <p>{turn.view.text}</p>
                   </article>
                 )}
-                {inventory ? (
-                  <details>
+                <TurnFailure code={turn.display?.failureCode ?? turn.job.failureCode} />
+                {!turn.running && turn.view.results.length > 0 && (
+                  <CostForDiscussion
+                    client={client}
+                    accountId={accountId}
+                    selectionRevision={selectionRevision}
+                    results={turn.view.results}
+                  />
+                )}
+                {turn.view.results.length > 0 && (
+                  <div className="turn-receipt">
+                    <EvidenceLabel results={turn.view.results} />
+                    {turn.view.results.some(
+                      (row) =>
+                        row.result.task === 'draft_order' && row.result.data?.activity === 'DRAFT',
+                    ) && (
+                      <button type="button" onClick={onOrder}>
+                        {t('核对交易草案')}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {(turn.view.results.length > 0 || turn.view.unavailableResults.length > 0) && (
+                  <details
+                    className="turn-evidence"
+                    open={
+                      turn.view.unavailableResults.length > 0 ||
+                      turn.view.results.some((row) => row.result.task === 'draft_order')
+                        ? true
+                        : undefined
+                    }
+                  >
                     <summary>
-                      {t('本轮实际工具：交易任务')}
-                      {inventory.trading.length} {t('+ 其他原生/扩展能力')}{' '}
-                      {inventory.additional.length} = {turn.view.toolNames?.length}
+                      {t('查看本轮来源与数据')} · {turn.view.results.length}
                     </summary>
-                    <p>
-                      {t('交易任务：')}
-                      {inventory.trading.join('、') || t('无')}
-                    </p>
-                    <p>
-                      {t('其他已注册能力：')}
-                      {inventory.additional.join('、') || t('无')}
-                    </p>
-                    <p className="fine-print">
-                      {t('来自本轮原生会话的真实注册名称；没有推断 MCP 来源或数量。')}
-                    </p>
+                    <TurnResults
+                      key={turn.job.turnId}
+                      results={turn.view.results}
+                      unavailable={turn.view.unavailableResults}
+                      scopes={scopes}
+                      client={client}
+                    />
                   </details>
-                ) : (
+                )}
+                <details className="run-details">
+                  <summary>
+                    {t('运行记录')} · <TurnStatus value={turn.display?.status ?? turn.job.status} />
+                  </summary>
+                  <div className="section-heading">
+                    <strong>
+                      {t('本轮任务')}
+                      <TurnStatus value={turn.display?.status ?? turn.job.status} />
+                    </strong>
+                    <span className="muted">
+                      {t('事件游标')}
+                      {turn.view.cursor} · {turn.connected ? t('读取中') : t('连接已结束')}
+                    </span>
+                  </div>
+                  <TurnDiagnostics job={turn.job} />
+                  <HistoryRecovery mode={turn.view.historyRecovery} />
+                  {inventory ? (
+                    <details>
+                      <summary>
+                        {t('本轮实际工具：交易任务')}
+                        {inventory.trading.length} {t('+ 其他原生/扩展能力')}{' '}
+                        {inventory.additional.length} = {turn.view.toolNames?.length}
+                      </summary>
+                      <p>
+                        {t('交易任务：')}
+                        {inventory.trading.join('、') || t('无')}
+                      </p>
+                      <p>
+                        {t('其他已注册能力：')}
+                        {inventory.additional.join('、') || t('无')}
+                      </p>
+                      <p className="fine-print">
+                        {t('来自本轮原生会话的真实注册名称；没有推断 MCP 来源或数量。')}
+                      </p>
+                    </details>
+                  ) : (
+                    <p className="fine-print">
+                      {t('交易任务预算固定10项；本轮尚未收到实际工具清单，原生/扩展数量未知。')}
+                    </p>
+                  )}
+                  {turn.view.tools.length > 0 && (
+                    <ul>
+                      {turn.view.tools.map((tool) => (
+                        <li key={tool.callId}>
+                          {tool.name} · {tool.status}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="actions">
+                    <button type="button" onClick={turn.reconnect}>
+                      {t('继续读取已有事件')}
+                    </button>
+                    {turn.running && (
+                      <button type="button" onClick={() => guarded(turn.cancel)}>
+                        {t('停止本轮任务')}
+                      </button>
+                    )}
+                    {!turn.running && (
+                      <button type="button" onClick={() => guarded(turn.recover)}>
+                        {t('重新授权读取历史事件')}
+                      </button>
+                    )}
+                    {turn.running && turn.job.leaseUntil <= Date.now() && (
+                      <button type="button" onClick={() => guarded(turn.recover)}>
+                        {t('接管已中断任务并标记失败')}
+                      </button>
+                    )}
+                  </div>
                   <p className="fine-print">
-                    {t('交易任务预算固定10项；本轮尚未收到实际工具清单，原生/扩展数量未知。')}
+                    {t(
+                      '重连只读取已保存事件。停止研究不会撤销已提交的券商订单；接管也不会重发问题或订单。',
+                    )}
+                  </p>
+                </details>
+              </section>
+            )}
+
+            <div className="chat-entry">
+              <div className="input-preferences">
+                <details
+                  className="permissions"
+                  open={permissionsOpen}
+                  onToggle={(e) => setPermissionsOpen(e.currentTarget.open)}
+                >
+                  <summary>
+                    {t('本轮权限 · 已选择')}
+                    {scopes.length} {t('项')}
+                  </summary>
+                  <p className="fine-print">
+                    {t(
+                      '每项单独授权；这里不授予下单确认。已有私人历史仍需要相应权限，本地文件/Shell还需独立沙箱配置。',
+                    )}
+                  </p>
+                  <div className="scope-grid">
+                    {scopeOptions.map(([scope, label]) => (
+                      <label className="check" key={scope}>
+                        <input
+                          type="checkbox"
+                          checked={scopes.includes(scope)}
+                          onChange={(event) => {
+                            const checked = event.currentTarget.checked;
+                            setPermissionsOpen(true);
+                            setScopes((current) =>
+                              checked
+                                ? [...current, scope]
+                                : current.filter((value) => value !== scope),
+                            );
+                          }}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </details>
+                {missingHistory.length > 0 && (
+                  <p role="status" className="notice chat-history-grants">
+                    {t(
+                      '要继续使用本会话的私人历史，请在本轮权限中重新选择 {scopes}，也可以新建会话。',
+                      { scopes: missingHistory.join(' · ') },
+                    )}
                   </p>
                 )}
-                {turn.view.tools.length > 0 && (
-                  <ul>
-                    {turn.view.tools.map((tool) => (
-                      <li key={tool.callId}>
-                        {tool.name} · {tool.status}
+                <ChatConstraints
+                  context={context}
+                  value={choice}
+                  onChange={(value) => setDecision(value ? { binding: decisionKey, value } : null)}
+                  disabled={busy || readingImages || chat?.deleted === true}
+                  available={canRemember}
+                  broker={scopes.includes('broker')}
+                />
+                <PredictionFocusPanel />
+              </div>
+              <form
+                className="composer"
+                onSubmit={(event) => {
+                  void send(event);
+                }}
+              >
+                {memoryRevision !== null && (
+                  <PreferenceSelection
+                    revision={memoryRevision}
+                    onRemove={() => selectMemory(null)}
+                  />
+                )}
+                {activeSecurity?.attachment && (
+                  <aside className="review-attachment">
+                    <strong>
+                      {activeSecurity.symbol} · {t('追问附带资料')}
+                    </strong>
+                    <details>
+                      <summary>
+                        {activeSecurity.kind === 'filings' ? t('财报研究资料') : t('个股研究资料')}
+                      </summary>
+                      <pre>{activeSecurity.attachment}</pre>
+                    </details>
+                    <p className="fine-print">
+                      {t('请填写问题后发送。切换证券或筛选条件将移除所附资料。')}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setSecurity({ ...activeSecurity, attachment: null })}
+                    >
+                      {activeSecurity.kind === 'filings' ? t('移除财报资料') : t('移除个股资料')}
+                    </button>
+                  </aside>
+                )}
+                <ConstraintChange value={choice} remove={() => setDecision(null)} />
+                <label htmlFor="message">
+                  <span className="accessible-label">{t('你的问题')}</span>
+                  <textarea
+                    rows={intro ? 3 : 2}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === 'Enter' &&
+                        !event.shiftKey &&
+                        !event.ctrlKey &&
+                        !event.altKey &&
+                        !event.metaKey &&
+                        !event.nativeEvent.isComposing &&
+                        event.keyCode !== 229 &&
+                        !event.repeat &&
+                        message.trim() &&
+                        !busy &&
+                        !readingImages &&
+                        !missingHistory.length &&
+                        !context.mismatch &&
+                        !chat?.deleted
+                      ) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    id="message"
+                    data-feature-target="message"
+                    value={message}
+                    onChange={(event) => setMessage(event.target.value)}
+                    onPaste={(event) => {
+                      const pasted = Array.from(event.clipboardData.files).filter((file) =>
+                        file.type.startsWith('image/'),
+                      );
+                      if (pasted.length) {
+                        event.preventDefault();
+                        void attach(pasted);
+                      }
+                    }}
+                    maxLength={20000}
+                    required
+                    placeholder={
+                      intro
+                        ? t('例如，苹果公司最近的年报里，利润和现金流有哪些变化？')
+                        : t('继续追问，或说说你的想法…')
+                    }
+                  />
+                </label>
+                <div className="chat-controls">
+                  <VoiceInput
+                    key={memoryBinding}
+                    disabled={busy || readingImages}
+                    onAccept={(text) => setMessage(appendDictation(message, text))}
+                  />
+                  <details className="chat-attach">
+                    <summary>{t('附件与图片')}</summary>
+                    <label>
+                      {t('附上图片（也可在输入框粘贴截图）')}
+                      <input
+                        type="file"
+                        data-feature-target="attachment"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        multiple
+                        disabled={busy || readingImages}
+                        onChange={(event) => {
+                          const files = Array.from(event.currentTarget.files ?? []);
+                          event.currentTarget.value = '';
+                          void attach(files);
+                        }}
+                      />
+                    </label>
+                    <p className="fine-print">
+                      {t(
+                        '发送前仍须单独允许“导入资料”，且当前模型必须支持图片。最多4张；图片不会写入浏览器持久存储。GIF原图直接交给模型，不保证逐帧解析动画；PDF请通过下方资料库导入并选择供本次研究，文档内容不授予工具权限。',
+                      )}
+                    </p>
+                  </details>
+                </div>
+                {readingImages && <p role="status">{t('正在读取所选图片…')}</p>}
+                {images.length > 0 && (
+                  <ul className="pending-images" aria-label={t('本轮待发送图片')}>
+                    {images.map((image, index) => (
+                      <li key={`${image.name}-${index}`}>
+                        <span>
+                          {image.name} · {Math.ceil((image.dataBase64.length * 3) / 4 / 1024)} KiB
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busy || readingImages}
+                          onClick={() =>
+                            setImages((current) =>
+                              current.filter((_, imageIndex) => imageIndex !== index),
+                            )
+                          }
+                        >
+                          {t('移除图片')}
+                        </button>
                       </li>
                     ))}
                   </ul>
                 )}
-                <TurnFailure code={turn.display?.failureCode ?? turn.job.failureCode} />
-                <TurnResults
-                  key={turn.job.turnId}
-                  results={turn.view.results}
-                  unavailable={turn.view.unavailableResults}
-                  scopes={scopes}
-                  client={client}
-                />
-                <div className="actions">
-                  <button type="button" onClick={turn.reconnect}>
-                    {t('继续读取已有事件')}
-                  </button>
-                  {turn.running && (
-                    <button type="button" onClick={() => guarded(turn.cancel)}>
-                      {t('停止本轮任务')}
+                <div className="actions composer-send">
+                  <ModelLabel model={model} />
+                  <span className="enter-tip">{t('按 Enter 发送，Shift + Enter 换行')}</span>
+                  {turn.running ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void cancel();
+                      }}
+                    >
+                      {t('停止本轮')}
                     </button>
-                  )}
-                  {!turn.running && (
-                    <button type="button" onClick={() => guarded(turn.recover)}>
-                      {t('重新授权读取历史事件')}
-                    </button>
-                  )}
-                  {turn.running && turn.job.leaseUntil <= Date.now() && (
-                    <button type="button" onClick={() => guarded(turn.recover)}>
-                      {t('接管已中断任务并标记失败')}
+                  ) : (
+                    <button
+                      className="primary"
+                      type="submit"
+                      disabled={
+                        context.mismatch ||
+                        missingHistory.length > 0 ||
+                        switching ||
+                        starting ||
+                        readingImages ||
+                        chat?.deleted === true
+                      }
+                    >
+                      {t('发送问题 ↗')}
                     </button>
                   )}
                 </div>
-                <p className="fine-print">
-                  {t(
-                    '重连只读取已保存事件。停止研究不会撤销已提交的券商订单；接管也不会重发问题或订单。',
-                  )}
-                </p>
-              </section>
-            )}
-
-            {chat && (
-              <ChatTurnHistory
-                key={JSON.stringify(['history', chat.id, accountId, [...scopes].sort()])}
-                client={client}
-                chatId={chat.id}
-                scopes={scopes}
-              />
-            )}
-            {chat && (
-              <ResearchMemory
-                key={'memory:' + memoryBinding}
-                client={client}
-                allowed={scopes.includes('portfolio')}
-                busy={busy}
-                selectedRevision={memoryRevision}
-                onSelect={selectMemory}
-              />
-            )}
-            {chat && (
-              <ConversationActions
-                key={'conversation:' + memoryBinding}
-                client={client}
-                chat={chat}
-                disabled={busy}
-                onChange={changed}
-              />
-            )}
-            {chat && (
-              <div className="actions">
-                <button
-                  type="button"
-                  disabled={busy}
-                  data-feature-target="pin"
-                  onClick={() => guarded(() => updateFlags({ pinned: !chat.pinned }))}
-                >
-                  {chat.pinned ? t('取消置顶') : t('置顶会话')}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => guarded(() => updateFlags({ archived: !chat.archived }))}
-                >
-                  {chat.archived ? t('恢复到会话列表') : t('归档会话')}
-                </button>
-                <button type="button" disabled={busy} onClick={() => guarded(exportChat)}>
-                  {t('导出会话 Markdown')}
-                </button>
-              </div>
-            )}
-            <QuestionPresets
-              draftPresent={Boolean(message.trim())}
-              disabled={busy || readingImages || chat?.deleted === true}
-              onSelect={(preset) => {
-                try {
-                  setMessage(
-                    appendQuestionPreset(message, preset, accountId, {
-                      accountContext: t(
-                        '当前界面所选账户是 {account}；先核对权限和数据，不自动切换账户。',
-                        { account: JSON.stringify(accountId) },
-                      ),
-                      tooLong: t('加入问题后超过20000字，请先缩短已有草稿。'),
-                    }),
-                  );
-                  setError(null);
-                  document.getElementById('message')?.focus();
-                  return true;
-                } catch (failure) {
-                  setError(failure);
-                  return false;
-                }
-              }}
-            />
-            <MarketOverview
-              client={client}
-              scopes={scopes}
-              chatId={chat?.id}
-              disabled={busy || readingImages || chat?.deleted === true}
-            />
-            <MarketOpportunities
-              key={chat?.id ?? 'home'}
-              client={client}
-              scopes={scopes}
-              chatId={chat?.id}
-              disabled={busy || readingImages || chat?.deleted === true}
-              onResearch={(prompt) => {
-                setMessage((current) => (current.trim() ? `${current}\n\n${prompt}` : prompt));
-                document.getElementById('message')?.focus();
-              }}
-            />
-            <details className="permissions">
-              <summary>
-                {t('本轮权限 · 已选择')}
-                {scopes.length} {t('项')}
-              </summary>
-              <p className="fine-print">
-                {t(
-                  '每项单独授权；这里不授予下单确认。已有私人历史仍需要相应权限，本地文件/Shell还需独立沙箱配置。',
+              </form>
+              <div className="composer-note">
+                {model?.model === 'deepseek-flash' && (
+                  <span>{t('向 DeepSeek 提问会发送本轮内容和获准的上下文。')}</span>
                 )}
-              </p>
-              <div className="scope-grid">
-                {scopeOptions.map(([scope, label]) => (
-                  <label className="check" key={scope}>
-                    <input
-                      type="checkbox"
-                      checked={scopes.includes(scope)}
-                      onChange={(event) =>
-                        setScopes((current) =>
-                          event.target.checked
-                            ? [...current, scope]
-                            : current.filter((value) => value !== scope),
-                        )
-                      }
-                    />
-                    {label}
-                  </label>
-                ))}
+                <span>{t('文字“我确认”不会提交订单')}</span>
               </div>
-            </details>
-            {missingHistory.length > 0 && (
-              <p role="status" className="notice chat-history-grants">
-                {t(
-                  '要继续使用本会话的私人历史，请在本轮权限中重新选择 {scopes}，也可以新建会话。',
-                  { scopes: missingHistory.join(' · ') },
-                )}
-              </p>
-            )}
-            <ChatConstraints
-              context={context}
-              value={choice}
-              onChange={(value) => setDecision(value ? { binding: decisionKey, value } : null)}
+            </div>
+            <DiscussionPrompts
+              intro={intro}
               disabled={busy || readingImages || chat?.deleted === true}
-              available={canRemember}
-              broker={scopes.includes('broker')}
+              results={turn.view.results}
+              compose={compose}
             />
-            <PredictionFocusPanel />
-            <form
-              className="composer"
-              onSubmit={(event) => {
-                void send(event);
-              }}
-            >
-              {memoryRevision !== null && (
-                <PreferenceSelection
-                  revision={memoryRevision}
-                  onRemove={() => selectMemory(null)}
-                />
-              )}
-              {activeSecurity?.attachment && (
-                <aside className="review-attachment">
-                  <strong>
-                    {activeSecurity.symbol} · {t('追问附带资料')}
-                  </strong>
-                  <details>
-                    <summary>
-                      {activeSecurity.kind === 'filings' ? t('财报研究资料') : t('个股研究资料')}
-                    </summary>
-                    <pre>{activeSecurity.attachment}</pre>
-                  </details>
-                  <p className="fine-print">
-                    {t('请填写问题后发送。切换证券或筛选条件将移除所附资料。')}
-                  </p>
-                  <button
-                    type="button"
+            {chat && (
+              <details className="conversation-utilities">
+                <summary>{t('会话管理与研究偏好')}</summary>
+                {chat && (
+                  <ChatTurnHistory
+                    key={JSON.stringify(['history', chat.id, accountId, [...scopes].sort()])}
+                    client={client}
+                    chatId={chat.id}
+                    scopes={scopes}
+                  />
+                )}
+                {chat && (
+                  <ResearchMemory
+                    key={'memory:' + memoryBinding}
+                    client={client}
+                    allowed={scopes.includes('portfolio')}
+                    busy={busy}
+                    selectedRevision={memoryRevision}
+                    onSelect={selectMemory}
+                  />
+                )}
+                {chat && (
+                  <ConversationActions
+                    key={'conversation:' + memoryBinding}
+                    client={client}
+                    chat={chat}
                     disabled={busy}
-                    onClick={() => setSecurity({ ...activeSecurity, attachment: null })}
-                  >
-                    {activeSecurity.kind === 'filings' ? t('移除财报资料') : t('移除个股资料')}
-                  </button>
-                </aside>
-              )}
-              <ConstraintChange value={choice} remove={() => setDecision(null)} />
-              <label htmlFor="message">
-                {t('你的问题')}
-                <textarea
-                  id="message"
-                  data-feature-target="message"
-                  value={message}
-                  onChange={(event) => setMessage(event.target.value)}
-                  onPaste={(event) => {
-                    const pasted = Array.from(event.clipboardData.files).filter((file) =>
-                      file.type.startsWith('image/'),
+                    onChange={changed}
+                  />
+                )}
+                {chat && (
+                  <div className="actions">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      data-feature-target="pin"
+                      onClick={() => guarded(() => updateFlags({ pinned: !chat.pinned }))}
+                    >
+                      {chat.pinned ? t('取消置顶') : t('置顶会话')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => guarded(() => updateFlags({ archived: !chat.archived }))}
+                    >
+                      {chat.archived ? t('恢复到会话列表') : t('归档会话')}
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => guarded(exportChat)}>
+                      {t('导出会话 Markdown')}
+                    </button>
+                  </div>
+                )}
+              </details>
+            )}
+            <details
+              className="research-tools"
+              open={researchOpen || searchTarget?.kind === 'STRATEGY'}
+              onToggle={(e) => setResearchOpen(e.currentTarget.open)}
+            >
+              <summary>{t('更多研究工具')}</summary>
+              <QuestionPresets
+                draftPresent={Boolean(message.trim())}
+                disabled={busy || readingImages || chat?.deleted === true}
+                onSelect={(preset) => {
+                  try {
+                    setMessage(
+                      appendQuestionPreset(message, preset, accountId, {
+                        accountContext: t(
+                          '当前界面所选账户是 {account}；先核对权限和数据，不自动切换账户。',
+                          { account: JSON.stringify(accountId) },
+                        ),
+                        tooLong: t('加入问题后超过20000字，请先缩短已有草稿。'),
+                      }),
                     );
-                    if (pasted.length) {
-                      event.preventDefault();
-                      void attach(pasted);
-                    }
-                  }}
-                  maxLength={20000}
-                  required
-                  placeholder={t('例如：帮我核对 AAPL 的个人成本，说明还缺哪些确认信息。')}
-                />
-              </label>
-              <VoiceInput
-                key={memoryBinding}
-                disabled={busy || readingImages}
-                onAccept={(text) => setMessage(appendDictation(message, text))}
+                    setError(null);
+                    document.getElementById('message')?.focus();
+                    return true;
+                  } catch (failure) {
+                    setError(failure);
+                    return false;
+                  }
+                }}
               />
-              <label>
-                {t('附上图片（也可在输入框粘贴截图）')}
-                <input
-                  type="file"
-                  data-feature-target="attachment"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  multiple
-                  disabled={busy || readingImages}
-                  onChange={(event) => {
-                    const files = Array.from(event.currentTarget.files ?? []);
-                    event.currentTarget.value = '';
-                    void attach(files);
-                  }}
-                />
-              </label>
-              <p className="fine-print">
-                {t(
-                  '发送前仍须单独允许“导入资料”，且当前模型必须支持图片。最多4张；图片不会写入浏览器持久存储。GIF原图直接交给模型，不保证逐帧解析动画；PDF请通过下方资料库导入并选择供本次研究，文档内容不授予工具权限。',
-                )}
-              </p>
-              {readingImages && <p role="status">{t('正在读取所选图片…')}</p>}
-              {images.length > 0 && (
-                <ul className="pending-images" aria-label={t('本轮待发送图片')}>
-                  {images.map((image, index) => (
-                    <li key={`${image.name}-${index}`}>
-                      <span>
-                        {image.name} · {Math.ceil((image.dataBase64.length * 3) / 4 / 1024)} KiB
-                      </span>
-                      <button
-                        type="button"
-                        disabled={busy || readingImages}
-                        onClick={() =>
-                          setImages((current) =>
-                            current.filter((_, imageIndex) => imageIndex !== index),
-                          )
-                        }
-                      >
-                        {t('移除图片')}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="actions">
-                <span className="muted">{t('文字“我确认”不会提交订单')}</span>
-                {turn.running ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void cancel();
-                    }}
-                  >
-                    {t('停止本轮')}
-                  </button>
-                ) : (
-                  <button
-                    className="primary"
-                    type="submit"
-                    disabled={
-                      context.mismatch ||
-                      missingHistory.length > 0 ||
-                      switching ||
-                      starting ||
-                      readingImages ||
-                      chat?.deleted === true
-                    }
-                  >
-                    {t('发送问题 ↗')}
-                  </button>
-                )}
-              </div>
-            </form>
-            <ResearchWorkspace
-              key={dataBinding + String(libraryRevision)}
-              selectionRevision={selectionRevision}
-              client={client}
-              accountId={accountId}
-              chatId={chat?.id}
-              recentQuestion={
-                missingHistory.length || chat?.deleted
-                  ? undefined
-                  : chat?.messages.findLast((m) => m.role === 'user')?.content
-              }
-              refreshKey={String(chat?.revision ?? 0) + ':' + (turn.job?.status ?? '')}
-              scopes={scopes}
-              searchTarget={searchTarget}
-              onOrder={onOrder}
-            />
+              <MarketOverview
+                client={client}
+                scopes={scopes}
+                chatId={chat?.id}
+                disabled={busy || readingImages || chat?.deleted === true}
+              />
+              <MarketOpportunities
+                key={chat?.id ?? 'home'}
+                client={client}
+                scopes={scopes}
+                chatId={chat?.id}
+                disabled={busy || readingImages || chat?.deleted === true}
+                onResearch={(prompt) => {
+                  setMessage((current) => (current.trim() ? `${current}\n\n${prompt}` : prompt));
+                  document.getElementById('message')?.focus();
+                }}
+              />
+              <ResearchWorkspace
+                key={dataBinding + String(libraryRevision)}
+                selectionRevision={selectionRevision}
+                client={client}
+                accountId={accountId}
+                chatId={chat?.id}
+                recentQuestion={
+                  missingHistory.length || chat?.deleted
+                    ? undefined
+                    : chat?.messages.findLast((m) => m.role === 'user')?.content
+                }
+                refreshKey={String(chat?.revision ?? 0) + ':' + (turn.job?.status ?? '')}
+                scopes={scopes}
+                searchTarget={searchTarget}
+                onOrder={onOrder}
+              />
+            </details>
           </section>
         </div>
       </SecurityNavigation.Provider>

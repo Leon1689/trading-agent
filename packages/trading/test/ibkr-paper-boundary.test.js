@@ -459,3 +459,72 @@ test('IBKR reconnect: a missing order cannot expand detail access or read a diff
     assert.ok(!f.calls.some((c) => c.path === inactiveDetailPath));
   }
 });
+
+test('PAPER stock and option searches skip only the anonymous BOND group, preserving explicit contracts', async () => {
+  const bond = {
+    conid: '999',
+    symbol: null,
+    description: null,
+    companyName: null,
+    sections: [{ secType: 'BOND' }],
+    issuers: ['do not publish'],
+  };
+  const stock = {
+    conid: '265598',
+    symbol: 'AAPL',
+    description: 'NASDAQ',
+    companyName: 'Apple',
+    sections: [{ secType: 'STK' }, { secType: 'OPT', months: 'JAN27' }],
+  };
+  const another = { ...stock, conid: 55, description: 'another venue' };
+  const f = fixture({
+    '/iserver/secdef/search': () => Response.json([bond, stock, another]),
+    '/iserver/secdef/strikes': (u) => {
+      assert.equal(u.searchParams.get('conid'), '265598');
+      return Response.json({ call: [200, 210], put: [200] });
+    },
+  });
+  assert.deepEqual(await f.gateway.search('AAPL'), [stock, another]);
+  const opt = await f.gateway.options({ symbol: 'AAPL', underlyingConid: 265598, month: 'JAN27' });
+  assert.deepEqual(opt.strikes.call, [200, 210]);
+  await assert.rejects(
+    f.gateway.options({ symbol: 'AAPL', underlyingConid: 999, month: 'JAN27' }),
+    { code: 'CONTRACT_MISMATCH' },
+  );
+  assert.equal(f.calls.filter((c) => c.path.endsWith('strikes')).length, 1);
+  assert(f.calls.every((c) => c.method === 'GET'));
+});
+test('PAPER anonymous rows never conceal a colliding contract, unknown metadata or mixed stock and bond identities', async () => {
+  const bond = {
+    conid: '999',
+    symbol: null,
+    description: null,
+    companyName: null,
+    sections: [{ secType: 'BOND' }],
+  };
+  const stock = { conid: 265598, symbol: 'AAPL' };
+  for (const x of [
+    { conid: '265598' },
+    { conid: 0 },
+    { sections: [] },
+    { sections: null },
+    { sections: [{ secType: 'STK' }] },
+    { sections: [{ secType: 'BOND' }, { secType: 'OPT' }] },
+    { symbol: undefined },
+    { companyName: 'named issuer' },
+    { description: 'meaningful venue' },
+    { symbol: 123 },
+  ]) {
+    const f = fixture({
+      '/iserver/secdef/search': () => Response.json([stock, { ...bond, ...x }]),
+    });
+    await assert.rejects(
+      f.gateway.options({ symbol: 'AAPL', underlyingConid: 265598, month: 'JAN27' }),
+      { code: 'IBKR_SCHEMA' },
+    );
+    assert.deepEqual(
+      f.calls.map((x) => x.path),
+      ['/iserver/secdef/search'],
+    );
+  }
+});

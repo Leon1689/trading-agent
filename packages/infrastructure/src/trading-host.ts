@@ -416,6 +416,11 @@ export function createTradingHostClass(
         chat: {
           enabled: this.config.pi.enabled && !!this.runner,
           images: this.config.pi.enabled && this.runner?.supportsImages === true,
+          ...(this.config.pi.enabled &&
+          this.config.pi.provider === 'deepseek' &&
+          this.config.pi.model === 'deepseek-flash'
+            ? { model: 'deepseek-flash' as const }
+            : {}),
         },
         notifications: {
           local: true,
@@ -552,7 +557,7 @@ export type TradingCapabilities = {
     live: boolean;
   };
   execution: 'READ_ONLY' | 'LOCAL_PAPER' | 'IBKR_PAPER';
-  chat: { enabled: boolean; images: boolean };
+  chat: { enabled: boolean; images: boolean; model?: 'deepseek-flash' };
   notifications: { local: boolean; background: boolean; externalDelivery: boolean };
   files: string[];
   liveTrading: boolean;

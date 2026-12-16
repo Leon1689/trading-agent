@@ -1,3 +1,5 @@
+import { ibkrOptionResearch } from '../ibkr-option-research.ts';
+import { companyResearch } from '../company-brief.ts';
 import { researchAlpha } from '../alpha-options.ts';
 import { researchTaifex } from '../taifex-options.ts';
 import { researchDaily } from '../daily-market.ts';
@@ -37,6 +39,8 @@ export function createMarketResearchTask(
     input: TradingTaskInput<'research_market'>,
     state: TaskState,
   ): Promise<TaskDocument> {
+    if (input.ibkrOptions) return ibkrOptionResearch(input, dependencies, state);
+    if (input.companyBrief) return companyResearch(input, dependencies, state);
     const securities: TaskDocument[] = [];
     const documents: TaskDocument[] = [];
     let opportunities: TaskDocument | null = null;

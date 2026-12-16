@@ -34,6 +34,8 @@ import type { LegacyOptionLookupGateway } from './option-contract-adapters.ts';
 import { classifyNews } from './news-classification.ts';
 
 export interface TaskProviderReader {
+  secIssuer?(symbol: string, signal?: AbortSignal): Promise<unknown>;
+  ibkrOptions?(accountId: string, query: unknown, signal?: AbortSignal): Promise<unknown>;
   request(
     operation: ReadProviderOperation,
     input: unknown,
@@ -120,6 +122,7 @@ export function createTaskProviderPorts(provider: Pick<TaskProviderReader, 'requ
       parCurve: (input, context) => read('market.parCurve', input, context),
       policy: (input, context) => read('market.policy', input, context),
       disclosures: (input, context) => read('market.disclosures', input, context),
+      companyBrief: (input, context) => read('market.companyBrief', input, context),
       filings: (input, context) => read('market.filings', input, context),
       financials: (input, context) => read('market.financials', input, context),
       analysts: (input, context) => read('market.analysts', input, context),

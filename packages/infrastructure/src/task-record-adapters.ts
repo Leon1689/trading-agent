@@ -1,3 +1,5 @@
+import { LedgerStateSchema } from '../../contracts/src/options-ledger.ts';
+import { ledgerSourceAccountMismatch } from '../../domain/src/ledger-source.ts';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { createTaskStrategies } from '../../application/src/task-strategies.ts';
@@ -66,7 +68,12 @@ export function createTaskLedgerReader(input: {
 }): NonNullable<TradingTaskDependencies['ledger']> {
   return {
     read() {
-      const view = TaskLedgerViewSchema.parse(input.view());
+      const raw = input.view();
+      const view = TaskLedgerViewSchema.parse(raw);
+      const state =
+        raw && typeof raw === 'object' && ('longOptionEvents' in raw || 'trades' in raw)
+          ? LedgerStateSchema.parse(raw)
+          : null;
       return {
         revision: view.revision,
         positions: view.rows
@@ -84,7 +91,10 @@ export function createTaskLedgerReader(input: {
               binding?.status === 'BOUND' &&
               binding.ledgerRevision === view.revision &&
               binding.currency !== null &&
-              binding.accountId !== null;
+              binding.accountId !== null &&
+              (!state || !ledgerSourceAccountMismatch(state, row.symbol, binding.accountId)) &&
+              (!state?.longOptionEvents?.some((entry) => entry.symbol === row.symbol) ||
+                binding.currency === 'USD');
             return {
               symbol: row.symbol,
               shares: String(row.shares),

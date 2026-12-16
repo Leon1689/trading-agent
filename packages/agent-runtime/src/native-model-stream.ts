@@ -18,6 +18,7 @@ type Configuration = Extract<ReturnType<typeof resolveNativeRunnerConfig>, { ena
 
 export interface NativeModelStreamPorts {
   transport(model: Model, context: Context, options: Options): Stream | PromiseLike<Stream>;
+  finishResearch?(context: Context, sessionId: string | undefined): boolean;
   projectContext(context: Context, requestSessionId: string | undefined): Context;
   sanitizeEvent(event: Event): Event;
   sanitizeMessage(message: Message): Message;
@@ -127,6 +128,12 @@ export function createNativeModelStream(
           ports.projectContext(context, options.sessionId),
           {
             ...options,
+            // Reserve the last research call for an answer. This is a per-request SDK choice,
+            // never a change to tool registration, session history or a future turn.
+            ...(modelCalls === settings.maxModelCalls &&
+            ports.finishResearch?.(context, options.sessionId)
+              ? { toolChoice: 'none' as const }
+              : {}),
             apiKey,
             env: {},
             identity: { attribution: null },

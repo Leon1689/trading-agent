@@ -224,3 +224,31 @@ test('audit failure rolls back disconnect, shutdown discards late data, and corr
     fresh.close();
   }
 });
+
+test('PAPER option reads are cancelled by a disconnect while SEC issuer lookup stays independent', async (t) => {
+  const f = fixture(t);
+  let release;
+  let combined;
+  let reads = 0;
+  f.raw.ibkrOptions = async (_account, _query, signal) => {
+    reads++;
+    combined = signal;
+    return new Promise((r) => {
+      release = r;
+    });
+  };
+  f.raw.secIssuer = async (symbol) => ({ symbol, cik: '0000012345' });
+  const live = f.make(f.store);
+  t.after(() => live.close());
+  const pending = live.providers.ibkrOptions('DU1', { symbol: 'TEST' });
+  const denied = assert.rejects(pending, { code: 'BROKER_CONNECTION_CHANGED' });
+  live.control.disconnect(confirm(0), human);
+  assert.equal(combined.aborted, true);
+  release({ ignored: true });
+  await denied;
+  await assert.rejects(live.providers.ibkrOptions('DU1', { symbol: 'TEST' }), {
+    code: 'BROKER_READ_DISCONNECTED',
+  });
+  assert.equal(reads, 1);
+  assert.equal((await live.providers.secIssuer('TEST')).symbol, 'TEST');
+});

@@ -7,6 +7,7 @@ import { decodeWireJson } from '../../contracts/src/wire-json.ts';
 import {
   ReadTransportRequestSchema,
   ReadTransportSettingsSchema,
+  secIssuerPath,
   parseProviderJson,
 } from '../../contracts/src/read-transport.ts';
 import type {
@@ -108,7 +109,9 @@ export class ReadOnlyTransport {
     const base =
       request.source === 'ibkr'
         ? this.settings.ibkrBaseUrl?.replace(/\/$/, '')
-        : BASES[request.source];
+        : request.source === 'sec' && request.path === secIssuerPath
+          ? 'https://www.sec.gov'
+          : BASES[request.source];
     if (!base) throw new ProviderError('UNCONFIGURED', 'Provider is not configured', 503);
     const url = new URL(base + request.path);
     for (const [name, value] of Object.entries(request.params))

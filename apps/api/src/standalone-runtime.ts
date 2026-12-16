@@ -26,6 +26,9 @@ export interface StandaloneInput {
   config?: unknown;
   providers?: TradingHostProviders;
   runner?: StandaloneRunner;
+  /** A launch-time credential isolated from provider, file, network and child-process settings. */
+  modelCredential?: string;
+  personalJournal?: boolean;
   now?: () => number;
 }
 export interface StandaloneBindings {
@@ -37,7 +40,12 @@ export interface StandaloneBindings {
   ): ComputerPolicy;
   createRunner(
     config: DeploymentConfiguration['pi'],
-    options: { sessionDir: string; computer: ComputerPolicy; cwd: string },
+    options: {
+      sessionDir: string;
+      computer: ComputerPolicy;
+      cwd: string;
+      env?: Record<string, string>;
+    },
   ): StandaloneRunner;
   createService(input: TradingHostInput): StandaloneService;
 }
@@ -61,6 +69,11 @@ export function createStandaloneApplication(bindings: StandaloneBindings): Stand
             sessionDir: paths.sessionDirectory,
             computer,
             cwd: computer.workspace,
+            ...(input.modelCredential === undefined
+              ? {}
+              : {
+                  env: config.pi.enabled ? { [config.pi.apiKeyEnv]: input.modelCredential } : {},
+                }),
           }),
         createService: (ledger, runner) => {
           const service = bindings.createService({
@@ -88,7 +101,15 @@ export function createStandaloneApplication(bindings: StandaloneBindings): Stand
         (closing ??= resources.close().then(() => {
           releaseHome();
         }));
-      return { ...resources, close, home: paths.home, config, computer, framework: FRAMEWORK };
+      return {
+        ...resources,
+        ...(input.personalJournal === true ? { personalJournal: true } : {}),
+        close,
+        home: paths.home,
+        config,
+        computer,
+        framework: FRAMEWORK,
+      };
     } catch (error) {
       // Failed cleanup may still own resources; retain the barrier for manual inspection.
       if (!(error instanceof AggregateError)) releaseHome();
@@ -99,6 +120,7 @@ export function createStandaloneApplication(bindings: StandaloneBindings): Stand
 }
 
 export interface StandaloneRuntime {
+  personalJournal?: boolean;
   close(): Promise<void>;
   home: string;
   config: DeploymentConfiguration;

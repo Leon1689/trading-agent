@@ -1,3 +1,25 @@
+import {
+  StockBasisInputSchema,
+  StockBasisPreviewSchema,
+  StockBasisSaveSchema,
+  StockBasisResultSchema,
+  type StockBasisInput,
+  type StockBasisPreview,
+} from '../../contracts/src/stock-basis.ts';
+import { stockCost } from '../../domain/src/stock-cost.ts';
+import { longOptionBook, longOptionNet } from '../../domain/src/long-options.ts';
+import {
+  LongOptionInputSchema,
+  LongOptionContextSchema,
+  LongOptionSaveSchema,
+  LongOptionQuerySchema,
+  LongOptionPreviewSchema,
+  LongOptionResultSchema,
+  LongOptionListSchema,
+  type LongOptionInput,
+  type LongOptionPreview,
+  type LongOptionContext,
+} from '../../contracts/src/long-options.ts';
 import { requireFiniteJson } from '../../contracts/src/wire-json.ts';
 import { symbolOf } from '../../domain/src/options-ledger.ts';
 import { readLedgerSourceHistory } from './ledger-source-history.ts';
@@ -129,6 +151,115 @@ export class OptionsLedger {
   }
   close(): void {
     this.repository.close();
+  }
+  private stockBasisPreview(state: LedgerState, input: StockBasisInput): StockBasisPreview {
+    if (input.revision !== state.revision)
+      throw new LedgerError('账本版本已变化，需要重新核对。', 409);
+    if (state.positions[input.symbol] || state.trades.some((t) => t.symbol === input.symbol))
+      fail('该标的已有记录，请从现有账本进行核对或更正。');
+    if (input.asOf > this.dependencies.now().slice(0, 10)) fail('不能用未来日期创建持仓基准。');
+    const position = positionOf({
+      ...input,
+      openingCoverage: {
+        throughDate: input.throughDate,
+        sourceRef: input.sourceRef,
+        scope: 'ALL_OPTION_CASH_FLOWS_THROUGH_DATE',
+      },
+    });
+    assertOpeningCoverage(position, state.trades);
+    const cost = stockCost(
+      {
+        currency: input.currency,
+        shares: input.shares,
+        nominalCost: input.nominalCost,
+        optionCash: { netPremium: input.openingNetPremium },
+      },
+      'PERSONAL_LEDGER',
+    );
+    const source = this.eventSource().sourceId;
+    return StockBasisPreviewSchema.parse({
+      input,
+      cost,
+      digest: this.dependencies.hash(JSON.stringify({ state, input, source, cost })),
+    });
+  }
+  previewStockBasis(input: unknown, signal?: AbortSignal): StockBasisPreview {
+    signal?.throwIfAborted();
+    return this.stockBasisPreview(this.read(), StockBasisInputSchema.parse(input));
+  }
+  saveStockBasis(
+    input: unknown,
+    signal?: AbortSignal,
+  ): ReturnType<typeof StockBasisResultSchema.parse> {
+    signal?.throwIfAborted();
+    const parsed = StockBasisSaveSchema.parse(input);
+    const result = StockBasisResultSchema.parse({
+      symbol: parsed.symbol,
+      revision: parsed.revision + 1,
+      previewDigest: parsed.digest,
+    });
+    this.change({ action: 'applyStockBasis', ...parsed }, signal);
+    return result;
+  }
+  longOptionContext(input: unknown, signal?: AbortSignal): LongOptionContext {
+    signal?.throwIfAborted();
+    const q = LongOptionQuerySchema.parse(input);
+    const state = this.read();
+    const rows = (state.longOptionEvents ?? []).filter((r) => r.symbol === q.symbol);
+    const page = rows.slice(q.offset, q.offset + q.limit);
+    return LongOptionContextSchema.parse({
+      revision: state.revision,
+      symbol: q.symbol,
+      receipts: page,
+      total: rows.length,
+      nextOffset: q.offset + page.length < rows.length ? q.offset + page.length : null,
+    });
+  }
+  private longOptionPreview(state: LedgerState, input: LongOptionInput): LongOptionPreview {
+    if (input.revision !== state.revision)
+      throw new LedgerError('账本版本已变化，请重新预览。', 409);
+    if (input.asOf > this.dependencies.now().slice(0, 10)) fail('实际现金流不能使用未来日期。');
+    this.requireUnusedLedgerSource(input);
+    const { revision: _revision, bindingRevision: _binding, ...receipt } = input;
+    const next = { ...state, longOptionEvents: [...(state.longOptionEvents ?? []), receipt] };
+    if (next.longOptionEvents.length > 100000) fail('期权现金流超过账本上限。');
+    const book = longOptionBook(next, fail);
+    summarize(next);
+    const value = {
+      input,
+      sourceId: this.eventSource().sourceId,
+      before: ledgerCorrectionTotals(state, input.symbol),
+      after: ledgerCorrectionTotals(next, input.symbol),
+      contractsRemaining: book.remaining.get(receipt.contractRef),
+      cash: {
+        currency: 'USD',
+        brokerBalanceChanged: false,
+        netOptionCashCents: Number(longOptionNet(receipt)),
+      },
+    };
+    return LongOptionPreviewSchema.parse({
+      ...value,
+      digest: this.dependencies.hash(JSON.stringify({ state, value })),
+    });
+  }
+  previewLongOption(input: unknown, signal?: AbortSignal): LongOptionPreview {
+    signal?.throwIfAborted();
+    return this.longOptionPreview(this.read(), LongOptionInputSchema.parse(input));
+  }
+  saveLongOption(
+    input: unknown,
+    signal?: AbortSignal,
+  ): ReturnType<typeof LongOptionResultSchema.parse> {
+    signal?.throwIfAborted();
+    const parsed = LongOptionSaveSchema.parse(input);
+    const result = LongOptionResultSchema.parse({
+      symbol: parsed.symbol,
+      revision: parsed.revision + 1,
+      previewDigest: parsed.digest,
+      eventId: this.eventSource().sourceId + ':' + (parsed.revision + 1),
+    });
+    this.change({ action: 'applyLongOption', ...parsed }, signal);
+    return result;
   }
   optionOpenContext(input: unknown, signal?: AbortSignal): LedgerOptionOpenContext {
     signal?.throwIfAborted();
@@ -372,7 +503,9 @@ export class OptionsLedger {
     if (!validOpeningCoverage(input.coverage, position.asOf))
       fail('期初覆盖日期/来源无效或晚于持仓日期。');
     this.checkCoverageTransition(position.openingCoverage, input.coverage);
-    assertOpeningCoverage({ ...position, openingCoverage: input.coverage }, state.trades);
+    const proposed = { ...position, openingCoverage: input.coverage };
+    assertOpeningCoverage(proposed, state.trades);
+    longOptionBook({ ...state, positions: { ...state.positions, [input.symbol]: proposed } }, fail);
     const value = {
       symbol: input.symbol,
       revision: state.revision,
@@ -668,6 +801,17 @@ export class OptionsLedger {
           beforeHash: this.dependencies.hash(before),
           afterHash: this.dependencies.hash(after),
           requiresRefresh: true,
+          ...(command.action === 'applyLongOption'
+            ? {
+                longOption: {
+                  symbol: command.symbol,
+                  side: command.side,
+                  source: command.source,
+                  previewDigest: command.digest,
+                  netOptionCashCents: Number(longOptionNet(command)),
+                },
+              }
+            : {}),
           ...(command.action === 'applyOptionOpen'
             ? {
                 optionOpen: {
@@ -748,6 +892,44 @@ export class OptionsLedger {
   }
   apply(state: LedgerState, command: LedgerCommand | LedgerDraft): void {
     switch (command.action) {
+      case 'applyStockBasis': {
+        const {
+          action: _action,
+          digest,
+          humanReviewed: _reviewed,
+          coverageConfirmed: _coverage,
+          ...facts
+        } = command;
+        const { input, digest: expected } = this.stockBasisPreview(
+          state,
+          StockBasisInputSchema.parse(facts),
+        );
+        if (expected !== digest) throw new LedgerError('持仓基准预览已变化。', 409);
+        state.positions[input.symbol] = positionOf({
+          ...input,
+          openingCoverage: {
+            throughDate: input.throughDate,
+            sourceRef: input.sourceRef,
+            scope: 'ALL_OPTION_CASH_FLOWS_THROUGH_DATE',
+          },
+        });
+        break;
+      }
+      case 'applyLongOption': {
+        const {
+          action: _action,
+          digest,
+          humanReviewed: _reviewed,
+          actualReceiptConfirmed: _confirmed,
+          ...facts
+        } = command;
+        const preview = this.longOptionPreview(state, LongOptionInputSchema.parse(facts));
+        if (preview.digest !== digest)
+          throw new LedgerError('期权收支预览已变化，请重新核对。', 409);
+        const { revision: _revision, bindingRevision: _binding, ...receipt } = preview.input;
+        state.longOptionEvents = [...(state.longOptionEvents ?? []), receipt];
+        break;
+      }
       case 'applyOptionOpen': {
         const {
           action: _action,
@@ -975,6 +1157,8 @@ export class OptionsLedger {
         state.positions = previous.positions;
         state.trades = previous.trades;
         state.proposals = previous.proposals;
+        if (previous.longOptionEvents) state.longOptionEvents = previous.longOptionEvents;
+        else delete state.longOptionEvents;
         break;
       }
       default:
@@ -1038,6 +1222,8 @@ export class OptionsLedger {
     const currentSources = new Set(
       state.trades.flatMap((row) => ledgerTradeSources(row).map(ledgerSourceKey)),
     );
+    for (const entry of state.longOptionEvents ?? [])
+      currentSources.add(ledgerSourceKey(entry.source));
     for (const source of incoming.trades) {
       if (!object(source)) fail('交易格式错误');
       if (
@@ -1099,6 +1285,35 @@ export class OptionsLedger {
         }
         state.trades.push(t);
       }
+    }
+    if (incoming.longOptionEvents !== undefined) {
+      const check = LongOptionListSchema.safeParse(incoming.longOptionEvents);
+      if (!modern || !check.success) fail('期权收支须为有效的 v2 账本导出明细。');
+      const existing = new Map(
+        (state.longOptionEvents ?? []).map((q) => [ledgerSourceKey(q.source), q]),
+      );
+      const batch = new Set<string>();
+      for (const receipt of check.data) {
+        const key = ledgerSourceKey(receipt.source);
+        if (batch.has(key)) fail('导入文件包含重复期权收支。');
+        batch.add(key);
+        const old = existing.get(key);
+        if (old) {
+          if (JSON.stringify(old) !== JSON.stringify(receipt)) fail('同一期权收支来源存在冲突。');
+          continue;
+        }
+        historicalSources ??= readLedgerSourceHistory(this.repository, this.dependencies.hash);
+        if (
+          receipt.asOf > this.dependencies.now().slice(0, 10) ||
+          currentSources.has(key) ||
+          historicalSources.has(key)
+        )
+          fail('期权收支日期无效或来源已计入。');
+        (state.longOptionEvents ??= []).push(receipt);
+        currentSources.add(key);
+      }
+      if ((state.longOptionEvents?.length ?? 0) > 100000) fail('期权收支超过账本上限。');
+      longOptionBook(state, fail);
     }
     for (const position of Object.values(state.positions))
       assertOpeningCoverage(position, state.trades);

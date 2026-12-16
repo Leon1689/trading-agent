@@ -30,8 +30,40 @@ async function reviewChat(page) {
   assert.equal(await button(page, '开始语音输入').isDisabled(), true);
   const transcript = page.getByLabel('待核对的识别文字');
   assert.equal(await transcript.isDisabled(), true);
-  await page.getByLabel('本次允许使用浏览器麦克风与语音服务').check();
+  const consent = page.getByLabel('本次允许使用浏览器麦克风与语音服务');
+  const panel = page.locator('.voice-panel');
+  const draft = page.locator('#message');
+  await draft.fill('Existing text');
+  await consent.check();
   await button(page, '开始语音输入').click();
+  await panel
+    .getByRole('alert')
+    .filter({ hasText: /未识别到语音/ })
+    .waitFor();
+  assert.equal(await consent.isChecked(), false);
+  assert.equal(await button(page, '核对后加入草稿').isDisabled(), true);
+  assert.equal(await transcript.inputValue(), '');
+  assert.equal(await draft.inputValue(), 'Existing text');
+  assert.equal(await panel.getByText('请核对后加入草稿', { exact: true }).count(), 0);
+  await consent.check();
+  assert.equal(await panel.getByRole('alert').count(), 0);
+  assert.match(await panel.getByRole('status').innerText(), /准备就绪/);
+  assert.equal(await button(page, '停止并核对').isDisabled(), true);
+  await button(page, '开始语音输入').click();
+  await panel.getByText('正在听取语音…', { exact: true }).waitFor();
+  assert.equal(await button(page, '核对后加入草稿').isDisabled(), true);
+  await button(page, '停止并核对').click();
+  await panel.getByText('请核对后加入草稿', { exact: true }).waitFor();
+  assert.equal(await transcript.inputValue(), 'Synthetic review only');
+  await transcript.fill('语音测试一二三');
+  await button(page, '核对后加入草稿').click();
+  assert.equal(await draft.inputValue(), 'Existing text\n语音测试一二三');
+  assert.equal(await consent.isChecked(), false);
+  assert.equal(await transcript.inputValue(), '');
+  await draft.fill('');
+  await consent.check();
+  await button(page, '开始语音输入').click();
+  await button(page, '停止并核对').click();
   assert.equal(await transcript.inputValue(), 'Synthetic review only');
   await transcript.fill('Edited review');
   await page.getByText('语音输入 · 先核对文字', { exact: true }).click();
@@ -137,9 +169,14 @@ test(
         page.setDefaultTimeout(12000);
         // The offline fixture exercises review and discard without opening a microphone.
         await page.addInitScript(() => {
+          let starts = 0;
           window.SpeechRecognition = class {
             start() {
               this.onstart();
+              if (++starts === 1) this.onerror({ error: 'no-speech' });
+            }
+            abort() {}
+            stop() {
               this.onresult({
                 results: [{ isFinal: true, 0: { transcript: 'Synthetic review only' } }],
               });

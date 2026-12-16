@@ -1,3 +1,4 @@
+import { stockCost } from '../../../domain/src/stock-cost.ts';
 import type { TaskAccountSnapshot } from '../../../domain/src/trading-task-ports.ts';
 import type { WheelBrief } from '../../../contracts/src/wheel-brief.ts';
 import { accountWheelBrief } from '../wheel-account-brief.ts';
@@ -194,6 +195,55 @@ export function createWheelTasks(
     input: TradingTaskInput<'assess_position'>,
     state: TaskState,
   ): Promise<TaskDocument> {
+    if (input.showStockCost) {
+      requireScope(state, 'compute');
+      if (
+        Object.keys(input).some((key) => !['symbol', 'showStockCost', 'strategy'].includes(key)) ||
+        input.strategy !== 'CC'
+      )
+        throw new TradingTaskError(
+          'LOCAL_DISPLAY_ONLY',
+          '查看个人成本仅使用股票代码，不能混用账户或试算参数。',
+        );
+      // The model receives the type of card only. The authenticated human UI performs its own read.
+      state.warnings.push(
+        '仅请求在本机显示股票成本。模型无法知道是否持股、是否已记账或具体金额，请查看本机卡片。',
+      );
+      return safeDocument({
+        symbol: input.symbol,
+        localDisplay: 'STOCK_COST',
+        accountId: null,
+        snapshotId: null,
+        brokerPositions: [],
+        ledger: null,
+        wheel: null,
+        valuation: null,
+        scenarios: null,
+      });
+    }
+    if (input.costScenario) {
+      requireScope(state, 'compute');
+      if (
+        Object.keys(input).some((key) => !['symbol', 'costScenario', 'strategy'].includes(key)) ||
+        input.strategy !== 'CC'
+      )
+        throw new TradingTaskError('SCENARIO_ONLY', '假设成本不能与账户、快照或其他评估混合。');
+      const costAnalysis = stockCost(input.costScenario, 'HYPOTHETICAL');
+      state.warnings.push('仅使用明确给出的假设总额。未读取账户、未记账，不包含未实现期权损益。');
+      if (costAnalysis.actualPerShare === null)
+        missing(state, 'shares', '无持股，保留累计净额，不计算每股成本。');
+      return safeDocument({
+        symbol: input.symbol,
+        accountId: null,
+        snapshotId: null,
+        brokerPositions: [],
+        ledger: null,
+        wheel: null,
+        valuation: null,
+        scenarios: null,
+        costAnalysis,
+      });
+    }
     const context = await positionInputs(input, state, input.strategy);
     const value = valuation(input.valuation, state);
     let scenarios: TaskDocument | null = null;

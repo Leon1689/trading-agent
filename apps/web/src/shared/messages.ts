@@ -1,5 +1,349 @@
 /** Reviewed UI copy. Dynamic account, numeric, document and model content stays unchanged. */
 export const messages = {
+  '查看 IBKR 字段、单位和时点': {
+    en: 'IBKR fields, units and timestamps',
+    'zh-TW': '查看 IBKR 欄位、單位和時點',
+  },
+  'Delta 是期权价格对标的价格的变化率，Gamma 是 Delta 对标的价格的变化率。Vega 对应隐含波动率变化一个百分点。':
+    {
+      en: 'Delta measures option price change per change in underlying price. Gamma measures the change in delta per change in underlying price. Vega measures option price change per percentage point of implied volatility.',
+      'zh-TW':
+        'Delta 是選擇權價格對標的價格的變化率，Gamma 是 Delta 對標的價格的變化率。Vega 對應隱含波動率變化一個百分點。',
+    },
+  'Theta 的时间单位未核实。Greeks 未乘合约乘数。更新时间属于合约快照，各字段的独立时点未知。': {
+    en: 'The time unit for theta is unverified. Greeks exclude the contract multiplier. The update time applies to the contract snapshot. Individual field times are unknown.',
+    'zh-TW':
+      'Theta 的時間單位未核實。Greeks 未乘合約乘數。更新時間屬於合約快照，各欄位的獨立時點未知。',
+  },
+
+  '同时确认上方新版本的账户、币种和持股数据，保存后更新个人成本。仅限这一笔。': {
+    en: 'Confirm the account, currency and shares shown for this new revision. Update my personal cost for this receipt only.',
+    'zh-TW': '同時確認上方新版本的帳戶、幣別和持股資料，儲存後更新個人成本。僅限這一筆。',
+  },
+  '回单已记录并确认归属，个人成本已更新。': {
+    en: 'Receipt and account confirmed. Personal cost updated.',
+    'zh-TW': '回單已記錄並確認歸屬，個人成本已更新。',
+  },
+  '回单已记录，归属尚未核实。请刷新并检查账本，避免重复记录。': {
+    en: 'Receipt saved. Account confirmation is unresolved. Refresh the ledger before recording anything again.',
+    'zh-TW': '回單已記錄，歸屬尚未核實。請重新整理並檢查帳本，避免重複記錄。',
+  },
+  '回单已记录。请核对新账本版本的账户归属。': {
+    en: 'Receipt saved. Check the account for this new ledger revision.',
+    'zh-TW': '回單已記錄。請核對新帳本版本的帳戶歸屬。',
+  },
+
+  '尚无 {symbol} 可显示的个人成本。': {
+    en: 'No confirmed cost to show for {symbol}.',
+    'zh-TW': '尚無 {symbol} 可顯示的個人成本。',
+  },
+  '核对 {symbol} 的持股和期权收支': {
+    en: 'Review {symbol} shares and option cash flows',
+    'zh-TW': '核對 {symbol} 的持股和選擇權收支',
+  },
+  返回个股: { en: 'Back to stock', 'zh-TW': '返回個股' },
+  '请在持仓简报中核对账户归属后再查看该股票。': {
+    en: 'Check the account in Positions before viewing this stock.',
+    'zh-TW': '請在持倉簡報中核對帳戶歸屬後再查看該股票。',
+  },
+
+  'IBKR 模拟账户期权资料': {
+    en: 'IBKR options for the simulated account',
+    'zh-TW': 'IBKR 模擬帳戶期權資料',
+  },
+  '期权查询结果无法核验。': {
+    en: 'Unable to verify option results.',
+    'zh-TW': '期權查詢結果無法核驗。',
+  },
+  标的合约: { en: 'Underlying contract', 'zh-TW': '標的合約' },
+  查询时点: { en: 'Checked', 'zh-TW': '查詢時點' },
+  可选月份: { en: 'Available months', 'zh-TW': '可選月份' },
+  行权价列表: { en: 'Strikes', 'zh-TW': '行權價列表' },
+  '已核对 {shown} / {total} 个期限匹配的合约': {
+    en: 'Reviewed {shown} of {total} matching maturities',
+    'zh-TW': '已核對 {shown} / {total} 個期限匹配的合約',
+  },
+  '到期日 / 合约': { en: 'Expiry / contract', 'zh-TW': '到期日 / 合約' },
+  更新时间与筛选: { en: 'Updated and screening', 'zh-TW': '更新時間與篩選' },
+  冻结: { en: 'Frozen', 'zh-TW': '凍結' },
+  延迟冻结: { en: 'Delayed frozen', 'zh-TW': '延遲凍結' },
+  供应商标记实时: { en: 'Supplier marks real time', 'zh-TW': '供應商標記即時' },
+  未订阅: { en: 'Not subscribed', 'zh-TW': '未訂閱' },
+  行情不完整: { en: 'Incomplete quote', 'zh-TW': '行情不完整' },
+  状态未知: { en: 'Unknown', 'zh-TW': '狀態未知' },
+  延迟: { en: 'Delayed', 'zh-TW': '延遲' },
+  未指定流动性条件: { en: 'Liquidity unfiltered', 'zh-TW': '未指定流動性條件' },
+  符合所填筛选条件: { en: 'Matches supplied filters', 'zh-TW': '符合所填篩選條件' },
+  '数据不足，无法确认': { en: 'Insufficient data', 'zh-TW': '資料不足，無法確認' },
+  'IV 按百分数展示。Greeks 和 OI 保留 IBKR 报值。缩写的 OI 不用于精确筛选，空项不算零。报价不能作为订单确认。':
+    {
+      en: 'IV is in percent. Greeks and OI are as reported by IBKR. Abbreviated OI is excluded from exact filters. Missing fields are unknown. Quotes never confirm orders.',
+      'zh-TW':
+        'IV 以百分數顯示。Greeks 和 OI 保留 IBKR 報值。縮寫的 OI 不用於精確篩選，空項不算零。報價不能作為訂單確認。',
+    },
+  '先填股票查月份，再选月份查行权价。查询行情或筛选需同时提供方向和行权价。': {
+    en: 'Enter a stock for available months, then a month for strikes. To get quotes or screen options specify both side and strike.',
+    'zh-TW': '先填股票查月份，再選月份查行權價。查詢行情或篩選需同時提供方向和行權價。',
+  },
+  'IBKR 期权链与流动性筛选': {
+    en: 'IBKR option chain and liquidity',
+    'zh-TW': 'IBKR 期權鏈與流動性篩選',
+  },
+  '请先在持仓简报选定 PAPER 账户，在本轮权限中允许市场数据、确定性计算和券商只读。': {
+    en: 'Select a PAPER account in Holdings and grant market, calculation and read-only broker access for this turn.',
+    'zh-TW': '請先在持倉簡報選定 PAPER 帳戶，在本輪權限中允許市場資料、確定性計算和券商唯讀。',
+  },
+  合约月份: { en: 'Contract month', 'zh-TW': '合約月份' },
+  最多查看合约数: { en: 'Maximum contracts to inspect', 'zh-TW': '最多查看合約數' },
+  最少剩余天数: { en: 'Minimum days remaining', 'zh-TW': '最少剩餘天數' },
+  最多剩余天数: { en: 'Maximum days remaining', 'zh-TW': '最多剩餘天數' },
+  最低精确未平仓量: { en: 'Minimum exact OI', 'zh-TW': '最低精確未平倉量' },
+  最低成交量: { en: 'Minimum volume', 'zh-TW': '最低成交量' },
+  '最大相对价差，0.1 表示 10%': {
+    en: 'Maximum relative spread, 0.1 for 10%',
+    'zh-TW': '最大相對價差，0.1 表示 10%',
+  },
+  '仅从 IBKR 查询，不发送模型': {
+    en: 'Query IBKR only, keep results off the model',
+    'zh-TW': '僅從 IBKR 查詢，不傳送模型',
+  },
+
+  期权讨论: { en: 'Options discussion', 'zh-TW': '期權討論' },
+
+  已查阅合成财报: { en: 'Synthetic filing reviewed', 'zh-TW': '已查閱合成財報' },
+
+  查看期权收支和计算过程: {
+    en: 'See option cash flows and calculation',
+    'zh-TW': '查看期權收支和計算過程',
+  },
+  剩余股票总成本: { en: 'Remaining stock cost', 'zh-TW': '剩餘股票總成本' },
+  期初累计净额: { en: 'Opening net amount', 'zh-TW': '期初累計淨額' },
+  '卖出期权收入 +': { en: 'Short option premiums +', 'zh-TW': '賣出期權收入 +' },
+  '买回平仓支出 −': { en: 'Buybacks −', 'zh-TW': '買回平倉支出 −' },
+  '买入期权支出 −': { en: 'Long option purchases −', 'zh-TW': '買入期權支出 −' },
+  '多头卖出收入 +': { en: 'Long option sales +', 'zh-TW': '多頭賣出收入 +' },
+  '期权手续费合计 −': { en: 'Total option fees −', 'zh-TW': '期權手續費合計 −' },
+  累计净期权收入: { en: 'Cumulative net option proceeds', 'zh-TW': '累計淨期權收入' },
+  期权调整后总成本: { en: 'Adjusted total cost', 'zh-TW': '期權調整後總成本' },
+  '个人实际成本 =（剩余股票总成本 − 累计净期权收入）÷ 剩余股数。期权浮动盈亏不计入，费用只扣一次。':
+    {
+      en: 'Personal cost per share = (remaining stock cost − net option proceeds) ÷ shares held. Fees are counted once. Unrealized gains and losses are excluded.',
+      'zh-TW':
+        '個人實際成本 =（剩餘股票總成本 − 累計淨期權收入）÷ 剩餘股數。期權浮動盈虧不計入，費用只扣一次。',
+    },
+  '仅用于个人跟踪。券商计税成本和现金余额保持不变。': {
+    en: 'For personal tracking only. Broker tax basis and cash balances stay unchanged.',
+    'zh-TW': '僅用於個人追蹤。券商計稅成本和現金餘額保持不變。',
+  },
+  '账本已更新，请重新核对账户归属。': {
+    en: 'Ledger updated. Confirm account ownership again.',
+    'zh-TW': '帳本已更新，請重新核對帳戶歸屬。',
+  },
+  '请先核对期初净额和已覆盖的期权交易日期。': {
+    en: 'Verify opening proceeds and the cutoff date first.',
+    'zh-TW': '請先核對期初淨額和已覆蓋的期權交易日期。',
+  },
+  '尚未关联这只股票的个人账本。': {
+    en: 'No personal ledger linked for this stock.',
+    'zh-TW': '尚未關聯這隻股票的個人帳本。',
+  },
+  '快照和账本股数不一致或无法核实，个人成本仅按账本股数计算。': {
+    en: 'Shares differ or are unavailable. Personal cost uses the ledger share count only.',
+    'zh-TW': '快照和帳本股數不一致或無法核實，個人成本僅按帳本股數計算。',
+  },
+  '该标的的成交来源账户不一致，请先核对。': {
+    en: 'Check the source account of the receipts for this stock.',
+    'zh-TW': '該標的的成交來源帳戶不一致，請先核對。',
+  },
+  '当前没有剩余股票，保留累计期权净额，暂不计算每股成本。': {
+    en: 'No shares held. Net option proceeds carry forward. Per-share cost is undefined.',
+    'zh-TW': '目前沒有剩餘股票，保留累計期權淨額，暫不計算每股成本。',
+  },
+  '{symbol} 的每股成本': { en: 'Cost per share for {symbol}', 'zh-TW': '{symbol} 的每股成本' },
+  '假设试算 · 未读账户': { en: 'Scenario · no account access', 'zh-TW': '假設試算 · 未讀帳戶' },
+  '个人账本 · 仅本机显示': {
+    en: 'Personal ledger · local display only',
+    'zh-TW': '個人帳本 · 僅本機顯示',
+  },
+  '名义成本 / 股': { en: 'Nominal / share', 'zh-TW': '名義成本 / 股' },
+  '个人实际成本 / 股': { en: 'Personal cost / share', 'zh-TW': '個人實際成本 / 股' },
+  '期权摊薄 / 股': { en: 'Option offset / share', 'zh-TW': '期權攤薄 / 股' },
+  单位未核实: { en: 'Unverified unit', 'zh-TW': '單位未核實' },
+  合成快照: { en: 'Synthetic snapshot', 'zh-TW': '合成快照' },
+  已保存的券商快照: { en: 'Saved broker snapshot', 'zh-TW': '已儲存的券商快照' },
+  持股基准日: { en: 'Shares as of', 'zh-TW': '持股基準日' },
+  期初覆盖至: { en: 'Opening balance through', 'zh-TW': '期初覆蓋至' },
+  最近期权记录: { en: 'Last option entry', 'zh-TW': '最近期權記錄' },
+  股票实际成本: { en: 'Personal stock costs', 'zh-TW': '股票實際成本' },
+  管理持股和期权收支: {
+    en: 'Manage positions and option cash flows',
+    'zh-TW': '管理持股和期權收支',
+  },
+  '选定账户后显示已确认的个人成本和本地保存的券商快照。': {
+    en: 'Select an account to see your verified costs and locally saved broker observations.',
+    'zh-TW': '選定帳戶後顯示已確認的個人成本和本機儲存的券商快照。',
+  },
+  '先核对一次持股和期权收支。以后查看这只股票时，系统会自动重算每股成本。': {
+    en: 'Verify your holdings and option cash flows once. The cost per share will update automatically when you view this stock.',
+    'zh-TW': '先核對一次持股和期權收支。以後查看這隻股票時，系統會自動重算每股成本。',
+  },
+  '请核对代码、股数、日期和美元总额，金额最多两位小数。': {
+    en: 'Check the ticker, quantity, dates and total USD amounts. Use up to two decimals for money.',
+    'zh-TW': '請核對代碼、股數、日期和美元總額，金額最多兩位小數。',
+  },
+  首次记录股票持仓: { en: 'Add opening stock position', 'zh-TW': '首次記錄股票持倉' },
+  '按同一账户和股票填写剩余名义总成本。期初净额要包含截止日当天及以前的全部期权收支和费用，之后的明细再逐笔记录。':
+    {
+      en: 'Use the remaining nominal stock cost for one account and stock. Include all option cash flows and fees through the cutoff in the opening net amount, then add subsequent receipts separately.',
+      'zh-TW':
+        '按同一帳戶和股票填寫剩餘名義總成本。期初淨額要包含截止日當天及以前的全部期權收支和費用，之後的明細再逐筆記錄。',
+    },
+  '累计期权净额，净支出填负数': {
+    en: 'Net option proceeds, negative for a net expense',
+    'zh-TW': '累計期權淨額，淨支出填負數',
+  },
+  预览个人成本: { en: 'Preview personal cost', 'zh-TW': '預覽個人成本' },
+  '我已核对股票、股数和剩余名义总成本。': {
+    en: 'I verified the ticker, shares and remaining nominal cost.',
+    'zh-TW': '我已核對股票、股數和剩餘名義總成本。',
+  },
+  '期初净额已包含截至所选日期的全部期权收支，未重复计算。': {
+    en: 'My opening amount includes all option cash flows through the cutoff exactly once.',
+    'zh-TW': '期初淨額已包含截至所選日期的全部期權收支，未重複計算。',
+  },
+  保存到个人账本: { en: 'Save to my ledger', 'zh-TW': '儲存到個人帳本' },
+  '买入的期权 · 开仓、平仓和到期': {
+    en: 'Long options · buys, sales and expiries',
+    'zh-TW': '買入的期權 · 開倉、平倉和到期',
+  },
+  '按成交回单填写整笔美元金额，不乘合约乘数。买入时扣除支出，卖出时计入收入，未平仓市值不计入。': {
+    en: 'Enter the total USD on the receipt without applying the multiplier. Purchases reduce net proceeds and sales increase them. Open market values are excluded.',
+    'zh-TW':
+      '按成交回單填寫整筆美元金額，不乘合約乘數。買入時扣除支出，賣出時計入收入，未平倉市值不計入。',
+  },
+  '请先核对账本版本和来源账户。': {
+    en: 'Verify the ledger revision and source account first.',
+    'zh-TW': '請先核對帳本版本和來源帳戶。',
+  },
+  '张数须为正整数。': {
+    en: 'Enter a positive whole number of contracts.',
+    'zh-TW': '張數須為正整數。',
+  },
+  期权收支明细: { en: 'Option cash flow history', 'zh-TW': '期權收支明細' },
+  手续费: { en: 'Fees', 'zh-TW': '手續費' },
+  收支类型: { en: 'Receipt type', 'zh-TW': '收支類型' },
+  '合约唯一标识，平仓时与开仓一致': {
+    en: 'Contract ID, identical for entry and exit',
+    'zh-TW': '合約唯一標識，平倉時與開倉一致',
+  },
+  成交或到期日期: { en: 'Fill or expiry date', 'zh-TW': '成交或到期日期' },
+  期权张数: { en: 'Contracts', 'zh-TW': '期權張數' },
+  '整笔金额，不含手续费': { en: 'Total excluding fees', 'zh-TW': '整筆金額，不含手續費' },
+  回单事件编号: { en: 'Receipt event ID', 'zh-TW': '回單事件編號' },
+  预览期权收支: { en: 'Preview option cash flow', 'zh-TW': '預覽期權收支' },
+  本笔净现金流: { en: 'Net cash flow', 'zh-TW': '本筆淨現金流' },
+  剩余张数: { en: 'Remaining contracts', 'zh-TW': '剩餘張數' },
+  '已发生并有回单，未将估值或浮动盈亏入账。': {
+    en: 'I have verified the receipt and excluded marks and unrealized P&L.',
+    'zh-TW': '已發生並有回單，未將估值或浮動盈虧入帳。',
+  },
+  '我已核对合约、账户、日期、费用和净额。': {
+    en: 'I checked the contract, account, date, fees and net amount.',
+    'zh-TW': '我已核對合約、帳戶、日期、費用和淨額。',
+  },
+  确认记录期权收支: { en: 'Confirm option entry', 'zh-TW': '確認記錄期權收支' },
+  'PERSONAL-USD 只表示本机个人账本，没有连接券商。': {
+    en: 'PERSONAL-USD identifies your local ledger. No broker is connected.',
+    'zh-TW': 'PERSONAL-USD 只表示本機個人帳本，沒有連接券商。',
+  },
+  '核对并关联后，本机持仓页和对应个股的对话旁会自动显示个人成本，不会因此把账本传给模型。': {
+    en: 'After you confirm the link, costs appear beside your holdings and the related stock discussion. This display keeps the ledger local.',
+    'zh-TW':
+      '核對並關聯後，本機持倉頁和對應個股的對話旁會自動顯示個人成本，不會因此把帳本傳給模型。',
+  },
+
+  买入开仓: { en: 'Buy to open', 'zh-TW': '買入開倉' },
+  卖出平仓: { en: 'Sell to close', 'zh-TW': '賣出平倉' },
+  无价值到期: { en: 'Expired worthless', 'zh-TW': '無價值到期' },
+  '今天想研究什么？': { en: 'What would you like to explore?', 'zh-TW': '今天想研究什麼？' },
+  '从聊天开始，需要数据时我会查资料、做计算，并附上出处。': {
+    en: 'Start a conversation. When you need data, I’ll look it up, run the numbers and cite the sources.',
+    'zh-TW': '從聊天開始，需要資料時我會查詢、計算，並附上出處。',
+  },
+  研究模式: { en: 'Research mode', 'zh-TW': '研究模式' },
+  已配置对话模型: { en: 'Chat configured', 'zh-TW': '已設定對話模型' },
+  当前入口未启用模型: { en: 'Chat is off in this workspace', 'zh-TW': '目前入口未啟用模型' },
+  '请从「启动 trading agent」进入 DeepSeek 对话。这里仍可直接使用下方的研究工具。': {
+    en: 'Open “启动 trading agent” for DeepSeek chat. The research tools below are available here.',
+    'zh-TW': '請從「启动 trading agent」進入 DeepSeek 對話。這裡仍可直接使用下方的研究工具。',
+  },
+  '向 DeepSeek 提问会发送本轮内容和获准的上下文。': {
+    en: 'DeepSeek will receive your message and the context you authorize.',
+    'zh-TW': '向 DeepSeek 提問會傳送本輪內容和獲准的上下文。',
+  },
+  '例如，苹果公司最近的年报里，利润和现金流有哪些变化？': {
+    en: 'Ask about a company, earnings, a market event or an idea…',
+    'zh-TW': '例如，蘋果公司最近的年報裡，利潤和現金流有哪些變化？',
+  },
+  '继续追问，或说说你的想法…': {
+    en: 'Ask a follow-up or share a thought…',
+    'zh-TW': '繼續追問，或說說你的想法…',
+  },
+  财报分析: { en: 'Financials', 'zh-TW': '財報分析' },
+  公司情报: { en: 'Disclosures', 'zh-TW': '公司情報' },
+  期权成本: { en: 'Option cash flows', 'zh-TW': '選擇權成本' },
+  '帮我查苹果公司（AAPL）最近的年报，分析盈利和经营现金流，给我原始出处。': {
+    en: 'Find Apple’s (AAPL) latest annual filing. Review profitability and operating cash flow and link the original.',
+    'zh-TW': '幫我查蘋果公司（AAPL）最近的年報，分析獲利和營業現金流，給我原始出處。',
+  },
+  '苹果公司（AAPL）最近有哪些重要公告？请列出时间、来源和需要进一步核实的地方。': {
+    en: 'What has Apple (AAPL) disclosed recently? Include dates, sources and open questions.',
+    'zh-TW': '蘋果公司（AAPL）最近有哪些重要公告？請列出時間、來源和需要進一步核實的地方。',
+  },
+  '我想核对股票的实际成本。请解释卖出期权和买入长期期权的现金流如何影响每股成本，先不要查询账户。':
+    {
+      en: 'How do short option premiums and long option cash flows change my cost per share? Please do not read any account.',
+      'zh-TW':
+        '我想核對股票的實際成本。請解釋賣出選擇權和買入長期選擇權的現金流如何影響每股成本，先不要查詢帳戶。',
+    },
+  比较净利润和现金流: { en: 'Compare earnings and cash flow', 'zh-TW': '比較淨利和現金流' },
+  追踪最新公告: { en: 'Track recent filings', 'zh-TW': '追蹤最新公告' },
+  了解每股成本变化: { en: 'Explain the cost per share', 'zh-TW': '瞭解每股成本變化' },
+  '这家公司最近有哪些重要公告？请引用原文链接。': {
+    en: 'What has this company disclosed recently? Include source links.',
+    'zh-TW': '這家公司最近有哪些重要公告？請引用原文連結。',
+  },
+  '它最近的年报里，现金流能否支撑利润？': {
+    en: 'Does its latest annual cash flow support its earnings?',
+    'zh-TW': '它最近的年報裡，現金流能否支撐利潤？',
+  },
+  '哪些结论还有不确定性？请区分已核实数据和推测。': {
+    en: 'Which conclusions are uncertain? Separate verified facts from estimates.',
+    'zh-TW': '哪些結論還有不確定性？請區分已核實資料和推測。',
+  },
+  继续讨论: { en: 'Continue the discussion', 'zh-TW': '繼續討論' },
+  核对依据: { en: 'Check evidence', 'zh-TW': '核對依據' },
+  查看本轮来源与数据: { en: 'Sources and data for this answer', 'zh-TW': '查看本輪來源與資料' },
+  会话管理与研究偏好: {
+    en: 'Conversation and research preferences',
+    'zh-TW': '對話管理與研究偏好',
+  },
+  更多研究工具: { en: 'More research tools', 'zh-TW': '更多研究工具' },
+  附件与图片: { en: 'Attachments', 'zh-TW': '附件與圖片' },
+  运行记录: { en: 'Run details', 'zh-TW': '執行記錄' },
+  已查阅公开财报: { en: 'Public filing retrieved', 'zh-TW': '已查閱公開財報' },
+  已查阅公告索引: { en: 'Disclosure index retrieved', 'zh-TW': '已查閱公告索引' },
+  查看本轮工具结果: { en: 'View tool results', 'zh-TW': '查看本輪工具結果' },
+  部分数据缺失: { en: 'Some data unavailable', 'zh-TW': '部分資料缺失' },
+  本轮使用的工具: { en: 'Tools used in this turn', 'zh-TW': '本輪使用的工具' },
+  '按 Enter 发送，Shift + Enter 换行': {
+    en: 'Enter to send · Shift + Enter for a new line',
+    'zh-TW': '按 Enter 傳送，Shift + Enter 換行',
+  },
+  历史与筛选: { en: 'History filters', 'zh-TW': '歷史與篩選' },
+  账户切换说明: { en: 'About account changes', 'zh-TW': '帳戶切換說明' },
+  核对交易草案: { en: 'Review the draft in the inbox', 'zh-TW': '核對交易草案' },
+  最近一期公开财报: { en: 'Latest public filing', 'zh-TW': '最近一期公開財報' },
   最新状态待核实: { en: 'Awaiting verification', 'zh-TW': '最新狀態待核實' },
   '首次未查到原单的时间为 {time}。': {
     en: 'First missing from the order list at {time}.',
@@ -10394,6 +10738,10 @@ export const messages = {
   '等待浏览器麦克风许可…': {
     en: 'Waiting for browser microphone permission…',
     'zh-TW': '等待瀏覽器麥克風許可…',
+  },
+  '准备就绪。点击「开始语音输入」，看到「正在听取语音」后再说话。': {
+    en: 'Ready. Select “Start voice input” and wait for “Listening” before speaking.',
+    'zh-TW': '準備就緒。點擊「開始語音輸入」，看到「正在聽取語音」後再說話。',
   },
   '正在听取语音…': { en: 'Listening…', 'zh-TW': '正在聽取語音…' },
   '等待最终识别文字…': { en: 'Waiting for final recognized text…', 'zh-TW': '等待最終辨識文字…' },

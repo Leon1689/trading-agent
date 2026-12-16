@@ -1,3 +1,4 @@
+import { matchesCompanyFiling } from './company-brief.ts';
 import {
   EventReadSchema,
   matchesEvent,
@@ -155,9 +156,17 @@ export function matchesProviderResponse(
       matchesEvent(packet.data, q.data)
     );
   }
-  if (operation === 'market.filings') {
+  if (operation === 'market.filings' || operation === 'market.companyBrief') {
     const check = SecPacketSchema.safeParse(value.data);
-    const lookup = SecLookupSchema.safeParse(input);
+    const lookup = SecLookupSchema.safeParse(
+      operation === 'market.companyBrief' &&
+        check.success &&
+        matchesCompanyFiling(input, check.data)
+        ? check.data.requested
+        : operation === 'market.filings'
+          ? input
+          : null,
+    );
     if (
       !check.success ||
       !lookup.success ||

@@ -1,5 +1,9 @@
 # Workbench guide
 
+## Conversational research
+
+After the local macOS Keychain setup, `npm run deepseek -- --keychain --open` opens the research profile in Chrome. Ask for a filing or disclosure and follow up in the same conversation. Inspect the sources below each answer. The separate PAPER launcher requires an authenticated simulator. Use Positions to review a stock basis and the account before recording new option receipts. See [DeepSeek and local costs](deepseek-workbench.md) for the full setup, scope and examples.
+
 ## Local setup
 
 Use Node.js 26 on macOS. Run `npm ci --ignore-scripts`, initialize a data directory, then start the application:

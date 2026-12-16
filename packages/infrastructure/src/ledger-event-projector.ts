@@ -1,3 +1,4 @@
+import { LongOptionAuditSchema } from '../../contracts/src/long-options.ts';
 import { LedgerOptionOpenAuditSchema } from '../../contracts/src/ledger-option-open.ts';
 import { LedgerOptionCloseAuditSchema } from '../../contracts/src/ledger-option-close.ts';
 import { LedgerCorrectionReversalAuditSchema } from '../../contracts/src/ledger-correction-reversal.ts';
@@ -34,6 +35,7 @@ const eventSchema = z
         correctionReversal: LedgerCorrectionReversalAuditSchema.optional(),
         delivery: LedgerDeliveryAuditSchema.optional(),
         optionClose: LedgerOptionCloseAuditSchema.optional(),
+        longOption: LongOptionAuditSchema.optional(),
         optionOpen: LedgerOptionOpenAuditSchema.optional(),
       })
       .strict(),
@@ -131,6 +133,7 @@ export function createLedgerEventProjector(input: {
             requiredScopes:
               row.payload.delivery ||
               row.payload.optionClose ||
+              row.payload.longOption ||
               row.payload.optionOpen ||
               row.origin?.accounts.length
                 ? ['ledger', 'broker']

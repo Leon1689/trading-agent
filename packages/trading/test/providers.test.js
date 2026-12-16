@@ -446,6 +446,7 @@ test('each read operation validates all arguments before transport, including sy
     'market.twseIndex': {},
     'market.parCurve': { year: 2024 },
     'market.disclosures': { cik: '0000012345', symbol: 'TEST' },
+    'market.companyBrief': { cik: '0000012345', symbol: 'TEST', view: 'ANNUAL' },
     'market.filings': {
       symbol: 'TEST',
       cik: '0000012345',

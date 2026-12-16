@@ -10,6 +10,17 @@ export function createApiPorts(runtime) {
     store: service.store,
     now: service.now,
     readLedger: () => runtime.ledger.view(),
+    personalJournal: runtime.personalJournal === true,
+    stockBasis: {
+      previewStockBasis: (input, signal) => runtime.ledger.previewStockBasis(input, signal),
+      saveStockBasis: (input, signal) => runtime.ledger.saveStockBasis(input, signal),
+    },
+    longOption: {
+      longOptionContext: (input, signal) => runtime.ledger.longOptionContext(input, signal),
+      previewLongOption: (input, signal) => runtime.ledger.previewLongOption(input, signal),
+      saveLongOption: (input, signal) => runtime.ledger.saveLongOption(input, signal),
+    },
+
     ledgerOptionOpen: {
       optionOpenContext: (input, signal) => runtime.ledger.optionOpenContext(input, signal),
       previewOptionOpen: (input, signal) => runtime.ledger.previewOptionOpen(input, signal),

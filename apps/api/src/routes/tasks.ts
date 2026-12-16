@@ -1,3 +1,4 @@
+import { AccountSelectionSchema } from '../../../../packages/contracts/src/account-selection.ts';
 import { bindChatAccount, requireChatHistory } from './chat-context.ts';
 import type { ChatApiPort } from '../ports.ts';
 import type { Hono } from 'hono';
@@ -20,10 +21,19 @@ export function registerTaskRoutes(
     // Register ten concrete paths; no caller-controlled operation or arbitrary tool name.
     app.post(`/api/tasks/${name}`, async (context) => {
       const start = bindChatAccount(context);
-      const input = await readJson(context, TaskInvocationSchema, requestBytes);
+      const input = await readJson(
+        context,
+        TaskInvocationSchema.extend({ selection: AccountSelectionSchema.optional() }),
+        requestBytes,
+      );
+      const readOptions = name === 'research_market' && input.input.ibkrOptions !== undefined;
+      if (readOptions !== !!input.selection)
+        throw new ApiFailure('VALIDATION_FAILED', '期权资料须核对本次选择的账户。', 400);
+      const optionRead = readOptions ? bindChatAccount(context, input.selection) : undefined;
       const contract = TASK_CONTRACTS[name];
       const bound =
-        input.chatId || name === 'design_strategy' || name === 'draft_order' ? start : undefined;
+        optionRead ??
+        (input.chatId || name === 'design_strategy' || name === 'draft_order' ? start : undefined);
       const human = bound?.human ?? context.get('human');
       human.signal.throwIfAborted();
       if (input.chatId) {

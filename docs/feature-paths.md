@@ -83,17 +83,20 @@
 
 **对话首页与推荐入口**　T/E
 
-对话 › 推荐问题 › 编辑草稿
+对话 › 推荐问题 › 编辑草稿，直接提问、连续讨论与来源卡
 
-根据所选账户和上下文填入可编辑问题。点击建议不发起请求，用户另行发送后才启动轮次。
+根据所选账户和上下文填入可编辑问题。点击建议不发起请求，用户另行发送后才启动轮次。 DeepSeek 对话首页可直接讨论、查资料和追问，建议只填入草稿。两轮真实公开研究均调取对应工具并回答。
 
-- 界面组件　[`QuestionPresets`](../apps/web/src/features/chat/QuestionPresets.tsx)、[`ChatFeature`](../apps/web/src/features/chat/ChatFeature.tsx)
-- 应用服务　[`start`](../packages/application/src/chat-jobs.ts)
+- 界面组件　[`QuestionPresets`](../apps/web/src/features/chat/QuestionPresets.tsx)、[`ChatFeature`](../apps/web/src/features/chat/ChatFeature.tsx)、[`DiscussionTitle`](../apps/web/src/features/chat/Discussion.tsx)、[`DiscussionPrompts`](../apps/web/src/features/chat/Discussion.tsx)、[`ReplyText`](../apps/web/src/features/chat/ReplyText.tsx)
+- 应用服务　[`start`](../packages/application/src/chat-jobs.ts)、[`companyResearch`](../packages/application/src/company-brief.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/chats/:id/turns`
 - 原验收条件　对话作为默认首页，研究、持仓和策略建议有上下文明确的入口，不依赖填写接口表单。
 - 关联行为测试
   - [research presets preserve explicit user conditions without supplying financial defaults or granting scopes](../apps/web/test/question-presets.test.js)
   - [account-scoped questions retain exact selected identifier and no selection invents no account](../apps/web/test/question-presets.test.js)
+  - [cold standalone launch advertises DeepSeek, never sends a prompt and never persists the synthetic credential](../apps/trading-agent/test/deepseek-workbench.test.js)
+  - [model reserves the last request for a public research response and restores tools next turn](../packages/trading/test/pi-session-runtime.test.js)
+  - [an annual report needs no model-generated period or CIK and is tied to exactly two public observations](../packages/trading/test/company-brief.test.js)
 
 ## F02
 
@@ -126,11 +129,11 @@
 
 **选股、热点和比较的预置问题**　H/D
 
-对话 › 推荐问题 › 选股、热点或比较
+对话 › 推荐问题 › 选股、热点或比较，首页问题草稿
 
-预置问题只提供条件草稿，保留用户输入。发送后需要已配置的模型或另行选择确定性任务。
+预置问题只提供条件草稿，保留用户输入。发送后需要已配置的模型或另行选择确定性任务。 财报、公告与成本解释可以从首页填入可编辑问题，保留原选股、热点与比较入口。
 
-- 界面组件　[`QuestionPresets`](../apps/web/src/features/chat/QuestionPresets.tsx)、[`appendQuestionPreset`](../apps/web/src/features/chat/question-presets.ts)
+- 界面组件　[`QuestionPresets`](../apps/web/src/features/chat/QuestionPresets.tsx)、[`appendQuestionPreset`](../apps/web/src/features/chat/question-presets.ts)、[`DiscussionPrompts`](../apps/web/src/features/chat/Discussion.tsx)
 - 应用服务　[`start`](../packages/application/src/chat-jobs.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/chats/:id/turns`
 - 原验收条件　提供选股、热点、比较预置任务，可修改条件并说明筛选依据；不是硬编码样例结果。
@@ -170,12 +173,12 @@
 
 **财报与基本面分析**　T
 
-对话 › 打开财报比较 › 统一报告期与币种 › 读取并比较财报
+对话 › 打开财报比较 › 统一报告期与币种 › 读取并比较财报，直接询问年报、季报并核对出处
 
-同一申报的三张报表、盈利与流动性比率、告警、原始出处及检索时点。已核对三家公司的公开 SEC 年报，缺项、重复和修订不自动补值。限近期美股 US GAAP 标准标签。
+同一申报的三张报表、盈利与流动性比率、告警、原始出处及检索时点。已核对三家公司的公开 SEC 年报，缺项、重复和修订不自动补值。限近期美股 US GAAP 标准标签。 年报、季报、最近申报分别核对 SEC 主体、期间与申报编号。季度数据缺失时不混用年初至今数据。目录访问受限时可以用已核实的 CIK。
 
-- 界面组件　[`ResearchFields`](../apps/web/src/features/chat/research/ResearchFields.tsx)、[`SecurityCard`](../apps/web/src/features/chat/research/SecurityCard.tsx)、[`FinancialComparison`](../apps/web/src/features/chat/research/FinancialComparison.tsx)、[`FilingsWorkbench`](../apps/web/src/features/chat/FilingsWorkbench.tsx)、[`FilingAnalysis`](../apps/web/src/features/chat/research/FilingAnalysis.tsx)
-- 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`researchFilings`](../packages/application/src/filing-research.ts)
+- 界面组件　[`ResearchFields`](../apps/web/src/features/chat/research/ResearchFields.tsx)、[`SecurityCard`](../apps/web/src/features/chat/research/SecurityCard.tsx)、[`FinancialComparison`](../apps/web/src/features/chat/research/FinancialComparison.tsx)、[`FilingsWorkbench`](../apps/web/src/features/chat/FilingsWorkbench.tsx)、[`FilingAnalysis`](../apps/web/src/features/chat/research/FilingAnalysis.tsx)、[`EvidenceLabel`](../apps/web/src/features/chat/Discussion.tsx)
+- 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`researchFilings`](../packages/application/src/filing-research.ts)、[`companyResearch`](../packages/application/src/company-brief.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/research_market`
 - 原验收条件　支持财报、三表、盈利与风险研究，标明报告期、检索时间和来源；无数据不编造。
 - 关联行为测试
@@ -187,22 +190,27 @@
   - [filing measures use exact signed arithmetic, six-place half-up ratios and do not substitute zero for missing facts](../packages/trading/test/filings.test.js)
   - [filing React keeps exact source evidence, comparisons, missing values and risks in three languages](../apps/web/test/filings.test.js)
   - [public filing Hono route checks auth, CSRF, both scopes, strict fields and exclusivity before any data access](../apps/api/test/filings.test.js)
+  - [an annual report needs no model-generated period or CIK and is tied to exactly two public observations](../packages/trading/test/company-brief.test.js)
+  - [latest filing refuses amendments, missing matches, future acceptances, issuer and year mismatches](../packages/trading/test/company-brief.test.js)
+  - [unlisted ticker discovery uses one public directory and revalidates the symbol with the same SEC accession](../packages/trading/test/company-brief.test.js)
+  - [an unavailable issuer directory does not guess a business, skip cancellation, or dispatch a disabled read](../packages/trading/test/company-brief.test.js)
 
 ## F06
 
 **图表和证券卡**　T
 
-对话 › 证券研究或历史回测 › 结果图表与数据表
+对话 › 证券研究或历史回测 › 结果图表与数据表，证券成本卡
 
-价格、财务和回测共享图表与数据表口径，财务披露冲突留空，可复核原始值。
+价格、财务和回测共享图表与数据表口径，财务披露冲突留空，可复核原始值。 个股卡保留券商快照的原值和单位，另呈现个人名义与实际成本。股数不一致会提示。
 
-- 界面组件　[`Financials`](../apps/web/src/features/chat/research/SecurityCharts.tsx)、[`SeriesChart`](../apps/web/src/shared/SeriesChart.tsx)、[`EquityCurve`](../apps/web/src/shared/task-cards.tsx)
-- 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`backtestStrategy`](../packages/application/src/tasks/backtest.ts)
-- [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/research_market`、`POST /api/tasks/backtest_strategy`
+- 界面组件　[`Financials`](../apps/web/src/features/chat/research/SecurityCharts.tsx)、[`SeriesChart`](../apps/web/src/shared/SeriesChart.tsx)、[`EquityCurve`](../apps/web/src/shared/task-cards.tsx)、[`StockCostCard`](../apps/web/src/features/positions/StockCostPanel.tsx)
+- 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`backtestStrategy`](../packages/application/src/tasks/backtest.ts)、[`readStockCosts`](../packages/application/src/stock-cost-report.ts)
+- [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/research_market`、`POST /api/tasks/backtest_strategy`、`POST /api/human/stock-costs/view`
 - 原验收条件　证券卡及价格/财务/回测图支持指标与区间选择、放大及数据表；图与表共享时点和单位。
 - 关联行为测试
   - [ambiguous financial periods preserve disclosure provenance and blank every measure, regardless of arrival order](../apps/web/test/security-charts.test.js)
   - [equity charts preserve rule value and portfolio equity conventions without turning missing observations into zero](../apps/web/test/strategy-workflow-render.test.js)
+  - [saved broker per-share amount stays separate from adjusted cost and account-scoped share mismatches remain visible](../apps/api/test/stock-costs.test.js)
 
 ## F07
 
@@ -239,13 +247,13 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **个股分析详情**　T/E
 
-对话 › 研究与交易任务 › 证券研究 › 证券卡 › 打开个股详情
+对话 › 研究与交易任务 › 证券研究 › 证券卡 › 打开个股详情，个股实际成本与期权收支
 
-证券卡可切换基本面、技术面、估值、事件和风险。追问由本人预览发送，保留所选期间与来源限制，不授权下单。
+证券卡可切换基本面、技术面、估值、事件和风险。追问由本人预览发送，保留所选期间与来源限制，不授权下单。 个股详情、单一股票研究和本机查看请求可直接核对个人成本。受确认归属和隐藏金额设置约束。
 
-- 界面组件　[`ResearchResult`](../apps/web/src/features/chat/research/ResearchResult.tsx)、[`SecurityCard`](../apps/web/src/features/chat/research/SecurityCard.tsx)、[`SecurityReview`](../apps/web/src/features/chat/research/SecurityReview.tsx)、[`SecurityReviewView`](../apps/web/src/features/chat/research/SecurityReviewView.tsx)、[`ChatFeature`](../apps/web/src/features/chat/ChatFeature.tsx)
-- 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`reviewSecurity`](../packages/application/src/security-review.ts)、[`createMarketResearchTask`](../packages/application/src/tasks/market-research.ts)
-- [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/research_market`
+- 界面组件　[`ResearchResult`](../apps/web/src/features/chat/research/ResearchResult.tsx)、[`SecurityCard`](../apps/web/src/features/chat/research/SecurityCard.tsx)、[`SecurityReview`](../apps/web/src/features/chat/research/SecurityReview.tsx)、[`SecurityReviewView`](../apps/web/src/features/chat/research/SecurityReviewView.tsx)、[`ChatFeature`](../apps/web/src/features/chat/ChatFeature.tsx)、[`StockCostWorkspace`](../apps/web/src/features/positions/StockCostWorkspace.tsx)、[`CostForDiscussion`](../apps/web/src/features/positions/StockCostWorkspace.tsx)
+- 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`reviewSecurity`](../packages/application/src/security-review.ts)、[`createMarketResearchTask`](../packages/application/src/tasks/market-research.ts)、[`readStockCosts`](../packages/application/src/stock-cost-report.ts)
+- [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/research_market`、`POST /api/human/stock-costs/view`
 - 原验收条件　从证券卡进入基本面、技术面、估值、事件与风险详情，并可继续对话。
 - 关联行为测试
   - [security views translate labels without blending currencies, rewriting raw strings or filling unknown prices](../apps/web/test/language-market-overview.test.js)
@@ -254,17 +262,20 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [security detail computes risk on adjacent observed closes only and respects all warm-up windows](../packages/trading/test/security-review.test.js)
   - [security detail Hono keeps source metadata, period, precise numeric text, separate symbols and empty inputs across the real task composition](../apps/api/test/security-review.test.js)
   - [security review follow-up selects facts only for the current tab and filing, excluding hostile text, credentials and unrelated quotes](../apps/web/test/security-review.test.js)
+  - [standalone journal binds only a human-declared local book. Automatic per-symbol projection is independent from model and account reads](../apps/api/test/stock-costs.test.js)
+  - [PAPER needs current matching selection and binding. A cost view never captures an account snapshot](../apps/api/test/stock-costs.test.js)
+  - [a personal cost request returns only a local display instruction, never an account lookup or private amounts](../packages/trading/test/company-brief.test.js)
 
 ## F09
 
 **公司/宏观/行业事件研究**　T/E
 
-对话 › 市场事件与机会线索 › 公开事件索引 › 勾选栏目并检索发生、发布、申报或修订日期
+对话 › 市场事件与机会线索 › 公开事件索引 › 勾选栏目并检索发生、发布、申报或修订日期，追问最近的公司披露
 
-按美联储来源区分宏观货币政策与银行业监管，以 SEC 近期 8-K 和修订覆盖公司事件。保留受理时刻、最早事件日期和缺失项，未核实的原申报不自动关联。
+按美联储来源区分宏观货币政策与银行业监管，以 SEC 近期 8-K 和修订覆盖公司事件。保留受理时刻、最早事件日期和缺失项，未核实的原申报不自动关联。 真实追问独立检索最近 365 天的 SEC 公司披露。以可见索引、日期与原文定位为限。
 
-- 界面组件　[`MarketOpportunities`](../apps/web/src/features/chat/MarketOpportunities.tsx)、[`News`](../apps/web/src/features/chat/research/ResearchDataViews.tsx)、[`PublicEvents`](../apps/web/src/features/chat/PublicEvents.tsx)、[`PublicEventResults`](../apps/web/src/features/chat/PublicEvents.tsx)、[`publicCards`](../apps/web/src/features/chat/public-event-labels.ts)
-- 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`researchPublicEvents`](../packages/application/src/public-events.ts)
+- 界面组件　[`MarketOpportunities`](../apps/web/src/features/chat/MarketOpportunities.tsx)、[`News`](../apps/web/src/features/chat/research/ResearchDataViews.tsx)、[`PublicEvents`](../apps/web/src/features/chat/PublicEvents.tsx)、[`PublicEventResults`](../apps/web/src/features/chat/PublicEvents.tsx)、[`publicCards`](../apps/web/src/features/chat/public-event-labels.ts)、[`EvidenceLabel`](../apps/web/src/features/chat/Discussion.tsx)
+- 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`researchPublicEvents`](../packages/application/src/public-events.ts)、[`companyResearch`](../packages/application/src/company-brief.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/research_market`
 - 原验收条件　提供宏观、行业、公司事件分类、检索和来源核验，保留发布/发生/修订时间与不确定性。
 - 关联行为测试
@@ -292,6 +303,8 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [unsent research and strategy references retain source, date precision, acceptance, amendment uncertainty and no default parameters](../apps/web/test/public-events.test.js)
   - [elapsed times and topic hints are separate from source delivery latency in all three languages](../apps/web/test/public-events.test.js)
   - [draft guidance changes language while arbitrary issuer statements and source wording remain intact](../apps/web/test/public-events.test.js)
+  - [multiple requests for the same company period reuse only the current turn public lookup, still count budget](../packages/trading/test/company-brief.test.js)
+  - [a truncated follow-up with no text never reuses the prior turn as an answer](../packages/trading/test/pi-session-runtime.test.js)
 
 ## F10
 
@@ -319,19 +332,21 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **每日持仓简报**　E/D
 
-持仓简报 › 选择账户和快照 › 报告与收益贡献，收件箱 › 定时任务
+持仓简报 › 选择账户和快照 › 报告与收益贡献，收件箱 › 定时任务，股票实际成本
 
-读取固定快照，独立导入贡献数据并显式配置通知。外部收益和定时事件的完整闭环待验。
+读取固定快照，独立导入贡献数据并显式配置通知。外部收益和定时事件的完整闭环待验。 持仓简报增加按股票重算的个人实际成本卡。数据来自当前已确认账本和可选固定快照。
 
-- 界面组件　[`PortfolioBrief`](../apps/web/src/features/positions/PortfolioBrief.tsx)、[`HoldingsReportReader`](../apps/web/src/features/positions/HoldingsReport.tsx)、[`HoldingsContributionImport`](../apps/web/src/features/positions/HoldingsContribution.tsx)、[`MonitoringPanel`](../apps/web/src/features/inbox/MonitoringPanel.tsx)、[`DailyAttributionView`](../apps/web/src/features/positions/DailyAttributionView.tsx)
-- 应用服务　[`preparePortfolioBrief`](../packages/application/src/tasks/portfolio-brief.ts)、[`import`](../packages/application/src/holdings-contribution.ts)、[`configure`](../packages/application/src/assistant-jobs.ts)、[`dailyAttribution`](../packages/application/src/daily-attribution.ts)
-- [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/prepare_portfolio_brief`、`POST /api/positions/reports/:id/read`、`POST /api/positions/reports/:id/contributions`、`POST /api/monitoring/jobs`、`POST /api/monitoring/jobs/:id/run`
+- 界面组件　[`PortfolioBrief`](../apps/web/src/features/positions/PortfolioBrief.tsx)、[`HoldingsReportReader`](../apps/web/src/features/positions/HoldingsReport.tsx)、[`HoldingsContributionImport`](../apps/web/src/features/positions/HoldingsContribution.tsx)、[`MonitoringPanel`](../apps/web/src/features/inbox/MonitoringPanel.tsx)、[`DailyAttributionView`](../apps/web/src/features/positions/DailyAttributionView.tsx)、[`StockCostPanel`](../apps/web/src/features/positions/StockCostPanel.tsx)
+- 应用服务　[`preparePortfolioBrief`](../packages/application/src/tasks/portfolio-brief.ts)、[`import`](../packages/application/src/holdings-contribution.ts)、[`configure`](../packages/application/src/assistant-jobs.ts)、[`dailyAttribution`](../packages/application/src/daily-attribution.ts)、[`readStockCosts`](../packages/application/src/stock-cost-report.ts)
+- [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/prepare_portfolio_brief`、`POST /api/positions/reports/:id/read`、`POST /api/positions/reports/:id/contributions`、`POST /api/monitoring/jobs`、`POST /api/monitoring/jobs/:id/run`、`POST /api/human/stock-costs/view`
 - 原验收条件　基于授权账户固定快照生成每日简报，解释收益贡献、事件和下一步待办；通知周期显式配置。
 - 关联行为测试
   - [daily briefing HTTP validates calendar input, identity, private grants and CSRF without trading access](../apps/api/test/holdings-report.test.js)
   - [brief shows fixed source evidence, missing daily returns and safe research links without order controls](../apps/web/test/holdings-report.test.js)
   - [daily calendar uses the requested zone and chooses a strictly future minute](../packages/trading/test/daily-schedule.test.js)
   - [authenticated daily report pins complete evidence, sources and calendar delivery across restart without another broker call](../apps/api/test/daily-attribution.test.js)
+  - [PAPER needs current matching selection and binding. A cost view never captures an account snapshot](../apps/api/test/stock-costs.test.js)
+  - [saved broker per-share amount stays separate from adjusted cost and account-scoped share mismatches remain visible](../apps/api/test/stock-costs.test.js)
 
 ## F12
 
@@ -389,12 +404,12 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **期权候选/到期/价格查询**　T
 
-对话 › 查询供应商 IV / Greeks / OI › 美股历史期权链、公开期权日表和供应商合约筛选
+对话 › 查询供应商 IV / Greeks / OI › 美股历史期权链、公开期权日表和供应商合约筛选，IBKR 期权链与流动性筛选
 
-在整份历史响应内按到期日、行权价、剩余天数、量、OI 和价差筛选。IBM 演示页按来源日期验证，个人订阅、可交易合约规格与实时报价另验。
+在整份历史响应内按到期日、行权价、剩余天数、量、OI 和价差筛选。IBM 演示页按来源日期验证，个人订阅、可交易合约规格与实时报价另验。 真实 PAPER 筛出四个到期合约。按合约保留买卖报价、身份与更新时间。冻结报价与缺失流动性字段不计为通过。合成浏览器另测授权和撤权。
 
-- 界面组件　[`OptionResearchWorkbench`](../apps/web/src/features/chat/OptionResearchWorkbench.tsx)、[`OptionCandidateView`](../apps/web/src/features/chat/research/OptionCandidateView.tsx)、[`TaifexOptions`](../apps/web/src/features/chat/TaifexOptions.tsx)、[`TaifexReport`](../apps/web/src/features/chat/research/TaifexReport.tsx)、[`OptionContractTerms`](../apps/web/src/features/chat/research/OptionContractTerms.tsx)、[`OptionMeanings`](../apps/web/src/features/chat/research/OptionContractTerms.tsx)、[`OptionMetricsView`](../apps/web/src/features/chat/research/OptionMetricsView.tsx)、[`AlphaOptions`](../apps/web/src/features/chat/AlphaOptions.tsx)、[`DailyOptionsForm`](../apps/web/src/features/chat/DailyOptionsForm.tsx)、[`AlphaReport`](../apps/web/src/features/chat/research/AlphaReport.tsx)
-- 应用服务　[`screenOptionCandidates`](../packages/application/src/option-candidate-screen.ts)、[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`researchTaifex`](../packages/application/src/taifex-options.ts)、[`researchAlpha`](../packages/application/src/alpha-options.ts)
+- 界面组件　[`OptionResearchWorkbench`](../apps/web/src/features/chat/OptionResearchWorkbench.tsx)、[`OptionCandidateView`](../apps/web/src/features/chat/research/OptionCandidateView.tsx)、[`TaifexOptions`](../apps/web/src/features/chat/TaifexOptions.tsx)、[`TaifexReport`](../apps/web/src/features/chat/research/TaifexReport.tsx)、[`OptionContractTerms`](../apps/web/src/features/chat/research/OptionContractTerms.tsx)、[`OptionMeanings`](../apps/web/src/features/chat/research/OptionContractTerms.tsx)、[`OptionMetricsView`](../apps/web/src/features/chat/research/OptionMetricsView.tsx)、[`AlphaOptions`](../apps/web/src/features/chat/AlphaOptions.tsx)、[`DailyOptionsForm`](../apps/web/src/features/chat/DailyOptionsForm.tsx)、[`AlphaReport`](../apps/web/src/features/chat/research/AlphaReport.tsx)、[`IbkrOptionWorkbench`](../apps/web/src/features/chat/IbkrOptionResearch.tsx)、[`IbkrOptionTable`](../apps/web/src/features/chat/IbkrOptionResearch.tsx)
+- 应用服务　[`screenOptionCandidates`](../packages/application/src/option-candidate-screen.ts)、[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`researchTaifex`](../packages/application/src/taifex-options.ts)、[`researchAlpha`](../packages/application/src/alpha-options.ts)、[`ibkrOptionResearch`](../packages/application/src/ibkr-option-research.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/research_market`
 - 原验收条件　查询到期与期权候选，支持数量/期限/流动性筛选；返回合约标识和有效数据时间。
 - 关联行为测试
@@ -446,17 +461,22 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [historical option chain refuses duplicate codes, cross-day rows and invalid identity even outside the filtered page](../packages/trading/test/alpha-options.test.js)
   - [historical option snapshot expires and a failed refresh never revives stale data](../packages/trading/test/alpha-options.test.js)
   - [historical option page refresh races reject superseded and aborted requests](../packages/trading/test/alpha-options.test.js)
+  - [PAPER option tool disambiguates US ticker and verifies identity both sides of a paced read. No account, trade or credential fields in model data](../packages/trading/test/ibkr-option-research.test.js)
+  - [option permissions and account context are enforced before any request or mixed-mode side effect](../packages/trading/test/ibkr-option-research.test.js)
+  - [reject changed selection, duplicate US stocks, wrong strike and mixed snapshot rows](../packages/trading/test/ibkr-option-research.test.js)
+  - [IBKR option reads require matching session selection and keep identity outside tool arguments](../apps/api/test/api.test.js)
+  - [PAPER option reads are cancelled by a disconnect while SEC issuer lookup stays independent](../packages/trading/test/broker-read-connection.test.js)
 
 ## F15
 
 **供应商 IV、Greeks、OI 等字段**　G/D
 
-对话 › 查询供应商 IV / Greeks / OI › 美股历史期权链、公开期权日表和来源指标
+对话 › 查询供应商 IV / Greeks / OI › 美股历史期权链、公开期权日表和来源指标，IBKR 供应商指标和更新时间
 
-在历史期权日表核对供应商的 IV、五项 Greeks、OI 原值与缺失。报告日期和接收时间分别展示，计量倍率、逐项有效时间及实际订阅待验。
+在历史期权日表核对供应商的 IV、五项 Greeks、OI 原值与缺失。报告日期和接收时间分别展示，计量倍率、逐项有效时间及实际订阅待验。 真实 PAPER 读取 IV 和四项 Greeks。OI 可能缺失或为缩写，Theta 时间单位和独立字段时点尚未核实。不推断订阅或仓位倍率。
 
-- 界面组件　[`OptionResearchWorkbench`](../apps/web/src/features/chat/OptionResearchWorkbench.tsx)、[`OptionMetricsView`](../apps/web/src/features/chat/research/OptionMetricsView.tsx)、[`TaifexOptions`](../apps/web/src/features/chat/TaifexOptions.tsx)、[`TaifexReport`](../apps/web/src/features/chat/research/TaifexReport.tsx)、[`OptionContractTerms`](../apps/web/src/features/chat/research/OptionContractTerms.tsx)、[`OptionMeanings`](../apps/web/src/features/chat/research/OptionContractTerms.tsx)、[`OptionCandidateView`](../apps/web/src/features/chat/research/OptionCandidateView.tsx)、[`AlphaOptions`](../apps/web/src/features/chat/AlphaOptions.tsx)、[`DailyOptionsForm`](../apps/web/src/features/chat/DailyOptionsForm.tsx)、[`AlphaReport`](../apps/web/src/features/chat/research/AlphaReport.tsx)
-- 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`screenOptionCandidates`](../packages/application/src/option-candidate-screen.ts)、[`researchTaifex`](../packages/application/src/taifex-options.ts)、[`researchAlpha`](../packages/application/src/alpha-options.ts)
+- 界面组件　[`OptionResearchWorkbench`](../apps/web/src/features/chat/OptionResearchWorkbench.tsx)、[`OptionMetricsView`](../apps/web/src/features/chat/research/OptionMetricsView.tsx)、[`TaifexOptions`](../apps/web/src/features/chat/TaifexOptions.tsx)、[`TaifexReport`](../apps/web/src/features/chat/research/TaifexReport.tsx)、[`OptionContractTerms`](../apps/web/src/features/chat/research/OptionContractTerms.tsx)、[`OptionMeanings`](../apps/web/src/features/chat/research/OptionContractTerms.tsx)、[`OptionCandidateView`](../apps/web/src/features/chat/research/OptionCandidateView.tsx)、[`AlphaOptions`](../apps/web/src/features/chat/AlphaOptions.tsx)、[`DailyOptionsForm`](../apps/web/src/features/chat/DailyOptionsForm.tsx)、[`AlphaReport`](../apps/web/src/features/chat/research/AlphaReport.tsx)、[`IbkrOptionTable`](../apps/web/src/features/chat/IbkrOptionResearch.tsx)
+- 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`screenOptionCandidates`](../packages/application/src/option-candidate-screen.ts)、[`researchTaifex`](../packages/application/src/taifex-options.ts)、[`researchAlpha`](../packages/application/src/alpha-options.ts)、[`ibkrOptionResearch`](../packages/application/src/ibkr-option-research.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/research_market`
 - 原验收条件　读供应商IV/Delta/Gamma/Theta/Vega/OI，保留单位、时点、来源及未知；推导值另标estimated。
 - 关联行为测试
@@ -495,24 +515,31 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [historical option chain refuses duplicate codes, cross-day rows and invalid identity even outside the filtered page](../packages/trading/test/alpha-options.test.js)
   - [historical option response rejects changed query, quote time, metric units, sorting and inflated counts](../packages/trading/test/alpha-options.test.js)
   - [historical option data reject error documents, credential echoes, corrupt bytes and oversized responses](../packages/trading/test/alpha-options.test.js)
+  - [PAPER option tool disambiguates US ticker and verifies identity both sides of a paced read. No account, trade or credential fields in model data](../packages/trading/test/ibkr-option-research.test.js)
+  - [zero OI, formatted interest, frozen, stale, crossed and absent option quotes are never promoted to passing data](../packages/trading/test/ibkr-option-research.test.js)
 
 ## F16
 
 **自定义 Wheel 成本与 Delta 算术**　H/T
 
-对话 › 研究与交易任务 › Wheel持仓，持仓简报 › Wheel 研究
+对话 › 研究与交易任务 › Wheel持仓，持仓简报 › Wheel 研究，直接询问实际成本，或用明确的假设金额试算
 
-个人成本使用已核对账本，净 Delta 由程序计算。跨账户绑定、真实来源与场景覆盖按原条件复核。
+个人成本使用已核对账本，净 Delta 由程序计算。跨账户绑定、真实来源与场景覆盖按原条件复核。 按 N、P、Q 计算个人实际成本。多头买入、平仓、费用和卖方收支进入 P。本人确认的本机显示与假设试算分开。
 
-- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`WheelResearch`](../apps/web/src/features/positions/WheelResearch.tsx)、[`WheelHoldingsBrief`](../apps/web/src/features/positions/WheelHoldingsBrief.tsx)、[`WheelDelta`](../apps/web/src/shared/WheelDelta.tsx)
-- 应用服务　[`assessPosition`](../packages/application/src/tasks/wheel.ts)、[`analyzeWheel`](../packages/application/src/wheel-analysis.ts)、[`accountWheelBrief`](../packages/application/src/wheel-account-brief.ts)
-- [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/assess_position`、`POST /api/tasks/suggest_cc_roll`、`POST /api/tasks/suggest_csp`、`POST /api/tasks/prepare_portfolio_brief`
+- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`WheelResearch`](../apps/web/src/features/positions/WheelResearch.tsx)、[`WheelHoldingsBrief`](../apps/web/src/features/positions/WheelHoldingsBrief.tsx)、[`WheelDelta`](../apps/web/src/shared/WheelDelta.tsx)、[`StockCostCard`](../apps/web/src/features/positions/StockCostPanel.tsx)、[`StockBasis`](../apps/web/src/features/positions/StockBasis.tsx)、[`LongOptions`](../apps/web/src/features/positions/LongOptions.tsx)、[`CostForDiscussion`](../apps/web/src/features/positions/StockCostWorkspace.tsx)
+- 应用服务　[`assessPosition`](../packages/application/src/tasks/wheel.ts)、[`analyzeWheel`](../packages/application/src/wheel-analysis.ts)、[`accountWheelBrief`](../packages/application/src/wheel-account-brief.ts)、[`createWheelTasks`](../packages/application/src/tasks/wheel.ts)、[`readStockCosts`](../packages/application/src/stock-cost-report.ts)、[`HumanLongOptionService`](../packages/application/src/long-options.ts)
+- [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/assess_position`、`POST /api/tasks/suggest_cc_roll`、`POST /api/tasks/suggest_csp`、`POST /api/tasks/prepare_portfolio_brief`、`POST /api/human/stock-costs/view`、`POST /api/human/stock-costs/preview`、`POST /api/human/stock-costs/save`、`POST /api/human/ledger-bindings`
 - 原验收条件　将W01–W10规则接入对话与持仓卡，展示个人成本和净Delta，不能由模型算术覆盖确定性结果。
 - 关联行为测试
   - [Wheel and deterministic Greeks display clear units and unknowns rather than invented zeroes](../apps/web/test/render.test.js)
   - [assess_position runs signed option scenarios without brokerage or ledger access](../packages/trading/test/trading-tasks.test.js)
   - [Signed stock and option Greeks yield 170 shares of TEST Delta; other symbols remain separate](../packages/trading/test/quant.test.js)
   - [F16 exact signs, mixed multipliers, fractional stock and long options are applied once, grouped by symbol and currency](../packages/trading/test/wheel-delta.test.js)
+  - [DeepSeek-facing deterministic cost scenario accepts totals or net, never joins a private account or sends an order](../packages/trading/test/company-brief.test.js)
+  - [a personal cost request returns only a local display instruction, never an account lookup or private amounts](../packages/trading/test/company-brief.test.js)
+  - [standalone journal binds only a human-declared local book. Automatic per-symbol projection is independent from model and account reads](../apps/api/test/stock-costs.test.js)
+  - [PAPER needs current matching selection and binding. A cost view never captures an account snapshot](../apps/api/test/stock-costs.test.js)
+  - [saved broker per-share amount stays separate from adjusted cost and account-scoped share mismatches remain visible](../apps/api/test/stock-costs.test.js)
 
 ## F17
 
@@ -550,17 +577,18 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **事件去重和净现金流**　T
 
-对话 › 资料与研究记录 › 导入与核对事件
+对话 › 资料与研究记录 › 导入与核对事件，持仓简报 › 管理持股和期权收支 › 买入的期权
 
-同编号相同内容去重，矛盾拒绝，分币种汇总。检查导入文件不写个人账本。
+同编号相同内容去重，矛盾拒绝，分币种汇总。检查导入文件不写个人账本。 已确认的多头期权回单按原始事件去重，分开记录现金与费用。保留历史覆盖、账户、版本和对账资料。
 
-- 界面组件　[`ResearchLibrary`](../apps/web/src/features/chat/ResearchLibrary.tsx)
-- 应用服务　[`import`](../packages/application/src/files.ts)、[`inspectEvents`](../packages/application/src/files.ts)
-- [接口](../apps/api/src/response-contracts.ts)　`POST /api/files`、`POST /api/files/:id/inspect-events`
+- 界面组件　[`ResearchLibrary`](../apps/web/src/features/chat/ResearchLibrary.tsx)、[`LongOptions`](../apps/web/src/features/positions/LongOptions.tsx)
+- 应用服务　[`import`](../packages/application/src/files.ts)、[`inspectEvents`](../packages/application/src/files.ts)、[`HumanLongOptionService`](../packages/application/src/long-options.ts)
+- [接口](../apps/api/src/response-contracts.ts)　`POST /api/files`、`POST /api/files/:id/inspect-events`、`POST /api/human/long-options/context`、`POST /api/human/long-options/preview`、`POST /api/human/long-options/save`
 - 原验收条件　导入含重复事件时按键去重，冲突拒绝；e1:+200/e2:−50/e3:−10/重复e1输出3项140USD并可回读。
 - 关联行为测试
   - [event cash arithmetic stays exact per currency and rejects conflicts or fractions below cents](../packages/trading/test/files-boundary.test.js)
   - [file import persists original text, checks events without ledger writes, and rejects path or format confusion](../apps/api/test/library-monitoring.test.js)
+  - [standalone journal binds only a human-declared local book. Automatic per-symbol projection is independent from model and account reads](../apps/api/test/stock-costs.test.js)
 
 ## F20
 

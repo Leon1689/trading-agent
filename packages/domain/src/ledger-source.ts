@@ -11,10 +11,16 @@ export function ledgerSourceAlreadyRecorded(
   state: LedgerState,
   source: LedgerDeliverySource,
 ): boolean {
-  return state.trades.some((row) =>
-    ledgerTradeSources(row).some(
-      (previous) => previous?.accountId === source.accountId && previous.eventId === source.eventId,
-    ),
+  return (
+    !!state.longOptionEvents?.some(
+      (row) => ledgerSourceKey(row.source) === ledgerSourceKey(source),
+    ) ||
+    state.trades.some((row) =>
+      ledgerTradeSources(row).some(
+        (previous) =>
+          previous?.accountId === source.accountId && previous.eventId === source.eventId,
+      ),
+    )
   );
 }
 export function ledgerSourceAccountMismatch(
@@ -22,10 +28,15 @@ export function ledgerSourceAccountMismatch(
   symbol: string,
   accountId: string,
 ): boolean {
-  return state.trades.some(
-    (row) =>
-      row.symbol === symbol &&
-      ledgerTradeSources(row).some((source) => source && source.accountId !== accountId),
+  return (
+    !!state.longOptionEvents?.some(
+      (row) => row.symbol === symbol && row.source.accountId !== accountId,
+    ) ||
+    state.trades.some(
+      (row) =>
+        row.symbol === symbol &&
+        ledgerTradeSources(row).some((source) => source && source.accountId !== accountId),
+    )
   );
 }
 

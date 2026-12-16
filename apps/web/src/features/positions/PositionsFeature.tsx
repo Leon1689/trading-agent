@@ -1,3 +1,4 @@
+import { StockCostPanel } from './StockCostPanel.tsx';
 import { BrokerCheckList } from '../../shared/BrokerChecks.tsx';
 import { AccountActivityPanel, PolicyLabel } from './AccountActivity.tsx';
 import { BrokerConnectionDiscovery } from '../../app/BrokerConnections.tsx';
@@ -111,6 +112,25 @@ function AccountPositions({
           {hidden ? t('显示金额') : t('隐藏金额')}
         </button>
       </header>
+      <StockCostPanel
+        client={client}
+        accountId={accountId}
+        selectionRevision={selectionRevision}
+        hidden={hidden}
+        snapshotId={snapshot}
+        updated={accounts?.snapshots.length}
+        onManage={() => {
+          setBindings(true);
+          window.requestAnimationFrame(() =>
+            document.getElementById('stock-ledger')?.scrollIntoView({ block: 'start' }),
+          );
+        }}
+      />
+      {bindings && (
+        <div id="stock-ledger">
+          <LedgerBindings client={client} hidden={hidden} />
+        </div>
+      )}
       <BrokerConnectionDiscovery client={client} />
       {!privacySaved && (
         <p role="status">{t('浏览器未允许保存金额偏好；本次隐藏设置仍然有效。')}</p>
@@ -365,7 +385,7 @@ function AccountPositions({
       <button type="button" aria-expanded={bindings} onClick={() => setBindings((value) => !value)}>
         {bindings ? t('收起账本账户归属') : t('人工核对 Wheel 账本账户归属')}
       </button>
-      {bindings && <LedgerBindings client={client} hidden={hidden} />}
+
       <button
         type="button"
         data-feature-target="simulation"

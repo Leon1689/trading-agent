@@ -1,3 +1,4 @@
+import { IbkrOptionTable } from '../IbkrOptionResearch.tsx';
 import { useI18n } from '../../../shared/i18n.tsx';
 import { PortfolioExposureReport } from '../../positions/PortfolioExposureReport.tsx';
 import { RebalanceReport } from '../../positions/RebalanceReport.tsx';
@@ -132,6 +133,7 @@ export function ResearchResult({ data }: { data: Record<string, unknown> }): Rea
     <>
       <p>{localizedDisplay(data.question, t)}</p>
       {Object.hasOwn(data, 'overview') && <MarketOverviewView value={data.overview} />}
+      {data.ibkrOptions != null && <IbkrOptionTable value={data.ibkrOptions} />}
       {data.optionScreening != null && <OptionCandidateView value={data.optionScreening} />}
       {data.optionChain != null && <OptionMetricsView value={data.optionChain} />}
       <FinancialComparison securities={data.securities} comparison={data.financialComparison} />

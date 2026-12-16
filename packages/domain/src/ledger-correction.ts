@@ -1,3 +1,4 @@
+import { longOptionBook } from './long-options.ts';
 import { assertOpeningCoverage, fail } from './options-ledger.ts';
 import type { LedgerState } from './options-ledger-types.ts';
 
@@ -75,7 +76,9 @@ export function correctedLedgerState(
 
 export function ledgerCorrectionTotals(state: LedgerState, symbol: string): LedgerCorrectionTotals {
   const position = state.positions[symbol];
-  let net = BigInt(position?.openingNetCents ?? 0);
+  let net =
+    BigInt(position?.openingNetCents ?? 0) +
+    (longOptionBook(state, fail).totals.get(symbol)?.net ?? 0n);
   for (const trade of state.trades.filter((row) => row.symbol === symbol))
     net += BigInt(trade.grossCents) - BigInt(trade.buybackCents) - BigInt(trade.feesCents);
   if (net > BigInt(Number.MAX_SAFE_INTEGER) || net < BigInt(-Number.MAX_SAFE_INTEGER))

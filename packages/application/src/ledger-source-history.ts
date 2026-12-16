@@ -18,7 +18,8 @@ export function readLedgerSourceHistory(
       (expectedHash !== undefined && hash(JSON.stringify(state)) !== expectedHash)
     )
       fail('账本来源历史的固定状态或摘要不一致，未继续记账。');
-    inspectedTrades += state.trades.length;
+    inspectedTrades += state.trades.length + (state.longOptionEvents?.length ?? 0);
+    for (const row of state.longOptionEvents ?? []) keys.add(ledgerSourceKey(row.source));
     if (inspectedTrades > 1000000) fail('账本来源历史明细超过核对上限，未截断后保存。');
     for (const row of state.trades)
       for (const receipt of ledgerTradeSources(row)) keys.add(ledgerSourceKey(receipt));
@@ -44,6 +45,7 @@ export function readLedgerSourceHistory(
         append(repository.stateAfter(event.revision), event.revision, event.payload.afterHash);
       }
       for (const receipt of [
+        event.payload.longOption,
         event.payload.optionOpen,
         event.payload.optionClose,
         event.payload.delivery,

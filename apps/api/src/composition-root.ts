@@ -1,8 +1,10 @@
+import { bindStockCostPorts, journalAccounts } from './stock-cost-ports.ts';
 import { reviewMonitorSession } from '../../../packages/application/src/strategy-session.ts';
 import { createOrderStudyAdapter } from '../../../packages/infrastructure/src/order-study-adapter.ts';
 import { createAllocationFunding } from '../../../packages/infrastructure/src/allocation-funding-adapter.ts';
 import { createLocalStrategyAdapter } from '../../../packages/infrastructure/src/strategy-local-history-adapter.ts';
 import { createPersonalRecordAdapter } from '../../../packages/infrastructure/src/personal-record-adapter.ts';
+import { createLongOptionAdapter } from '../../../packages/infrastructure/src/long-options-adapter.ts';
 import { createLedgerOptionOpenAdapter } from '../../../packages/infrastructure/src/ledger-option-open-adapter.ts';
 import { createLedgerOptionCloseAdapter } from '../../../packages/infrastructure/src/ledger-option-close-adapter.ts';
 import { createConditionalWorkspaceAdapter } from '../../../packages/infrastructure/src/conditional-workspace-adapter.ts';
@@ -81,6 +83,12 @@ type ApiStore = HttpAuditStore &
 
 /** Host selection, never the TradingService or a runtime/service locator. */
 export interface ApiCompositionInput {
+  readonly personalJournal?: boolean;
+  readonly stockBasis?: Pick<OptionsLedger, 'previewStockBasis' | 'saveStockBasis'>;
+  readonly longOption?: Pick<
+    OptionsLedger,
+    'longOptionContext' | 'previewLongOption' | 'saveLongOption'
+  >;
   readonly ledgerOptionOpen?: Pick<
     OptionsLedger,
     'optionOpenContext' | 'previewOptionOpen' | 'saveOptionOpen'
@@ -119,7 +127,7 @@ export interface ApiCompositionInput {
   readonly holdingsReports: ReturnType<typeof createAccountServices>['holdingsReports'];
   readonly accounts: Pick<
     ReturnType<typeof createAccountServices>['accounts'],
-    'list' | 'listSnapshots' | 'snapshot'
+    'list' | 'listSnapshots' | 'snapshot' | 'getSnapshot'
   >;
   readonly conversations: PersonalWorkspace['conversations'];
   readonly preferences: PersonalWorkspace['preferences'];
@@ -210,28 +218,25 @@ function requireCapability<T>(value: T | null, name: string): T {
 
 /** Typed HTTP composition. Route authentication supplies human context; tasks receive no approval ports. */
 export function composeApiPorts(dependencies: ApiCompositionInput): TradingApiPorts {
+  const longOption = dependencies.longOption
+    ? createLongOptionAdapter({
+        ledger: dependencies.longOption,
+        store: dependencies.store,
+        allowedAccountIds: () => journalAccounts(dependencies),
+      })
+    : null;
   const optionOpen = dependencies.ledgerOptionOpen
     ? createLedgerOptionOpenAdapter({
         ledger: dependencies.ledgerOptionOpen,
         store: dependencies.store,
-        allowedAccountIds: () => [
-          ...new Set([
-            ...(dependencies.config.providers.ibkr?.accountIds ?? []),
-            ...(dependencies.config.execution.ibkr?.accountIds ?? []),
-          ]),
-        ],
+        allowedAccountIds: () => journalAccounts(dependencies),
       })
     : null;
   const optionClose = dependencies.ledgerOptionClose
     ? createLedgerOptionCloseAdapter({
         ledger: dependencies.ledgerOptionClose,
         store: dependencies.store,
-        allowedAccountIds: () => [
-          ...new Set([
-            ...(dependencies.config.providers.ibkr?.accountIds ?? []),
-            ...(dependencies.config.execution.ibkr?.accountIds ?? []),
-          ]),
-        ],
+        allowedAccountIds: () => journalAccounts(dependencies),
       })
     : null;
   const delivery = dependencies.ledgerDelivery
@@ -339,6 +344,21 @@ export function composeApiPorts(dependencies: ApiCompositionInput): TradingApiPo
                 allowedScopes: input.allowedScopes,
                 signal: context.signal,
               }),
+          },
+        }
+      : {}),
+    ...(dependencies.stockBasis
+      ? { stockCosts: bindStockCostPorts(dependencies, dependencies.stockBasis) }
+      : {}),
+    ...(longOption
+      ? {
+          longOption: {
+            context: (input, context) =>
+              longOption.context(input, { authority: 'HUMAN_UI', signal: context.signal }),
+            preview: (input, context) =>
+              longOption.preview(input, { authority: 'HUMAN_UI', signal: context.signal }),
+            save: (input, context) =>
+              longOption.save(input, { authority: 'HUMAN_UI', signal: context.signal }),
           },
         }
       : {}),
@@ -486,6 +506,7 @@ export function composeApiPorts(dependencies: ApiCompositionInput): TradingApiPo
       humanOrders: dependencies.humanOrders,
     }),
     ...bindAccountPorts({
+      personalJournal: dependencies.personalJournal === true,
       now: dependencies.now,
       store: dependencies.store,
       config: dependencies.config,
@@ -818,11 +839,20 @@ function bindOrderPorts(
 function bindAccountPorts(
   dependencies: Pick<
     ApiCompositionInput,
-    'store' | 'config' | 'readLedger' | 'accounts' | 'holdingsReports' | 'tasks' | 'failure' | 'now'
+    | 'store'
+    | 'config'
+    | 'readLedger'
+    | 'accounts'
+    | 'holdingsReports'
+    | 'tasks'
+    | 'failure'
+    | 'now'
+    | 'personalJournal'
   >,
 ): Pick<TradingApiPorts, 'positions' | 'ledgerBindings'> {
   const bindings = createLedgerBindingAdapter({
     store: dependencies.store,
+    readReceipts: () => dependencies.readLedger(),
     readLedger: () => {
       const view = TaskLedgerViewSchema.parse(dependencies.readLedger());
       return {
@@ -838,12 +868,7 @@ function bindAccountPorts(
         })),
       };
     },
-    allowedAccountIds: () => [
-      ...new Set([
-        ...(dependencies.config.providers.ibkr?.accountIds ?? []),
-        ...(dependencies.config.execution.ibkr?.accountIds ?? []),
-      ]),
-    ],
+    allowedAccountIds: () => journalAccounts(dependencies),
     createError: fail,
   });
   const bindingContext = (

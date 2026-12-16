@@ -75,7 +75,18 @@ export interface LedgerProposal {
   date: string;
   baseRevision: number;
 }
+export interface LongOptionReceipt {
+  symbol: string;
+  source: LedgerDeliverySource;
+  asOf: string;
+  side: 'BUY_OPEN' | 'SELL_CLOSE' | 'EXPIRE';
+  contractRef: string;
+  contracts: number;
+  grossCents: number;
+  feesCents: number;
+}
 export interface LedgerState {
+  longOptionEvents?: LongOptionReceipt[];
   version: 2;
   revision: number;
   positions: Record<string, LedgerPosition>;
@@ -118,6 +129,13 @@ export interface LedgerEvent {
       reason: string;
       sourceRef: string;
       previewDigest: string;
+    };
+    longOption?: {
+      symbol: string;
+      source: LedgerDeliverySource;
+      side: LongOptionReceipt['side'];
+      previewDigest: string;
+      netOptionCashCents: number;
     };
     optionOpen?: {
       symbol: string;

@@ -50,15 +50,39 @@ export const PaperSessionSchema = z.object({
   selectedAccount: accountIdSchema,
   isPaper: z.boolean(),
 });
-export const PaperSearchSchema = z.array(
-  z.object({
-    conid,
-    symbol: z.string(),
-    description: z.string().optional(),
-    companyName: z.string().optional(),
-    sections: z.array(z.object({ secType: z.string(), months: z.string().optional() })).optional(),
-  }),
-);
+const paperSearchHit = z.object({
+  conid,
+  symbol: z.string().min(1),
+  description: z.string().optional(),
+  companyName: z.string().optional(),
+  sections: z.array(z.object({ secType: z.string(), months: z.string().optional() })).optional(),
+});
+
+// Gateway can append an issuer group to a stock search. It is not a selectable contract.
+const anonymousBondGroup = z.object({
+  conid,
+  symbol: z.null(),
+  description: z.null(),
+  companyName: z.null(),
+  sections: z.tuple([z.object({ secType: z.literal('BOND'), months: z.never().optional() })]),
+});
+
+export const PaperSearchSchema = z
+  .array(z.union([paperSearchHit, anonymousBondGroup]))
+  .transform((rows, ctx) => {
+    const candidates = rows.filter(
+      (row): row is z.infer<typeof paperSearchHit> => row.symbol !== null,
+    );
+    const ids = new Set(candidates.map((row) => String(row.conid)));
+    if (rows.some((row) => row.symbol === null && ids.has(String(row.conid)))) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'A bond group collides with a contract identifier.',
+      });
+      return z.NEVER;
+    }
+    return candidates;
+  });
 export const PaperStrikesSchema = z
   .object({
     call: z.array(number.positive()).optional(),

@@ -46,6 +46,7 @@ const scalar = z.union([z.string(), z.number().finite()]).nullable().optional();
 const optionalText = z.string().nullable().optional();
 const ledgerSchema = z.object({
   revision: z.number().int().nonnegative(),
+  longOptionEvents: LedgerStateSchema.shape.longOptionEvents,
   trades: LedgerStateSchema.shape.trades.optional(),
   positions: z.record(
     z.string(),

@@ -1,7 +1,9 @@
+import { registerStockCostRoutes } from './routes/stock-costs.ts';
 import { registerOrderStudyRoutes } from './routes/order-study.ts';
 import { registerPersonalRecordRoutes } from './routes/personal-records.ts';
 import { matchedRoutes } from 'hono/route';
 import { validRequestTarget } from '../../../packages/contracts/src/http-parameters.ts';
+import { registerLongOptionRoutes } from './routes/long-options.ts';
 import { registerLedgerOptionOpenRoutes } from './routes/ledger-option-open.ts';
 import { registerLedgerOptionCloseRoutes } from './routes/ledger-option-close.ts';
 import { registerConditionalWorkspaceRoutes } from './routes/conditional-workspace.ts';
@@ -85,6 +87,8 @@ export function createTradingApi(options: {
   registerChatRoutes(app, ports.chats, sessions.requestBytes);
   if (ports.brokerReadConnection)
     registerBrokerReadConnectionRoutes(app, ports.brokerReadConnection, sessions.requestBytes);
+  if (ports.stockCosts) registerStockCostRoutes(app, ports.stockCosts, sessions.requestBytes);
+  if (ports.longOption) registerLongOptionRoutes(app, ports.longOption, sessions.requestBytes);
   if (ports.ledgerOptionOpen)
     registerLedgerOptionOpenRoutes(app, ports.ledgerOptionOpen, sessions.requestBytes);
   if (ports.ledgerOptionClose)

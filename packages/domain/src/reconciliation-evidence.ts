@@ -1,3 +1,4 @@
+import { longOptionNet } from './long-options.ts';
 import type { LedgerTrade } from './options-ledger-types.ts';
 import type { CashReconciliationRow } from './cash-reconciliation.ts';
 import type {
@@ -170,39 +171,67 @@ export function compareLedgerEvents(input: {
         throw fail('ACCOUNT_MISMATCH', '该标的包含其他账户的实际来源，请先核对账户归属。', 409);
       if (!recorded.length) unmappedTrades++;
       total += BigInt(t.grossCents) - BigInt(t.buybackCents) - BigInt(t.feesCents);
-      for (const part of parts(t, refs)) {
-        if (sources.has(part.eventId))
-          throw fail('LEDGER_RECORD_INVALID', '同一账户的账本证据编号被重复使用。', 409);
-        sources.add(part.eventId);
-        const entry: EventComparison = {
-          ...part,
-          tradeId: t.id,
-          sourceRef: recorded.find((s) => s.eventId === part.eventId)?.sourceRef ?? '',
-          symbol,
-          status: 'NOT_LINKED',
-          issues: [],
-          link: null,
-          bookedNet: null,
-          executionNet: null,
-        };
-        const link = statements.get(part.eventId);
-        if (link) {
-          if (audit.status !== 'DECLARED_NO_RECORDED_OVERLAP' && part.kind !== 'DELIVERY')
-            entry.issues.push('OPENING_UNVERIFIED');
-          if (input.coverage.find((x) => x.currency === 'USD')?.status !== 'MATCH_DECLARED')
-            entry.issues.push('CASH_COVERAGE_UNVERIFIED');
-          verifyLink(
-            entry,
-            link,
-            instrumentId,
-            accountId,
-            fills.get(link.executionId),
-            bookings.get(link.cashEventId),
-          );
-          statements.delete(part.eventId);
-        }
-        events.push(entry);
+      for (const part of parts(t, refs))
+        record(part, t.id, recorded.find((s) => s.eventId === part.eventId)?.sourceRef ?? '');
+    }
+    for (const row of ledger.longOptionEvents ?? []) {
+      if (row.symbol !== symbol) continue;
+      if (row.source.accountId !== accountId)
+        throw fail('ACCOUNT_MISMATCH', '买入期权来源与所选账户不符。', 409);
+      if (position.openingCoverage && row.asOf <= position.openingCoverage.throughDate)
+        throw fail('LEDGER_RECORD_INVALID', '买入期权与期初已覆盖的现金流重叠。', 409);
+      const net = longOptionNet(row);
+      total += net;
+      const expiry = row.side === 'EXPIRE';
+      if (expiry && statements.has(row.source.eventId))
+        throw fail('LEDGER_RECORD_INVALID', '无价值到期不可关联成交或现金。', 409);
+      record(
+        {
+          kind: expiry ? 'LONG_EXPIRY' : row.side === 'BUY_OPEN' ? 'LONG_OPEN' : 'LONG_CLOSE',
+          side: expiry ? 'NONE' : row.side === 'BUY_OPEN' ? 'BUY' : 'SELL',
+          day: row.asOf,
+          units: 'CONTRACTS',
+          quantity: String(row.contracts),
+          netUsd: money(net),
+          contractRef: row.contractRef,
+          eventId: row.source.eventId,
+        },
+        row.source.eventId,
+        row.source.sourceRef,
+      );
+    }
+    function record(part: LedgerPart, tradeId: string, sourceRef: string): void {
+      if (sources.has(part.eventId))
+        throw fail('LEDGER_RECORD_INVALID', '同一账户的账本证据编号被重复使用。', 409);
+      sources.add(part.eventId);
+      const entry: EventComparison = {
+        ...part,
+        tradeId,
+        sourceRef,
+        symbol,
+        status: 'NOT_LINKED',
+        issues: [],
+        link: null,
+        bookedNet: null,
+        executionNet: null,
+      };
+      const link = statements.get(part.eventId);
+      if (link) {
+        if (audit.status !== 'DECLARED_NO_RECORDED_OVERLAP' && part.kind !== 'DELIVERY')
+          entry.issues.push('OPENING_UNVERIFIED');
+        if (input.coverage.find((x) => x.currency === 'USD')?.status !== 'MATCH_DECLARED')
+          entry.issues.push('CASH_COVERAGE_UNVERIFIED');
+        verifyLink(
+          entry,
+          link,
+          instrumentId,
+          accountId,
+          fills.get(link.executionId),
+          bookings.get(link.cashEventId),
+        );
+        statements.delete(part.eventId);
       }
+      events.push(entry);
     }
     openings.push({
       symbol,

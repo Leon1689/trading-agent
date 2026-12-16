@@ -1,0 +1,166 @@
+.stock-cost-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 1rem 0;
+}
+.stock-cost-panel > .section-heading h3 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+.stock-cost-card {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--surface, #fff);
+  color: var(--text, #19382e);
+  padding: 18px 20px;
+  border: 1px solid var(--line, #d6e1d6);
+  border-radius: 16px;
+  text-align: left;
+}
+.stock-cost-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.stock-cost-card header strong {
+  font-size: 1.18rem;
+  letter-spacing: 0.015em;
+}
+.stock-cost-card header span,
+.stock-cost-card p {
+  font-size: 0.84rem;
+  color: var(--muted, #5c7367);
+  line-height: 1.65;
+  margin: 4px 0;
+}
+.stock-cost-card header span:last-child {
+  margin-left: auto;
+}
+.stock-cost-card .unit-cost {
+  margin: 14px 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(134px, 100%), 1fr));
+}
+.stock-cost-card .unit-cost > div {
+  padding: 10px 12px;
+  background: var(--page, #f4f6f2);
+  border-radius: 10px;
+}
+.stock-cost-card .unit-cost > div:nth-child(2) {
+  background: #e1f2e5;
+  color: #16583b;
+}
+.stock-cost-card dt {
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.stock-cost-card dd {
+  font-size: clamp(1rem, 1.45vw, 1.3rem);
+  font-weight: 650;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  margin: 5px 0 0;
+}
+.stock-cost-card dd small {
+  font-weight: 400;
+  font-size: 0.7rem;
+  display: block;
+}
+.stock-cost-card .cash-details {
+  margin-top: 12px;
+  border-top: 1px solid var(--line, #d6e1d6);
+  padding-top: 12px;
+}
+.stock-cost-card summary {
+  font-size: 0.89rem;
+  cursor: pointer;
+  font-weight: 550;
+}
+.stock-cost-card .cash-details dl {
+  display: grid;
+  gap: 6px;
+}
+.stock-cost-card .cash-details dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  border-bottom: 1px dashed var(--line, #d6e1d6);
+  padding: 3px 0;
+}
+.stock-cost-card .cash-details dd {
+  margin: 0;
+  font-size: 0.93rem;
+}
+.stock-cost-card .stock-cost-warning {
+  color: var(--warning, #875000);
+}
+.stock-basis,
+.long-options {
+  margin: 16px 0;
+}
+.stock-basis fieldset,
+.long-options fieldset {
+  border: 0;
+  margin: 14px 0;
+  padding: 0;
+  min-width: 0;
+}
+.stock-basis form,
+.long-options form {
+  margin-block: 14px;
+}
+#stock-ledger {
+  scroll-margin-top: 5rem;
+}
+@media (max-width: 600px) {
+  .stock-cost-card {
+    padding: 14px;
+  }
+  .stock-cost-card .unit-cost {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stock-cost-card header span:last-child {
+    margin-left: 0;
+  }
+  .stock-cost-card .unit-cost > div {
+    padding: 10px 8px;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .stock-cost-card .unit-cost > div {
+    background: color-mix(in srgb, currentColor 6%, transparent);
+  }
+  .stock-cost-card .unit-cost > div:nth-child(2) {
+    color: var(--text, #195137);
+    background: rgba(94, 183, 127, 0.18);
+  }
+}
+
+.stock-cost-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-block: 8px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.stock-cost-link button {
+  font-size: 0.88rem;
+  margin-left: auto;
+}
+.cost-dialog .panel {
+  min-width: 0;
+}
+.cost-dialog .section-heading {
+  flex-wrap: wrap;
+}
+.cost-dialog h2 {
+  overflow-wrap: anywhere;
+}

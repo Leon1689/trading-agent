@@ -1,8 +1,20 @@
 # trading agent
 
-[简体中文](README.md) · [Architecture](docs/architecture.md) · [API catalog](docs/api-catalog.md) · [Cloud handoff and 16 remaining requirements](docs/cloud-handoff.md)
+[简体中文](README.md) · [Architecture](docs/architecture.md) · [API catalog](docs/api-catalog.md) · [Cloud handoff and 14 remaining requirements](docs/cloud-handoff.md)
 
 A personal trading assistant designed and maintained by Leon1689. React/Vite conversation, holdings and inbox features call a Hono API backed by typed application services, deterministic option/Wheel domains and scoped repositories. Models share ten trading task tools. Each external broker action requires authenticated human confirmation in the interface.
+
+## Ask a question
+
+Start with “Find Apple’s latest annual report and explain operating cash flow.” Follow up with “What has it disclosed since?” DeepSeek can call research tools and bring evidence back into the conversation. Suggestions fill a draft. Sending a message shares that turn and authorized context with the provider and may incur charges.
+
+After configuring the macOS Keychain item, run `npm run deepseek -- --keychain --open`. The research profile keeps an independent personal journal. The separate IBKR PAPER profile requires a verified, single simulated account. Order submission, modification and cancellation require individual human review. LIVE remains disabled.
+
+Review the opening holdings, option cash flows and account in Positions. The stock card calculates the adjusted basis locally. The model receives no private amounts from this display request. See the [guide](docs/deepseek-workbench.md) and [verification](docs/validation/conversational-research.md).
+
+**2026-12-16 · v232**. Of 114 requirements, 100 are verified, 12 await verification, and two are blocked. The original PAPER order still has no verified terminal state. No replacement was submitted.
+
+## Earlier releases
 
 2026-12-15, design v231. **98 of 114 verified, 16 pending.** The [IBKR PAPER order workbench](docs/validation/ibkr-paper-orders.md) separates order review from read-only access. Submission, price changes and cancellation each require personal confirmation. An inactive order remains available for readback. The desk flags conflicting time-in-force reports and blocks changes, cancellation and duplicate orders for the same contract and account. Three browser scenarios use an in-memory broker. An unmatched lookup after reconnect preserves the last receipt and pauses changes. The [read-only check](docs/validation/ibkr-paper-local.md) compares one saved order with the broker list and recent executions.
 

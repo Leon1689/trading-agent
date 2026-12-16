@@ -97,16 +97,17 @@ function selectCell(
   };
 }
 export async function readSecFilings(
-  transport: ReadOnlyTransport,
+  transport: Pick<ReadOnlyTransport, 'get'>,
   input: unknown,
   signal?: AbortSignal,
+  received?: { index: string; facts: string },
 ): Promise<ProviderEnvelope<SecPacket>> {
   const q = SecLookupSchema.parse(input);
   try {
     const index = SecIndexSchema.parse(
       await transport.get('sec', '/submissions/CIK' + q.cik + '.json', {}, {}, signal),
     );
-    const indexReceivedAt = new Date().toISOString();
+    const indexReceivedAt = received?.index ?? new Date().toISOString();
     if (index.cik !== q.cik || !index.tickers.includes(q.symbol))
       reject('ISSUER_MISMATCH', 'Ticker and CIK must match the same issuer.', 502);
     const recent = index.filings.recent;
@@ -147,7 +148,7 @@ export async function readSecFilings(
       const data = SecFactsSchema.parse(
         await transport.get('sec', '/api/xbrl/companyfacts/CIK' + q.cik + '.json', {}, {}, signal),
       );
-      factsReceivedAt = new Date().toISOString();
+      factsReceivedAt = received?.facts ?? new Date().toISOString();
       if (data.cik !== Number(q.cik))
         reject('ISSUER_MISMATCH', 'CIK differs between submissions and facts.', 502);
       for (const metric of filingMetrics)

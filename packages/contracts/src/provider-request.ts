@@ -1,3 +1,4 @@
+import { CompanyLookupSchema } from './company-brief.ts';
 import { z } from 'zod';
 import { accountIdSchema } from './accounts.ts';
 import { PolicyLookupSchema, DisclosureLookupSchema } from './public-events.ts';
@@ -81,6 +82,7 @@ export const ProviderRequestSchemas = {
     .refine(ordered),
   'market.profile': stock,
   'market.filings': SecLookupSchema,
+  'market.companyBrief': CompanyLookupSchema,
   'market.disclosures': DisclosureLookupSchema,
   'market.policy': PolicyLookupSchema,
   'market.alphaOptions': AlphaOptionsQuerySchema,

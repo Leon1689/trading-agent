@@ -1,9 +1,12 @@
+import { readIbkrOptions } from './ibkr-option-research.ts';
+import { readLatestFiling } from './sec-latest.ts';
 import { isIbkrPaperAccountId } from '../../contracts/src/account-id.ts';
 import { SessionAccountListSchema } from '../../contracts/src/account-activity.ts';
 import { createAlphaOptions } from './alpha-options.ts';
 import { createTaifexOptions } from './taifex-options.ts';
 import { createDailyStocks, dailyIndex, dailyTreasury } from './daily-market.ts';
 import { readDisclosures, readPolicy } from './public-events.ts';
+import { issuerDirectory } from './sec-directory.ts';
 import { readSecFilings } from './sec-filings.ts';
 import { ProviderRequestSchemas } from '../../contracts/src/provider-request.ts';
 import { matchesProviderResponse } from '../../contracts/src/provider-response.ts';
@@ -41,6 +44,12 @@ export interface ReadProviderCapability {
   credentialsValidated: false;
 }
 export interface ReadProviders {
+  secIssuer: ReturnType<typeof issuerDirectory>;
+  ibkrOptions(
+    accountId: string,
+    query: unknown,
+    signal?: AbortSignal,
+  ): ReturnType<typeof readIbkrOptions>;
   observeIbkrSession(
     accountId: string,
     expectedBase: string,
@@ -97,6 +106,12 @@ export function createProviders(
   const broker = createMultiBrokerRead(entries, ibkr.broker);
   const { predict } = createPredictionReadAdapter(settings, transport);
   return {
+    secIssuer: issuerDirectory(
+      transport,
+      settings.mode === 'live' && settings.sec?.enabled === true,
+    ),
+    ibkrOptions: (accountId, query, signal) =>
+      readIbkrOptions(transport, settings, accountId, query, signal),
     // Dedicated, non-dispatchable read. Do not expose other accounts or session identifiers.
     async observeIbkrSession(accountId, expectedBase, signal) {
       if (
@@ -156,7 +171,9 @@ export function createProviders(
                   ? 'twse'
                   : operation === 'market.policy'
                     ? 'federalreserve'
-                    : operation === 'market.filings' || operation === 'market.disclosures'
+                    : operation === 'market.filings' ||
+                        operation === 'market.companyBrief' ||
+                        operation === 'market.disclosures'
                       ? 'sec'
                       : operation.startsWith('broker.')
                         ? settings.moomoo || settings.webull || settings.rockflow
@@ -221,7 +238,9 @@ export function createProviders(
       if (name === 'market.policy' && settings.federalreserve?.enabled !== true)
         reject('UNCONFIGURED', 'Enable public policy releases in deployment settings.', 503);
       if (
-        (name === 'market.filings' || name === 'market.disclosures') &&
+        (name === 'market.filings' ||
+          name === 'market.companyBrief' ||
+          name === 'market.disclosures') &&
         settings.sec?.enabled !== true
       )
         reject('UNCONFIGURED', 'Enable public SEC filings in deployment settings.', 503);
@@ -239,15 +258,17 @@ export function createProviders(
                   ? readPolicy(transport, input, signal)
                   : name === 'market.disclosures'
                     ? readDisclosures(transport, input, signal)
-                    : name === 'market.filings'
-                      ? readSecFilings(transport, input, signal)
-                      : name.startsWith('broker.')
-                        ? broker(name, input, signal)
-                        : name.startsWith('predict.')
-                          ? predict(name, input, signal)
-                          : name === 'market.options'
-                            ? options(input, signal)
-                            : fmp(name, input, signal));
+                    : name === 'market.companyBrief'
+                      ? readLatestFiling(transport, input, signal)
+                      : name === 'market.filings'
+                        ? readSecFilings(transport, input, signal)
+                        : name.startsWith('broker.')
+                          ? broker(name, input, signal)
+                          : name.startsWith('predict.')
+                            ? predict(name, input, signal)
+                            : name === 'market.options'
+                              ? options(input, signal)
+                              : fmp(name, input, signal));
       if (signal?.aborted) reject('ABORTED', 'Provider request was cancelled', 499);
       if (!matchesProviderResponse(name, input, value))
         reject('UPSTREAM_SCHEMA', 'Read operation response does not match its contract', 502);

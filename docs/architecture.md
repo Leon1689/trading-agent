@@ -1,6 +1,18 @@
 # trading agent architecture
 
-2026-12-15 · design v231 · S275. The [design](agent-design.md) defines all 114 requirements. The [acceptance matrix](agent-requirements.json) records 98 verified requirements and 16 incomplete requirements. Dated sections below describe their respective versions.
+2026-12-16 · design v232 · S277 and S278. The [design](agent-design.md) covers 114 requirements. The [acceptance matrix](agent-requirements.json) records 100 verified, 12 implemented and 2 blocked. Dated sections describe their respective versions.
+
+## Conversational research and per-stock cost
+
+The separate DeepSeek workbench boots a local PI AgentSession with a credential held in memory. Chrome receives a local authenticated UI. The native macOS launcher only receives a loopback port for reopening. Opening the research app starts neither broker connections nor scheduled work. The PAPER profile binds the existing account-specific store, verifies one simulated identity and keeps transaction review in the human UI. The original CLI, native extensions and permission controls remain available.
+
+The conversation chooses among the ten existing trading tools. A company lookup resolves a ticker, checks the issuer against SEC submissions, and reads the exact filing period or disclosure index. A separate fixed IBKR read port runs through the persistent broker connection gate and checks identity before and after a query. Changing a grant discards the affected view.
+
+A stock card issues a separate human request for the current selection. Its local ledger projection never becomes a model tool result. A hypothetical scenario uses only supplied numbers. The optional long-option receipts extend the existing event store and share its version, correction, source and reconciliation rules.
+
+[Usage](deepseek-workbench.md) · [Evidence and limitations](validation/conversational-research.md)
+
+## Previous records
 
 S275 separates a missing list match from the last known receipt across reconnects. The order service retains prior fills and invalidates stale reviews. A new complete snapshot can restore a working state. The [one-shot reader](validation/ibkr-paper-local.md) opens private local history read-only, verifies one selected PAPER account across queries and creates no order server.
 

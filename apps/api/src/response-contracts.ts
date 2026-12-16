@@ -1,3 +1,8 @@
+import { StockCostReportSchema } from '../../../packages/contracts/src/stock-cost-report.ts';
+import {
+  StockBasisResultSchema,
+  StockBasisPreviewSchema,
+} from '../../../packages/contracts/src/stock-basis.ts';
 import {
   OrderStudyPageSchema,
   OrderStudyViewSchema,
@@ -82,6 +87,11 @@ import {
   LedgerOptionClosePreviewSchema,
   LedgerOptionCloseResultSchema,
 } from '../../../packages/contracts/src/ledger-option-close.ts';
+import {
+  LongOptionContextSchema,
+  LongOptionPreviewSchema,
+  LongOptionResultSchema,
+} from '../../../packages/contracts/src/long-options.ts';
 import {
   LedgerOptionOpenContextSchema,
   LedgerOptionOpenPreviewSchema,
@@ -209,8 +219,14 @@ export const responseContracts: ReadonlyMap<string, z.ZodType> = new Map<string,
   ['POST /api/human/broker-read/status', BrokerReadStatusSchema],
   ['POST /api/human/broker-read/connect', BrokerReadStatusSchema],
   ['POST /api/human/broker-read/disconnect', BrokerReadStatusSchema],
+  ['POST /api/human/stock-costs/preview', StockBasisPreviewSchema],
+  ['POST /api/human/stock-costs/save', StockBasisResultSchema],
+  ['POST /api/human/stock-costs/view', StockCostReportSchema],
+  ['POST /api/human/long-options/context', LongOptionContextSchema],
   ['POST /api/human/ledger-option-open/context', LedgerOptionOpenContextSchema],
+  ['POST /api/human/long-options/preview', LongOptionPreviewSchema],
   ['POST /api/human/ledger-option-open/preview', LedgerOptionOpenPreviewSchema],
+  ['POST /api/human/long-options/save', LongOptionResultSchema],
   ['POST /api/human/ledger-option-open/save', LedgerOptionOpenResultSchema],
   ['POST /api/human/ledger-option-close/context', LedgerOptionCloseContextSchema],
   ['POST /api/human/ledger-option-close/preview', LedgerOptionClosePreviewSchema],

@@ -1,3 +1,5 @@
+import { StockCostWorkspace } from '../../positions/StockCostWorkspace.tsx';
+import { readDisplayPreference } from '../../../shared/display-preferences.ts';
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { TaskResultSchema } from '../../../../../../packages/contracts/src/trading-tasks.ts';
 import type { SecurityReview as Report } from '../../../../../../packages/contracts/src/security-review.ts';
@@ -36,6 +38,14 @@ export function SecurityReview({ symbol }: { symbol: unknown }): ReactNode {
       >
         {open ? t('收起个股详情') : t('打开个股详情')}
       </button>
+      {open && nav.allowed && nav.costSelection && (
+        <StockCostWorkspace
+          client={nav.client}
+          {...nav.costSelection}
+          symbol={symbol}
+          hidden={readDisplayPreference('amountsHidden', false)}
+        />
+      )}
       {!nav.allowed ? (
         <p className="fine-print">{t('个股详情需要市场数据及确定性计算权限。')}</p>
       ) : (

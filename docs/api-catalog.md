@@ -1,5 +1,13 @@
 # 任务工具与兼容操作目录
 
+## 2026-12-16 · v232 · 对话选工具
+
+保留十个交易任务名。`research_market` 的 `companyBrief` 接收 `symbol`、可选 `cik` 及 `ANNUAL / QUARTERLY / LATEST / DISCLOSURES` 任一 `view`。`ibkrOptions` 另行调用，按月、方向和行权价定位合约。手动调用此查询时携带匹配的 `selection`。模型工具从宿主当前会话取得选择，不接受请求中的账户编号。`assess_position` 的 `showStockCost: true` 请求仅在本人页面显示股票成本。`costScenario` 做单独试算，互不混用。
+
+本人界面使用 `POST /api/human/stock-costs/view`、`preview` 或 `save` 读取成本和核对首次持仓。`POST /api/human/long-options/context`、`preview` 和 `save` 管理多头回单。每笔记录校验账户、账本及绑定版本和预览摘要。`POST /api/human/ledger-bindings` 确认这一版归属。模型工具不能提交这些请求。详情见[使用说明](deepseek-workbench.md)。
+
+## 既有任务与兼容入口
+
 2026-12-06，design v18。当前所有模型入口统一使用以下 **10个交易任务工具**；原生read/bash/edit/write等按独立配置另计并披露实际总数。模型没有确认/提交工具，审批只通过界面Human in the loop。
 
 `research_market`、`assess_position`、`suggest_cc_roll`、`suggest_csp`、`design_strategy`、`backtest_strategy`、`draft_order`、`reconcile_account`、`research_prediction`、`prepare_portfolio_brief`。
