@@ -9,9 +9,9 @@ const REQUIREMENT_GROUPS = [
   ['T', 7],
   ['A', 7],
   ['E', 6],
-  ['U', 6],
+  ['U', 8],
   ['W', 10],
-  ['G', 8],
+  ['G', 9],
   ['F', 70],
 ];
 
@@ -224,7 +224,7 @@ async function validateEvidence(root, value, field, item, addError) {
 
 /**
  * Inspect declarations and hashes without executing any manifest-provided command.
- * A complete report means all 114 declarations are VERIFIED and structurally valid.
+ * A complete report means all 117 declarations are VERIFIED and structurally valid.
  * Actual behavioral verification must be performed separately by the contributor.
  */
 export async function auditAgentDesign({ root = DEFAULT_ROOT, mode = 'complete' } = {}) {

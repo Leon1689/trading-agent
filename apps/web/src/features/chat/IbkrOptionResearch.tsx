@@ -42,6 +42,19 @@ export function IbkrOptionTable({ value }: { value: unknown }): ReactNode {
       <p>
         {t('可选月份')} · {q.months.join(' / ')}
       </p>
+      {q.rules && (
+        <details open>
+          <summary>
+            {t('券商报告的订单类型')} · {q.rules.conid} ·{' '}
+            {q.rules.side === 'BUY' ? t('买入方向') : t('卖出方向')}
+          </summary>
+          <p>{q.rules.types.join(' · ') || t('未报告')}</p>
+          <p>
+            {t('有效期（单独报告）')} · {q.rules.timeInForce.join(' · ') || t('未报告')}
+          </p>
+          <p>{t('未验证原生 OCO 或多腿能力，交易审批未开放。')}</p>
+        </details>
+      )}
       {q.query.month && (
         <details open={!q.query.strike}>
           <summary>
@@ -93,12 +106,21 @@ export function IbkrOptionTable({ value }: { value: unknown }): ReactNode {
                       <td>{c.gamma ?? '—'}</td>
                       <td>{c.theta ?? '—'}</td>
                       <td>{c.vega ?? '—'}</td>
-                      <td>{c.openInterestRaw ?? '—'}</td>
+                      <td>
+                        <span>{c.openInterestRaw ?? '—'}</span>
+                        <small className="ibkr-precision">
+                          {c.openInterestExact !== null
+                            ? t('精确张数')
+                            : c.openInterestRaw !== null
+                              ? t('供应商缩写 · 不用于精确筛选')
+                              : t('未报告可用张数')}
+                        </small>
+                      </td>
                       <td>{c.volume ?? '—'}</td>
                       <td>
                         {t(feeds[c.feed])} {c.availability ?? ''}
                         <br />
-                        {c.updatedAt ?? '—'}
+                        {t('IBKR 快照')} {c.updatedAt ?? '—'}
                         <br />
                         {t(filters[c.filter])}
                       </td>
@@ -108,6 +130,12 @@ export function IbkrOptionTable({ value }: { value: unknown }): ReactNode {
               </table>
             </div>
           )}
+          <p>
+            {t('独立字段时点未知')}
+            {q.contracts.some((row) =>
+              ['FROZEN', 'DELAYED', 'DELAYED_FROZEN'].includes(row.feed),
+            ) && <> · {t('冻结或延迟报价不作为实时筛选依据。')}</>}
+          </p>
           <details>
             <summary>{t('查看 IBKR 字段、单位和时点')}</summary>
             <p>
@@ -174,7 +202,7 @@ export function IbkrOptionWorkbench({
     setError(null);
     try {
       const fields: Record<string, unknown> = { symbol: raw('optionTicker') };
-      for (const key of ['month', 'right', 'strike', 'expiration'])
+      for (const key of ['month', 'right', 'strike', 'expiration', 'rulesSide'])
         if (raw('option-' + key)) fields[key] = raw('option-' + key);
       for (const key of [
         'limit',
@@ -187,6 +215,12 @@ export function IbkrOptionWorkbench({
         const x = raw('option-' + key);
         if (x) fields[key] = /^\d+(?:\.\d+)?$/.test(x) ? Number(x) : x;
       }
+      if (
+        fields.rulesSide &&
+        (fields.month || fields.right || fields.strike || fields.expiration) &&
+        !(fields.month && fields.right && fields.strike && fields.expiration)
+      )
+        throw new UiInputError('查询期权订单类型还需指定合约月份、到期日、方向和行权价。');
       const parsed = IbkrOptionQuerySchema.safeParse(fields);
       if (!parsed.success)
         throw new UiInputError(
@@ -225,6 +259,14 @@ export function IbkrOptionWorkbench({
               <label>
                 {t('股票代码')}
                 <input required name="optionTicker" placeholder="AAPL" maxLength={24} />
+              </label>
+              <label>
+                {t('合约订单类型（可选）')}
+                <select name="option-rulesSide" defaultValue="">
+                  <option value="">{t('不查订单类型')}</option>
+                  <option value="BUY">{t('买入方向')}</option>
+                  <option value="SELL">{t('卖出方向')}</option>
+                </select>
               </label>
               <label>
                 {t('合约月份')}

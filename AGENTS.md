@@ -18,6 +18,6 @@
 
 ## 开发需求与持续验收（2026-12-06）
 
-每次开发、修复、重构或验收任务必须先读取 [agent.md](agent.md)、[agent设计](docs/agent-design.md) 和 [114项验收矩阵](docs/agent-requirements.json)，开始与收尾运行 `npm run check:design`，逐项核对全部要求。局部完成后继续推进授权范围内的缺项；只有实际验收全部通过且 `npm run check:complete` 返回0，才可宣布整体改造完成。该检查只核验声明和证据完整性，不能替代行为测试；未知、缺凭据和未联调项必须如实保留。
+每次开发、修复、重构或验收任务必须先读取 [agent.md](agent.md)、[agent设计](docs/agent-design.md) 和 [117项验收矩阵](docs/agent-requirements.json)，开始与收尾运行 `npm run check:design`，逐项核对全部要求。局部完成后继续推进授权范围内的缺项；只有实际验收全部通过且 `npm run check:complete` 返回0，才可宣布整体改造完成。该检查只核验声明和证据完整性，不能替代行为测试；未知、缺凭据和未联调项必须如实保留。
 
 目标迁移使用 TypeScript + Hono + zod、React + Vite、单向依赖和约10个任务工具，保留原生能力、既有数据及独立权限。订单确认仅由人在界面点击【Human in the loop】，不得提供模型确认/提交工具或通过Shell/网络/后台任务绕过审批。当前运行实现与目标设计分开陈述，不将文档或检查器交付写成应用重写完成。

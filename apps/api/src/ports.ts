@@ -602,7 +602,14 @@ export interface LedgerDeliveryApiPort {
     context: HumanRequestContext,
   ): ApiResult;
 }
+import type { PhoneAlertPort } from '../../../packages/application/src/phone-alerts.ts';
+export type { PhoneAlertPort };
 export interface TradingApiPorts {
+  readonly phoneAlerts?: PhoneAlertPort;
+  readonly phone?: Pick<
+    import('../../../packages/application/src/private-mobile.ts').PrivateMobileService,
+    'admin' | 'approve' | 'revoke'
+  >;
   readonly wheelRolls?: WheelRollApiPort;
   readonly requestAudit?: {
     run(info: HttpRequestDiagnostics, action: () => Promise<void>): Promise<void>;

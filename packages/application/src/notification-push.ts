@@ -1,3 +1,4 @@
+import { AppleSendSchema, type AppleSend } from '../../contracts/src/phone-push.ts';
 import { TradingError } from '../../domain/src/trading-error.ts';
 import {
   PushOutcomeSchema,
@@ -101,7 +102,7 @@ export class NotificationPushService {
     return { status: 'READY', permit: { ...draft, proof: p.issue(draft, human.humanSessionId) } };
   }
 
-  private available(item: PushSend, human: PushHuman): boolean {
+  private available(item: PushSend | AppleSend, human: PushHuman): boolean {
     const left = Date.parse(item.expiresAt) - this.ports.now();
     if (
       human.signal.aborted ||
@@ -119,9 +120,12 @@ export class NotificationPushService {
     );
   }
 
-  async deliver(input: PushSend, human: PushHuman): Promise<PushResult> {
+  async deliver(input: PushSend | AppleSend, human: PushHuman): Promise<PushResult> {
     authorize(human);
-    const parsed = PushSendSchema.safeParse(input);
+    const parsed =
+      this.ports.channel().provider === 'APPLE_WEB_PUSH'
+        ? AppleSendSchema.safeParse(input)
+        : PushSendSchema.safeParse(input);
     if (!parsed.success) stale();
     const item = parsed.data;
     const p = this.ports;

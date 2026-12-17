@@ -1,3 +1,4 @@
+import { appleAlert } from '../../../../../packages/contracts/src/phone-push.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -39,7 +40,7 @@ export function usePushChannel(client: ApiClient): PushAvailability {
 const channelCopy: Record<PushAvailability, MessageKey> = {
   CHECKING: '正在核对本机远端推送配置…',
   UNAVAILABLE: '无法读取远端推送配置。请稍后刷新，未自动发送。',
-  OFF: '远端推送未配置。仅本地收件箱与主动启用的桌面提醒可用。',
+  OFF: 'Pushover 未配置，可另行配对 iPhone 提醒。',
   MISSING_CREDENTIALS: 'Pushover 凭据缺失或格式不符，无法发送。请核对本机独立配置。',
   CONFIGURED: 'Pushover 已配置，将在发送前核对接收端。可在未读通知下逐条确认发送通用提示。',
 };
@@ -87,7 +88,9 @@ export function RemoteNotification({
   client,
   notice,
   ready,
+  apple = false,
 }: {
+  apple?: boolean;
   client: ApiClient;
   notice: PushNotice;
   ready: boolean;
@@ -145,8 +148,13 @@ export function RemoteNotification({
       let value: PushReview;
       if (send && permit) {
         const result = await client.write(
-          '/api/human/notification-push/send',
-          { ...permit, consent: 'SEND_ONE_GENERIC_NOTICE_TO_PERSONAL_PUSHOVER' },
+          apple ? '/api/human/iphone-alerts/send' : '/api/human/notification-push/send',
+          {
+            ...permit,
+            consent: apple
+              ? 'SEND_ONE_GENERIC_NOTICE_TO_MY_IPHONE'
+              : 'SEND_ONE_GENERIC_NOTICE_TO_PERSONAL_PUSHOVER',
+          },
           PushResultSchema,
           'POST',
           controller.signal,
@@ -156,7 +164,7 @@ export function RemoteNotification({
         value = { status: 'RECORDED', result };
       } else {
         value = await client.write(
-          '/api/human/notification-push/preview',
+          apple ? '/api/human/iphone-alerts/preview' : '/api/human/notification-push/preview',
           notice,
           PushReviewSchema,
           'POST',
@@ -192,7 +200,11 @@ export function RemoteNotification({
     <div className="remote-notice">
       {!busy && review?.status !== 'READY' && (
         <button type="button" onClick={() => void inspect(false)}>
-          {ready && !review && !uncertain ? t('核对远端投递') : t('查看投递记录')}
+          {ready && !review && !uncertain
+            ? apple
+              ? t('核对 iPhone 提醒')
+              : t('核对远端投递')
+            : t('查看投递记录')}
         </button>
       )}
       {busy && (
@@ -203,12 +215,16 @@ export function RemoteNotification({
       {review && review.status !== 'READY' && <RemotePushStatus review={review} />}
       {review?.status === 'READY' && (
         <div className="push-review">
-          <h4>{t('向 Pushover 发送一条通用提示')}</h4>
-          <blockquote lang="en">{pushMessage}</blockquote>
+          <h4>
+            {apple ? t('向已配对的 iPhone 发送一条通用提示') : t('向 Pushover 发送一条通用提示')}
+          </h4>
+          <blockquote lang={apple ? 'zh-CN' : 'en'}>{apple ? appleAlert : pushMessage}</blockquote>
           <p>
-            {t(
-              '将先联系 Pushover 核对接收端，再向所配置用户的所有活跃设备投递。仅限本人的用户密钥，请勿配置群组。',
-            )}
+            {apple
+              ? t('将通过 Apple Web Push 向本次配对的手机投递。受理后仍需你核对是否收到。')
+              : t(
+                  '将先联系 Pushover 核对接收端，再向所配置用户的所有活跃设备投递。仅限本人的用户密钥，请勿配置群组。',
+                )}
           </p>
           <p>
             {t(

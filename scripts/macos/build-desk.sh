@@ -7,7 +7,7 @@ dest="$1"
 runtime="$(command -v node)"
 [[ "$runtime" = /* && -x "$runtime" && -f "$root/apps/web/dist/index.html" ]] || { echo "Run npm ci and npm run build:web first."; exit 1; }
 mkdir -p "$dest"
-for label in 'trading agent' 'trading agent PAPER'; do
+for label in 'trading agent' 'trading agent PAPER' 'trading agent 通知测试'; do
   [[ ! -e "$dest/$label.app" && ! -L "$dest/$label.app" ]] || { echo "Choose a fresh output directory."; exit 1; }
 done
 stage="$(mktemp -d "$dest/.launcher.XXXXXXXX")"
@@ -37,10 +37,15 @@ function make_trading_app {
   /usr/bin/plutil -insert TradingNode -string "$runtime" "$info"
   /usr/bin/plutil -insert TradingRoot -string "$root" "$info"
   /usr/bin/plutil -insert TradingPaper -bool "$paper" "$info"
+  if [[ "$kind" = "alerts" ]]; then
+    /usr/bin/plutil -insert TradingAlertDemo -bool YES "$info"
+  fi
   /usr/bin/codesign --force --sign - "$stage/$label.app"
   /usr/bin/codesign --verify --strict "$stage/$label.app"
 }
 make_trading_app "trading agent" research NO
 make_trading_app "trading agent PAPER" paper YES
+make_trading_app "trading agent 通知测试" alerts NO
+mv "$stage/trading agent 通知测试.app" "$dest/"
 mv "$stage/trading agent.app" "$dest/"
 mv "$stage/trading agent PAPER.app" "$dest/"

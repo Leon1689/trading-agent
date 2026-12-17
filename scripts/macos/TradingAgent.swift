@@ -11,10 +11,11 @@ final class Desk: NSObject, NSApplicationDelegate {
     private let status = NSTextField(wrappingLabelWithString: "正在启动本机研究工作台…")
     private var window: NSWindow!
     private let reopen = NSButton(title: "在 Chrome 中打开", target: nil, action: nil)
+    private let alerts = Bundle.main.object(forInfoDictionaryKey: "TradingAlertDemo") as? Bool == true
     private let paper = Bundle.main.object(forInfoDictionaryKey: "TradingPaper") as? Bool == true
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let title = paper ? "trading agent · IBKR PAPER" : "trading agent"
+        let title = alerts ? "trading agent · 通知测试" : paper ? "trading agent · IBKR PAPER" : "trading agent"
         let bar = NSMenu()
         let item = NSMenuItem()
         bar.addItem(item)
@@ -27,7 +28,7 @@ final class Desk: NSObject, NSApplicationDelegate {
                           styleMask:[.titled,.closable,.miniaturizable],backing:.buffered,defer:false)
         window.title = title
         window.isReleasedWhenClosed = false
-        let heading = NSTextField(labelWithString:"DeepSeek Flash")
+        let heading = NSTextField(labelWithString:alerts ? "iPhone · 单条演示通知" : "DeepSeek Flash")
         heading.font = .systemFont(ofSize:22,weight:.semibold)
         heading.frame = NSRect(x:24,y:142,width:360,height:33)
         status.frame = NSRect(x:24,y:67,width:372,height:67)
@@ -51,7 +52,7 @@ final class Desk: NSObject, NSApplicationDelegate {
         }
         child.currentDirectoryURL = URL(fileURLWithPath:folder,isDirectory:true)
         child.executableURL = URL(fileURLWithPath:node)
-        child.arguments = ["scripts/deepseek-workbench.mjs","--keychain","--open"] + (paper ? ["--paper"]:[])
+        child.arguments = alerts ? ["scripts/phone-alert-demo.mjs","--open"] : ["scripts/deepseek-workbench.mjs","--keychain","--open"] + (paper ? ["--paper"]:[])
         var env = ["HOME":home.path,"LANG":"zh_CN.UTF-8","PATH":"/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"]
         let cert = home.appendingPathComponent("Applications/IBKR Client Portal Gateway/root/local-ibkr-2026.pem")
         if paper && FileManager.default.fileExists(atPath:cert.path) { env["NODE_EXTRA_CA_CERTS"]=cert.path }
@@ -69,7 +70,7 @@ final class Desk: NSObject, NSApplicationDelegate {
                 guard let self=self, self.child.isRunning else {return}
                 self.address=address
                 self.reopen.isEnabled=true
-                self.status.stringValue=self.paper ?
+                self.status.stringValue=self.alerts ? "隔离收件箱已打开。只含演示文字。需要你配对并亲自确认才会发送，1 小时后自动结束。" : self.paper ?
                   "PAPER 工作台正在运行。提交、改单和撤单均需在界面逐次确认。退出会停止本机服务。" :
                   "工作台正在运行。提问时才调用模型。此入口未连接券商。关闭窗口后，点击 Dock 图标可以重新打开。"
                 self.window.orderOut(nil)

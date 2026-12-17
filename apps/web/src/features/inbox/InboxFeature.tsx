@@ -1,3 +1,5 @@
+import { PhoneAlerts } from './PhoneAlerts.tsx';
+import { PhoneAccess } from './PhoneAccess.tsx';
 import { usePushChannel } from './RemoteNotification.tsx';
 import { reviewsForClient } from './challenge-session.ts';
 import { WheelRolls } from './WheelRolls.tsx';
@@ -33,6 +35,7 @@ export function InboxFeature({
 }): ReactNode {
   const t = useI18n();
   const push = usePushChannel(client);
+  const [apple, setApple] = useState(false);
   const reviews = reviewsForClient(client);
   const [data, setData] = useState<z.infer<typeof InboxSchema> | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -107,6 +110,12 @@ export function InboxFeature({
       </header>
       <ErrorNotice error={error} />
       <NotificationDelivery control={delivery} push={push} />
+      <PhoneAlerts client={client} change={setApple} />
+      <PhoneAccess
+        client={client}
+        accountId={accountId ?? ''}
+        selectionRevision={selectionRevision ?? 0}
+      />
       <p className="fine-print">
         {t('刷新会清除界面内的确认卡，必须重新核对。后台提醒永不直接提交新订单。')}
       </p>
@@ -187,6 +196,7 @@ export function InboxFeature({
         />
       ))}
       <NotificationCenter
+        apple={apple}
         key={`notices-${epoch}`}
         client={client}
         highlightId={highlightId}

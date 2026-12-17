@@ -1,5 +1,9 @@
 # Workbench guide
 
+## Local and mobile entry points
+
+Run `npm run hub -- --check` and `npm run hub` after installing locked dependencies. Start with a local journal or opt into a separate research profile using [the Hub guide](local-hub.md). On a phone, use the microphone once to enter the final transcript directly in your question. Choose the bell to pair an alert. A [private connection](private-mobile.md) is required to send a question to your own model or see position costs. Order confirmations remain on the desktop.
+
 ## Conversational research
 
 After the local macOS Keychain setup, `npm run deepseek -- --keychain --open` opens the research profile in Chrome. Ask for a filing or disclosure and follow up in the same conversation. Inspect the sources below each answer. The separate PAPER launcher requires an authenticated simulator. Use Positions to review a stock basis and the account before recording new option receipts. See [DeepSeek and local costs](deepseek-workbench.md) for the full setup, scope and examples.

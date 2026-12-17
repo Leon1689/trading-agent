@@ -1,4 +1,4 @@
-export type DictationPhase = 'IDLE' | 'STARTING' | 'LISTENING' | 'STOPPING' | 'REVIEW' | 'ERROR';
+export type DictationPhase = 'IDLE' | 'STARTING' | 'LISTENING' | 'STOPPING' | 'FINAL' | 'ERROR';
 export interface DictationState {
   phase: DictationPhase;
   text: string;
@@ -37,7 +37,7 @@ const errors: Readonly<Record<string, string>> = {
   network: '语音服务连接失败；浏览器识别可能需要网络。',
   'language-not-supported': '当前语音服务不支持所选语言。',
 };
-/** Recognition returns reviewable text only. This module has no API client or submission capability. */
+/** Single-utterance recognition only returns text. This module has no API client or submission capability. */
 export function createDictation(
   factory: () => RecognitionSession,
   publish: (state: DictationState) => void,
@@ -47,6 +47,7 @@ export function createDictation(
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopTimer: ReturnType<typeof setTimeout> | undefined;
+  let finalTimer: ReturnType<typeof setTimeout> | undefined;
   const emit = (next: DictationState): void => {
     state = next;
     if (!disposed) publish({ ...state });
@@ -54,6 +55,7 @@ export function createDictation(
   function release(abort: boolean): void {
     clearTimeout(timer);
     clearTimeout(stopTimer);
+    clearTimeout(finalTimer);
     const old = session;
     session = null;
     if (!old) return;
@@ -75,6 +77,7 @@ export function createDictation(
   }
   function stop(): void {
     if (!session || !['STARTING', 'LISTENING'].includes(state.phase)) return;
+    clearTimeout(finalTimer);
     const current = session;
     const message = '语音服务未能停止；本次录音已取消。';
     emit({ ...state, phase: 'STOPPING' });
@@ -101,7 +104,7 @@ export function createDictation(
         const current = factory();
         session = current;
         current.lang = language;
-        current.continuous = true;
+        current.continuous = false;
         current.interimResults = true;
         current.maxAlternatives = 1;
         const valid = (): boolean => session === current && !disposed;
@@ -138,6 +141,16 @@ export function createDictation(
             (result.isFinal ? final : interim).push(text);
           }
           emit({ ...state, text: final.join(' ').trim(), interim: interim.join(' ').trim() });
+          // A few engines deliver final text without firing end. Only a completed
+          // utterance can finish here. Interim and cancelled speech never enter the field.
+          clearTimeout(finalTimer);
+          if (state.text && !state.interim && state.phase !== 'STOPPING') {
+            finalTimer = setTimeout(() => {
+              if (!valid()) return;
+              release(true);
+              emit({ ...state, phase: 'FINAL', interim: '' });
+            }, 1200);
+          }
         };
         current.onerror = (event) => {
           if (!valid()) return;
@@ -154,7 +167,7 @@ export function createDictation(
             return;
           }
           release(false);
-          emit({ ...state, phase: 'REVIEW', interim: '' });
+          emit({ ...state, phase: 'FINAL', interim: '' });
         };
         timer = setTimeout(() => {
           if (!valid()) return;
@@ -165,9 +178,9 @@ export function createDictation(
           release(true);
           emit({
             ...state,
-            phase: 'REVIEW',
+            phase: 'FINAL',
             interim: '',
-            error: '已达到60秒录入上限；请核对已识别文字。',
+            error: '已达到60秒录入上限。',
           });
         }, 60000);
         current.start();
@@ -188,8 +201,8 @@ export function createDictation(
 }
 export function appendDictation(draft: string, transcript: string): string {
   const text = transcript.trim();
-  if (!text) throw new Error('请先核对识别文字。');
+  if (!text) throw new Error('未识别到语音，请重新开始或使用键盘。');
   const combined = draft ? `${draft}\n${text}` : text;
-  if (combined.length > 20000) throw new Error('合并后超过20000字符，请先缩短草稿。');
+  if (combined.length > 20000) throw new Error('超过20000字符，请缩短问题。');
   return combined;
 }

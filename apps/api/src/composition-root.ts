@@ -35,6 +35,7 @@ import { createConversationStrategies } from '../../../packages/application/src/
 import { SqliteTradingLibraryRepository } from '../../../packages/infrastructure/src/trading-library-adapters.ts';
 import { readPdfText } from '../../../packages/permissions/src/pdf-text-reader.ts';
 import { createStrategyArenaAdapter } from '../../../packages/infrastructure/src/strategy-arena-adapters.ts';
+import { createApplePush } from '../../../packages/infrastructure/src/phone-push.ts';
 import { createNotificationPushAdapter } from '../../../packages/infrastructure/src/notification-push.ts';
 import { createNotificationRetentionAdapter } from '../../../packages/infrastructure/src/notification-retention-adapters.ts';
 import { compareStatements } from '../../../packages/application/src/statement-comparison.ts';
@@ -983,7 +984,7 @@ function bindInboxPorts(
   >,
 ): Pick<
   TradingApiPorts,
-  'notificationPush' | 'notificationRetention' | 'inbox' | 'reconciliation'
+  'phoneAlerts' | 'notificationPush' | 'notificationRetention' | 'inbox' | 'reconciliation'
 > {
   const push = createNotificationPushAdapter(
     dependencies.store,
@@ -1030,6 +1031,7 @@ function bindInboxPorts(
         });
       },
     },
+    phoneAlerts: createApplePush(dependencies.store, dependencies.now),
     notificationPush: {
       channel: (context) => push.channel(context),
       preview: (input, context) => push.preview(input, context),

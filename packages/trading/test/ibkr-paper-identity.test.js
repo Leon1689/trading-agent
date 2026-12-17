@@ -188,6 +188,7 @@ test('IBKR: status-only chat lookup preserves the entire account token and rejec
 function fixture(
   sessionResponse = () => session,
   portfolio = [{ id: accountId, currency: 'USD' }],
+  orderSample,
 ) {
   const calls = [];
   let sessions = 0;
@@ -200,6 +201,9 @@ function fixture(
       const value = sessionResponse(++sessions);
       return value instanceof Response ? value : Response.json(value);
     }
+    if (orderSample && path === '/iserver/account/orders') return Response.json(orderSample(url));
+    if (orderSample && path === '/iserver/account/trades')
+      assert.equal(url.searchParams.get('days'), '7');
     const records = {
       '/portfolio/accounts': portfolio,
       ['/portfolio/' + accountId + '/summary']: {
@@ -399,4 +403,40 @@ test('IBKR stock info accepts a null multiplier but a null option multiplier nev
     PaperInstrumentSchema.safeParse({ ...record, instrument_type: 'OPT', multiplier: '100' })
       .success,
   );
+});
+
+test('IBKR: an empty non-snapshot receives one non-clearing recheck, unresolved coverage stays explicit', async () => {
+  for (const reported of [true, false]) {
+    const seen = [];
+    const f = fixture(undefined, undefined, (url) => {
+      seen.push(url.searchParams.get('force'));
+      return { orders: [], snapshot: seen.length === 2 && reported };
+    });
+    const result = await f.provider.request('broker.snapshot', { accountId });
+    const view = accountActivity(
+      { ...result, accountId, immutable: true, id: 'sample-recheck', revision: 1 },
+      { accountId, selectionRevision: 1, allowedScopes: ['broker', 'portfolio'] },
+      { configuredIBKR: true, executionPolicy: 'READ_ONLY' },
+      Date.now(),
+    );
+    assert.deepEqual(seen, [null, 'false']);
+    assert.equal(view.warnings.includes('orders_not_confirmed_as_snapshot'), !reported);
+    assert.equal(f.calls.filter((x) => x.path === '/iserver/account/trades').length, 1);
+    assert.ok(f.calls.every((x) => x.method === 'GET'));
+    assert.equal(f.calls.at(-1).path, endpoint);
+  }
+});
+test('IBKR: a nonempty partial order and a confirmed empty snapshot are never replaced by a second read', async () => {
+  for (const report of [
+    { orders: [], snapshot: true },
+    { orders: [{ account: accountId, orderId: '456', conid: 1001, side: 'BUY' }], snapshot: false },
+  ]) {
+    let count = 0;
+    const f = fixture(undefined, undefined, () => {
+      count++;
+      return report;
+    });
+    await f.provider.request('broker.snapshot', { accountId });
+    assert.equal(count, 1);
+  }
 });

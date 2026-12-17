@@ -289,7 +289,7 @@
       }
     ]
   },
-  "asOf": "2026-12-16",
+  "asOf": "2026-12-17",
   "scope": "PERSONAL_INVESTMENT_ASSISTANT",
   "fullParity": false,
   "inventoryCompleteFor": "70 required capabilities recorded in the personal knowledge base; not undisclosed vendor internals",
@@ -943,14 +943,22 @@
         "packages/application/src/tasks/market-research.ts",
         "packages/application/src/tasks/backtest.ts",
         "apps/web/src/features/positions/StockCostPanel.tsx",
-        "packages/application/src/stock-cost-report.ts"
+        "packages/application/src/stock-cost-report.ts",
+        "apps/web/src/features/positions/StockCostCard.tsx",
+        "apps/web/src/features/chat/research/SecurityCard.tsx",
+        "apps/web/src/features/chat/research/security-chart-data.ts",
+        "apps/web/src/features/chat/ReplyText.tsx",
+        "apps/web/src/features/chat/FilingReply.tsx",
+        "apps/web/src/features/positions/StockCostWorkspace.tsx"
       ],
       "validationPaths": [
         "docs/validation/research-charts.md",
         "apps/web/test/security-charts.test.js",
         "apps/web/test/strategy-workflow-render.test.js",
         "docs/validation/conversational-research.md",
-        "apps/api/test/stock-costs.test.js"
+        "apps/api/test/stock-costs.test.js",
+        "docs/validation/security-task-charts.md",
+        "scripts/conversation.smoke.mjs"
       ],
       "limits": "价格/财务/回测同范围图表、指标切换、日期缩放、分页表、CSV及移动端通过；完整证券卡联动/全部历史数据口径继续。 S047：实际任务结果接入持久对话卡，回读/范围撤销/JSON导出通过，729回归；历史卡片浏览和其余验收缺项继续。 S278 个股卡保留券商快照的原值和单位，另呈现个人名义与实际成本。股数不一致会提示。",
       "trace": {
@@ -972,7 +980,7 @@
             "symbol": "EquityCurve"
           },
           {
-            "path": "apps/web/src/features/positions/StockCostPanel.tsx",
+            "path": "apps/web/src/features/positions/StockCostCard.tsx",
             "symbol": "StockCostCard"
           }
         ],
@@ -1661,7 +1669,14 @@
         "apps/web/src/shared/ui.tsx",
         "apps/api/src/http.ts",
         "apps/web/src/features/positions/StockCostPanel.tsx",
-        "packages/application/src/stock-cost-report.ts"
+        "packages/application/src/stock-cost-report.ts",
+        "packages/domain/src/holdings-contribution.ts",
+        "apps/web/src/features/positions/ConsolidatedHoldings.tsx",
+        "apps/web/src/features/positions/PortfolioBriefResult.tsx",
+        "apps/web/src/features/positions/PortfolioConcentration.tsx",
+        "apps/web/src/features/positions/consolidation-input.ts",
+        "apps/web/src/features/positions/StockCostWorkspace.tsx",
+        "apps/web/src/features/positions/StockCostCard.tsx"
       ],
       "validationPaths": [
         "packages/trading/test/daily-schedule.test.js",
@@ -1676,7 +1691,12 @@
         "apps/web/test/language-holdings-brief.test.js",
         "docs/validation/daily-contribution-evidence.md",
         "docs/validation/conversational-research.md",
-        "apps/api/test/stock-costs.test.js"
+        "apps/api/test/stock-costs.test.js",
+        "packages/trading/test/holdings-contribution.test.js",
+        "apps/api/test/holdings-contribution.test.js",
+        "docs/validation/holdings-contributions.md",
+        "docs/validation/holdings-brief-languages.md",
+        "scripts/conversation.smoke.mjs"
       ],
       "limits": "S116：每日时间/时区、DST/重启合并、固定快照简报和收件箱阅读、当前账户授权完成；24专项和1218全量本地测试通过。逐持仓日收益归因未取得可靠统计区间/来源，明确UNAVAILABLE；浏览器和真实来源验收仍未完成。 S233 显式日程、固定来源、分币种单日贡献、现金与逐笔成交核对、事件和待办已在合成账户验收。未提供完整同刻来源时保留未核对状态。外部订阅与真实账户另验。 S278 持仓简报增加按股票重算的个人实际成本卡。数据来自当前已确认账本和可选固定快照。",
       "trace": {
@@ -1917,7 +1937,14 @@
         "packages/contracts/src/account-id.ts",
         "packages/contracts/src/provider-settings.ts",
         "packages/infrastructure/src/ibkr-paper-gateway.ts",
-        "packages/infrastructure/src/ibkr-order-readback.ts"
+        "packages/infrastructure/src/ibkr-order-readback.ts",
+        "scripts/ibkr-paper-read.mjs",
+        "packages/domain/src/order-monitor.ts",
+        "packages/contracts/src/orders.ts",
+        "packages/contracts/src/ibkr-paper.ts",
+        "packages/application/src/order-answer.ts",
+        "scripts/ibkr-paper-recheck.mjs",
+        "packages/infrastructure/src/ibkr-paper-detail.ts"
       ],
       "validationPaths": [
         "packages/trading/test/accounts-boundary.test.js",
@@ -1935,9 +1962,15 @@
         "packages/trading/test/ibkr-paper-identity.test.js",
         "packages/trading/test/ibkr-paper-boundary.test.js",
         "packages/trading/test/ibkr-order-readback.test.js",
-        "docs/validation/conversational-research.md"
+        "docs/validation/conversational-research.md",
+        "scripts/ibkr-paper-read.test.mjs",
+        "docs/validation/ibkr-paper-local.md",
+        "docs/validation/ibkr-paper-orders.md",
+        "packages/trading/test/order-answer.test.js",
+        "scripts/ibkr-paper-orders.smoke.mjs",
+        "docs/validation/mobile-hub.md"
       ],
-      "limits": "统一账户白名单/只读快照/来源与缺失cash兼容；真实账户未配置。 S051：只读IBKR/预测/门面迁TS，身份与异常负例通过；预测深度JSON已返回但卡片未展示，真实外部未验收。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S265 按本账户判断委托和成交是否被截断，保留净值精度。固定快照与会话环境冲突时显示未知。仍需逐账户核账。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。 S274 单笔查询保留未激活原单的实报数量。详情不符、不可用或未启用时不推测原因。成交与结算仍需外部证据。 S275 重连后独立核对唯一模拟账户、原单和可见成交。空列表保留未知，单笔复查缺失不构成委托终态。 S277 唯一 PAPER 账户复查现金、购买力和空列表。原单与近期成交未匹配，单笔详情不可用。仍需非空交易、来源时间和成交证据。",
+      "limits": "统一账户白名单/只读快照/来源与缺失cash兼容；真实账户未配置。 S051：只读IBKR/预测/门面迁TS，身份与异常负例通过；预测深度JSON已返回但卡片未展示，真实外部未验收。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S265 按本账户判断委托和成交是否被截断，保留净值精度。固定快照与会话环境冲突时显示未知。仍需逐账户核账。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。 S274 单笔查询保留未激活原单的实报数量。详情不符、不可用或未启用时不推测原因。成交与结算仍需外部证据。 S275 重连后独立核对唯一模拟账户、原单和可见成交。空列表保留未知，单笔复查缺失不构成委托终态。 S277 唯一 PAPER 账户复查现金、购买力和空列表。原单与近期成交未匹配，单笔详情不可用。仍需非空交易、来源时间和成交证据。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 只读快照对空且未确认的委托列表再读取一次。UI 和 CLI 分别保留未归属、未知快照及上限。合成检查通过。仍待可核对的真实非空成交、持仓和跨重连一致性。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。",
       "trace": {
         "sourceEvidence": [
           "H",
@@ -2497,7 +2530,16 @@
         "packages/contracts/src/alpha-source.ts",
         "packages/infrastructure/src/alpha-options.ts",
         "apps/web/src/features/chat/IbkrOptionResearch.tsx",
-        "packages/application/src/ibkr-option-research.ts"
+        "packages/application/src/ibkr-option-research.ts",
+        "apps/web/src/features/chat/CspCashCoverage.tsx",
+        "apps/web/src/features/chat/research/ResearchDataViews.tsx",
+        "apps/web/src/features/chat/option-research-input.ts",
+        "apps/web/src/shared/messages.ts",
+        "packages/contracts/src/ibkr-option-research.ts",
+        "packages/infrastructure/src/ibkr-option-research.ts",
+        "packages/infrastructure/src/ibkr-option-fields.ts",
+        "packages/infrastructure/src/broker-read-connection-adapter.ts",
+        "apps/api/src/routes/tasks.ts"
       ],
       "validationPaths": [
         "packages/trading/test/option-metrics.test.js",
@@ -2521,9 +2563,15 @@
         "docs/validation/historical-us-options.md",
         "docs/validation/cloud-acceptance-v226.md",
         "docs/validation/conversational-research.md",
-        "packages/trading/test/ibkr-option-research.test.js"
+        "packages/trading/test/ibkr-option-research.test.js",
+        "apps/web/test/language-option-research.test.js",
+        "docs/validation/option-research-languages.md",
+        "packages/trading/test/broker-read-connection.test.js",
+        "apps/api/test/api.test.js",
+        "scripts/conversation.smoke.mjs",
+        "docs/validation/mobile-hub.md"
       ],
-      "limits": "S107：供应商期权指标/OI只读资料、来源时点和分页边界；1135全量、55专项及合成浏览器通过。F15推进IN_PROGRESS，38/114已验收，76未完成。 原生IV/Greeks单位及真实行情权益/数据联调未完成，未知不换算。 S254 补交易所公开合约链、日表时点、流动性筛选和实际只读来源。订阅行情、精确时点与其他供应商单位仍须独立核验。 S255 美股期权快照与只读主档分路。研究展示不授予执行权限。实际订阅、报价时效与供应商口径待独立核实。 S263 美股历史日表实际演示与本机回放分别验证。尚未确认个人订阅、合约乘数及指标单位和时刻。 S265 入选合约逐个展示供应商原始指标与时点，保留零和未知值。实际订阅、单位和倍率仍待核实。 S278 真实 PAPER 读取 IV 和四项 Greeks。OI 可能缺失或为缩写，Theta 时间单位和独立字段时点尚未核实。不推断订阅或仓位倍率。",
+      "limits": "S107：供应商期权指标/OI只读资料、来源时点和分页边界；1135全量、55专项及合成浏览器通过。F15推进IN_PROGRESS，38/114已验收，76未完成。 原生IV/Greeks单位及真实行情权益/数据联调未完成，未知不换算。 S254 补交易所公开合约链、日表时点、流动性筛选和实际只读来源。订阅行情、精确时点与其他供应商单位仍须独立核验。 S255 美股期权快照与只读主档分路。研究展示不授予执行权限。实际订阅、报价时效与供应商口径待独立核实。 S263 美股历史日表实际演示与本机回放分别验证。尚未确认个人订阅、合约乘数及指标单位和时刻。 S265 入选合约逐个展示供应商原始指标与时点，保留零和未知值。实际订阅、单位和倍率仍待核实。 S278 真实 PAPER 读取 IV 和四项 Greeks。OI 可能缺失或为缩写，Theta 时间单位和独立字段时点尚未核实。不推断订阅或仓位倍率。 S279 本人 PAPER 只读会话返回四个冻结合约的 IV 和四项 Greeks。OI 真实覆盖精确、缩写和缺失。字段、精度、快照时间、未知单位及无仓位换算通过行为检查。未验证实时订阅和 Theta 单字段时间口径。",
       "trace": {
         "sourceEvidence": [
           "G",
@@ -2825,7 +2873,8 @@
         "apps/web/src/features/positions/LongOptions.tsx",
         "apps/web/src/features/positions/StockCostWorkspace.tsx",
         "packages/application/src/stock-cost-report.ts",
-        "packages/application/src/long-options.ts"
+        "packages/application/src/long-options.ts",
+        "apps/web/src/features/positions/StockCostCard.tsx"
       ],
       "validationPaths": [
         "docs/validation/conversation-task-results.md",
@@ -2885,7 +2934,7 @@
             "symbol": "WheelDelta"
           },
           {
-            "path": "apps/web/src/features/positions/StockCostPanel.tsx",
+            "path": "apps/web/src/features/positions/StockCostCard.tsx",
             "symbol": "StockCostCard"
           },
           {
@@ -4206,7 +4255,18 @@
         "apps/web/src/shared/messages.ts",
         "apps/web/src/features/inbox/useDesktopDelivery.ts",
         "apps/web/src/features/inbox/notification-lifecycle.ts",
-        "apps/web/src/app/UnifiedSearch.tsx"
+        "apps/web/src/app/UnifiedSearch.tsx",
+        "apps/web/src/features/inbox/PhoneAlerts.tsx",
+        "apps/web/src/shared/api.ts",
+        "apps/web/src/shared/ui.tsx",
+        "apps/web/src/app/App.tsx",
+        "apps/web/src/mobile/MobilePush.tsx",
+        "apps/web/src/mobile/pairing.ts",
+        "apps/web/src/mobile/worker.ts",
+        "apps/api/src/routes/iphone-alerts.ts",
+        "packages/infrastructure/src/phone-push.ts",
+        "packages/contracts/src/phone-push.ts",
+        "scripts/phone-alert-demo.mjs"
       ],
       "validationPaths": [
         "apps/web/test/desktop-delivery.test.js",
@@ -4221,15 +4281,23 @@
         "apps/api/test/api.test.js",
         "docs/validation/notification-channel-delivery.md",
         "docs/validation/cloud-acceptance-v226.md",
-        "docs/validation/conversational-research.md"
+        "docs/validation/conversational-research.md",
+        "packages/trading/test/iphone-alerts.test.js",
+        "docs/validation/language-notifications.md",
+        "apps/web/test/language.test.js",
+        "docs/validation/notification-read-timeout.md",
+        "apps/web/test/client.test.js",
+        "docs/validation/shared-read-deadline.md",
+        "scripts/phone.smoke.mjs",
+        "docs/validation/mobile-hub.md"
       ],
-      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S075：预测价格提醒的严格身份/报价/单位/时区契约、重复检查与源时点拒绝、暂停/重启恢复、Hono/React流程已实现；881全量/22专项通过。F30还含普通价格/事件提醒的统一流程与时区语义，真实源未联调，保持进行中。 S080：通知内容隐藏/筛选、只读身份feed与显式桌面控制；927全量/31专项及合成浏览器通过；保留周期和真实OS/远端投递继续。 S081：通知保留分层、版本化预览/归档/恢复和审计同事务，SQL筛选后分页；935全量/37专项与105合成通知浏览器通过，实际OS/远端未验收。 S253 远端仅限本人确认的通用提示。未请求系统权限，未访问真实接收端。 S265 撤权或离页停止桌面通知，收件箱和搜索共用隐藏设置。真实系统显示及远端送达待验。 S277 本人完成未读筛选和标读并确认收到 Mac 横幅。远端实际投递仍待授权与验证。",
+      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S075：预测价格提醒的严格身份/报价/单位/时区契约、重复检查与源时点拒绝、暂停/重启恢复、Hono/React流程已实现；881全量/22专项通过。F30还含普通价格/事件提醒的统一流程与时区语义，真实源未联调，保持进行中。 S080：通知内容隐藏/筛选、只读身份feed与显式桌面控制；927全量/31专项及合成浏览器通过；保留周期和真实OS/远端投递继续。 S081：通知保留分层、版本化预览/归档/恢复和审计同事务，SQL筛选后分页；935全量/37专项与105合成通知浏览器通过，实际OS/远端未验收。 S253 远端仅限本人确认的通用提示。未请求系统权限，未访问真实接收端。 S265 撤权或离页停止桌面通知，收件箱和搜索共用隐藏设置。真实系统显示及远端送达待验。 S277 本人完成未读筛选和标读并确认收到 Mac 横幅。远端实际投递仍待授权与验证。 S279 本人授权准备独立演示。模拟订阅与模拟投递覆盖配对和单次审核，尚未记录本人 iPhone 的真实到达。",
       "trace": {
         "sourceEvidence": [
           "T",
           "E"
         ],
-        "entry": "收件箱 › 通知投递与隐私、通知保留与恢复、未读通知下的核对远端投递",
+        "entry": "收件箱 › 通知投递与隐私、手机提醒、未读筛选和逐条发送确认",
         "ui": [
           {
             "path": "apps/web/src/features/inbox/NotificationCenter.tsx",
@@ -4250,6 +4318,10 @@
           {
             "path": "apps/web/src/features/inbox/RemoteNotification.tsx",
             "symbol": "RemotePushStatus"
+          },
+          {
+            "path": "apps/web/src/features/inbox/PhoneAlerts.tsx",
+            "symbol": "PhoneAlerts"
           }
         ],
         "services": [
@@ -4280,7 +4352,13 @@
           "GET /api/inbox/push",
           "POST /api/human/notification-push/preview",
           "POST /api/human/notification-push/send",
-          "GET /api/inbox/notifications"
+          "GET /api/inbox/notifications",
+          "GET /api/human/iphone-alerts",
+          "POST /api/human/iphone-alerts/invite",
+          "POST /api/human/iphone-alerts/enroll",
+          "POST /api/human/iphone-alerts/disconnect",
+          "POST /api/human/iphone-alerts/preview",
+          "POST /api/human/iphone-alerts/send"
         ],
         "tests": [
           {
@@ -4390,9 +4468,13 @@
           {
             "path": "apps/web/test/desktop-delivery.test.js",
             "test": "desktop events during platform construction cannot report more shows than attempts"
+          },
+          {
+            "path": "packages/trading/test/iphone-alerts.test.js",
+            "test": "one encrypted Web Push uses only the enrolled Apple endpoint and an active per-notice desktop confirmation"
           }
         ],
-        "personalScope": "桌面提醒仅本页主动启用。远端仅支持显式配置的 Pushover 固定通用提示，每条未读通知须由本人核对并确认一次。服务受理不能证明设备送达。"
+        "personalScope": "未读筛选、标读、保留和隐私。Mac 桌面、Pushover 和 iPhone 分别授权，手机须配对并在电脑按通知逐次确认。队列受理与真机收到分开。"
       }
     },
     {
@@ -4438,7 +4520,15 @@
         "packages/contracts/src/ibkr-paper.ts",
         "packages/infrastructure/src/ibkr-paper-transport.ts",
         "packages/infrastructure/src/ibkr-paper-gateway.ts",
-        "apps/web/src/features/inbox/order-presentation.ts"
+        "apps/web/src/features/inbox/order-presentation.ts",
+        "scripts/ibkr-paper-orders.mjs",
+        "packages/domain/src/order-monitor.ts",
+        "packages/contracts/src/orders.ts",
+        "packages/contracts/src/workbench-views.ts",
+        "scripts/deepseek-workbench.mjs",
+        "packages/infrastructure/src/ibkr-paper-detail.ts",
+        "packages/infrastructure/src/ibkr-order-readback.ts",
+        "scripts/ibkr-paper-recheck.mjs"
       ],
       "validationPaths": [
         "apps/api/test/order-flow.test.js",
@@ -4461,9 +4551,17 @@
         "packages/trading/test/ibkr-paper-identity.test.js",
         "packages/trading/test/ibkr-paper-boundary.test.js",
         "apps/web/test/order-presentation.test.js",
-        "docs/validation/conversational-research.md"
+        "docs/validation/conversational-research.md",
+        "docs/validation/ibkr-paper-local.md",
+        "scripts/ibkr-paper-orders.smoke.mjs",
+        "scripts/ibkr-paper-orders.test.mjs",
+        "docs/validation/ibkr-paper-orders.md",
+        "docs/api-catalog.md",
+        "apps/trading-agent/test/deepseek-workbench.test.js",
+        "docs/validation/mobile-hub.md",
+        "packages/trading/test/ibkr-order-readback.test.js"
       ],
-      "limits": "UI独占challenge/确认/失效已覆盖；真实IBKR PAPER和模型对话拟单联调缺配置。 S047：实际任务结果接入持久对话卡，回读/范围撤销/JSON导出通过，729回归；历史卡片浏览和其余验收缺项继续。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S240 本地确认退出、重放反例和隔离对话转交验证通过。外部模型及实际 PAPER 仍待。 S264 本机真实模型和合成订单环境已分别标注。真实 PAPER 及实际账户能力仍待验证。 S265 拟单、预览及查单逐项核对合约、价格、数量、来源和版本，发现不一致即停止。仍需本人在获准 PAPER 环境复核。 S268 一次经授权的股票 What-If 返回预估佣金和提示，审批卡分列预览提示和行情信息。未确认、提交或成交。 S270 启动不预览或自动发送。收件箱区分订单编号、撤单请求及未核实状态，三次独立审批通过合成回归。 S271 空白订单台可从对话选择股票合约并预览。逐层警告单独审核，回执身份不一致时停止。实际券商回报待验。 S274 用本轮匹配快照解释未激活和剩余数量。禁止把原单重新提交或凭同一账户同一合约的另一张预览绕过核对。 S275 当轮查单未匹配时显示历史数量并使旧确认失效。取得完整同单快照后才重新评估。 S277 保留本人逐笔审批。原单复核仍无匹配，不作重发或确认，待核对完整的券商回报。",
+      "limits": "UI独占challenge/确认/失效已覆盖；真实IBKR PAPER和模型对话拟单联调缺配置。 S047：实际任务结果接入持久对话卡，回读/范围撤销/JSON导出通过，729回归；历史卡片浏览和其余验收缺项继续。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S240 本地确认退出、重放反例和隔离对话转交验证通过。外部模型及实际 PAPER 仍待。 S264 本机真实模型和合成订单环境已分别标注。真实 PAPER 及实际账户能力仍待验证。 S265 拟单、预览及查单逐项核对合约、价格、数量、来源和版本，发现不一致即停止。仍需本人在获准 PAPER 环境复核。 S268 一次经授权的股票 What-If 返回预估佣金和提示，审批卡分列预览提示和行情信息。未确认、提交或成交。 S270 启动不预览或自动发送。收件箱区分订单编号、撤单请求及未核实状态，三次独立审批通过合成回归。 S271 空白订单台可从对话选择股票合约并预览。逐层警告单独审核，回执身份不一致时停止。实际券商回报待验。 S274 用本轮匹配快照解释未激活和剩余数量。禁止把原单重新提交或凭同一账户同一合约的另一张预览绕过核对。 S275 当轮查单未匹配时显示历史数量并使旧确认失效。取得完整同单快照后才重新评估。 S277 保留本人逐笔审批。原单复核仍无匹配，不作重发或确认，待核对完整的券商回报。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。",
       "trace": {
         "sourceEvidence": [
           "T"
@@ -4803,7 +4901,20 @@
         "apps/web/src/features/chat/order-study-input.ts",
         "apps/web/src/shared/messages.ts",
         "apps/web/src/styles.css",
-        "packages/contracts/src/account-id.ts"
+        "packages/contracts/src/account-id.ts",
+        "packages/contracts/src/conditional-workspace.ts",
+        "packages/infrastructure/src/conditional-paper-adapters.ts",
+        "packages/infrastructure/src/conditional-workspace-adapter.ts",
+        "apps/api/src/routes/conditional-workspace.ts",
+        "apps/api/composition.js",
+        "apps/web/src/features/positions/conditional-input.ts",
+        "apps/web/src/features/positions/LocalPaperWorkspace.tsx",
+        "packages/contracts/src/ibkr-option-research.ts",
+        "packages/infrastructure/src/ibkr-rule-observation.ts",
+        "packages/infrastructure/src/ibkr-option-research.ts",
+        "packages/agent-runtime/src/conversation-guide.ts",
+        "packages/agent-runtime/src/conversation-result.ts",
+        "apps/web/src/features/chat/IbkrOptionResearch.tsx"
       ],
       "validationPaths": [
         "packages/trading/test/conditional-boundary.test.js",
@@ -4817,16 +4928,20 @@
         "docs/validation/conditional-capability-and-leg-review.md",
         "docs/validation/cloud-acceptance-v226.md",
         "apps/web/test/order-turn.test.js",
-        "packages/trading/test/ibkr-paper-identity.test.js"
+        "packages/trading/test/ibkr-paper-identity.test.js",
+        "apps/web/test/conditional-input.test.js",
+        "docs/validation/conditional-workspace.md",
+        "packages/trading/test/ibkr-option-research.test.js",
+        "docs/validation/mobile-hub.md"
       ],
-      "limits": "本地条件规则TS与事务回归；券商原生OCO、多腿能力未接全。 S043：本地模拟和全部原quant函数已迁typed layers，具名HTTP/React模拟详情实际验收；兼容dispatch及其他整体缺项仍保留。 S239 单腿限价授权范围与不支持的原生条件操作均明示。真实原生审批和后续触发尚未验证。 S265 保存前完整披露条件、时间、费用和逐腿条款，券商原生触发能力未获验证，继续阻断不支持的执行。 S268 条件研究及订单输入复用 PAPER 账号格式。实际条件、组合和触发权限仍待核对。",
+      "limits": "本地条件规则TS与事务回归；券商原生OCO、多腿能力未接全。 S043：本地模拟和全部原quant函数已迁typed layers，具名HTTP/React模拟详情实际验收；兼容dispatch及其他整体缺项仍保留。 S239 单腿限价授权范围与不支持的原生条件操作均明示。真实原生审批和后续触发尚未验证。 S265 保存前完整披露条件、时间、费用和逐腿条款，券商原生触发能力未获验证，继续阻断不支持的执行。 S268 条件研究及订单输入复用 PAPER 账号格式。实际条件、组合和触发权限仍待核对。 S279 IBKR PAPER 已读回一只股票和一份期权的双向合约规则。现有 research_market 可按明确方向核验单一合约并显示有限订单类型与有效期。已测试身份和权限冲突。原生 OCO 和组合审批、实际触发继续阻断。",
       "trace": {
         "sourceEvidence": [
           "T",
           "E",
           "D"
         ],
-        "entry": "对话 › 研究和拟单 › 拟定订单 › 条件与多腿演练，持仓简报 › 本机仿真 › 条件单，收件箱 › 人工确认",
+        "entry": "对话 › 条件与组合本机演练、IBKR 期权链与流动性筛选 › 合约订单类型",
         "ui": [
           {
             "path": "apps/web/src/features/chat/TaskWorkbench.tsx",
@@ -4851,6 +4966,10 @@
           {
             "path": "apps/web/src/features/inbox/OrderCard.tsx",
             "symbol": "OrderCard"
+          },
+          {
+            "path": "apps/web/src/features/chat/IbkrOptionResearch.tsx",
+            "symbol": "IbkrOptionTable"
           }
         ],
         "services": [
@@ -4910,9 +5029,13 @@
           {
             "path": "packages/trading/test/ibkr-paper-identity.test.js",
             "test": "IBKR: study, monitoring, funding, budget and protection keep the same exact PAPER account"
+          },
+          {
+            "path": "packages/trading/test/ibkr-option-research.test.js",
+            "test": "a user-requested buy-side stock rule observation uses the research tool and discloses neither account permissions nor native OCO approval"
           }
         ],
-        "personalScope": "本机仿真可验证 OCO 等规则。券商条件触发与复杂多腿能力另行核对，未支持时阻断。 S268 条件研究及订单输入复用 PAPER 账号格式。实际条件、组合和触发权限仍待核对。"
+        "personalScope": "按本人输入核对规则与每条腿。仅只读查询单项合约订单类型和有效期，未授权券商触发、OCO、组合或自动交易。"
       }
     },
     {
@@ -4987,7 +5110,15 @@
         "packages/contracts/src/account-id.ts",
         "packages/contracts/src/ibkr-paper.ts",
         "packages/contracts/src/ibkr-amendment.ts",
-        "apps/web/src/features/inbox/order-presentation.ts"
+        "apps/web/src/features/inbox/order-presentation.ts",
+        "packages/domain/src/order-replacement.ts",
+        "apps/web/src/features/inbox/replacement-input.ts",
+        "scripts/ibkr-paper-orders.mjs",
+        "packages/contracts/src/orders.ts",
+        "packages/contracts/src/workbench-views.ts",
+        "packages/infrastructure/src/ibkr-order-readback.ts",
+        "scripts/ibkr-paper-recheck.mjs",
+        "packages/infrastructure/src/ibkr-paper-detail.ts"
       ],
       "validationPaths": [
         "packages/trading/test/order-state.test.js",
@@ -5026,9 +5157,18 @@
         "packages/trading/test/ibkr-paper-identity.test.js",
         "apps/web/test/order-presentation.test.js",
         "packages/trading/test/ibkr-paper-boundary.test.js",
-        "docs/validation/conversational-research.md"
+        "docs/validation/conversational-research.md",
+        "docs/validation/paper-order-replacement.md",
+        "apps/web/test/language-replacement.test.js",
+        "docs/validation/replacement-languages.md",
+        "docs/validation/ibkr-paper-local.md",
+        "scripts/ibkr-paper-orders.smoke.mjs",
+        "scripts/ibkr-paper-orders.test.mjs",
+        "docs/validation/ibkr-paper-orders.md",
+        "packages/trading/test/ibkr-order-readback.test.js",
+        "docs/validation/mobile-hub.md"
       ],
-      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S216：统一订单终态精确数量，异常回执保留原单、历史显示未知；108专项/1961全量、实际合成轮询退避/重启/暂停恢复及三语/390px通过。终态不等于结算或账本闭环，68/114完整、46未完整。 S217：拒绝回执编号错配与累计成交回退，保留原单、固定占用和审批；116专项/1969全量、合成界面/重启/幂等及三语/390px通过。真实更正与结算仍待，68/114完整、46未完整。 S223 本次补充关联路径，独立验收沿用矩阵。 S258 固定策略金额与授权账户快照分开核对，跟踪只调整本地计划。独立人工确认不会授权提交或转账。真实 PAPER 及其执行差异仍待实测。 S259 原单改价单独启用，修改、每条警告和本地跟踪分别核对，按订单和账户独立查回。真实 PAPER 与换汇待验。 S260 S259 的待办换汇已实现 USD 支出、直接货币对核验、模拟逐次审批、警告、撤单与查回。未核验真实 IBKR PAPER 及资金结算。 S265 换汇撤单复核绑定原始账户、币种对、合约及未结数量。仍需真实 PAPER 回执和结算证据，LIVE 保持关闭。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。 S271 核对单笔下单、警告与撤单回执。错误与订单编号并存、重复警告、拒绝警告后收到矛盾回报时保留待核状态。个人 PAPER 全流程及结算待验。 S274 未激活时保留查单，收起改价、撤单及替代单操作。只有独立核实原单状态后才能重新评估。外部 PAPER 有效挂单、改价及撤单仍待核验。LIVE 未开放。 S275 未匹配的原单可继续只读查询，阻断改价、撤单、替代和重复预览。单笔详情单独显示，不据此更新成交或释放占用。实际改撤待验。 S277 没有新发委托。真实模拟改价及撤单待可核验的同一委托与独立审批，实盘未开放。",
+      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S216：统一订单终态精确数量，异常回执保留原单、历史显示未知；108专项/1961全量、实际合成轮询退避/重启/暂停恢复及三语/390px通过。终态不等于结算或账本闭环，68/114完整、46未完整。 S217：拒绝回执编号错配与累计成交回退，保留原单、固定占用和审批；116专项/1969全量、合成界面/重启/幂等及三语/390px通过。真实更正与结算仍待，68/114完整、46未完整。 S223 本次补充关联路径，独立验收沿用矩阵。 S258 固定策略金额与授权账户快照分开核对，跟踪只调整本地计划。独立人工确认不会授权提交或转账。真实 PAPER 及其执行差异仍待实测。 S259 原单改价单独启用，修改、每条警告和本地跟踪分别核对，按订单和账户独立查回。真实 PAPER 与换汇待验。 S260 S259 的待办换汇已实现 USD 支出、直接货币对核验、模拟逐次审批、警告、撤单与查回。未核验真实 IBKR PAPER 及资金结算。 S265 换汇撤单复核绑定原始账户、币种对、合约及未结数量。仍需真实 PAPER 回执和结算证据，LIVE 保持关闭。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。 S271 核对单笔下单、警告与撤单回执。错误与订单编号并存、重复警告、拒绝警告后收到矛盾回报时保留待核状态。个人 PAPER 全流程及结算待验。 S274 未激活时保留查单，收起改价、撤单及替代单操作。只有独立核实原单状态后才能重新评估。外部 PAPER 有效挂单、改价及撤单仍待核验。LIVE 未开放。 S275 未匹配的原单可继续只读查询，阻断改价、撤单、替代和重复预览。单笔详情单独显示，不据此更新成交或释放占用。实际改撤待验。 S277 没有新发委托。真实模拟改价及撤单待可核验的同一委托与独立审批，实盘未开放。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。",
       "trace": {
         "sourceEvidence": [
           "D",
@@ -6543,7 +6683,12 @@
         "scripts/build-web.mjs",
         "packages/application/src/chat-jobs.ts",
         "apps/web/index.html",
-        "apps/web/src/shared/pwa-registration.ts"
+        "apps/web/src/shared/pwa-registration.ts",
+        "apps/web/src/features/chat/ChatFeature.tsx",
+        "apps/web/src/mobile/Composer.tsx",
+        "apps/web/src/mobile/shell.tsx",
+        "apps/web/src/mobile/worker.ts",
+        "scripts/build-mobile.mjs"
       ],
       "validationPaths": [
         "apps/web/test/voice-access.test.js",
@@ -6552,15 +6697,17 @@
         "docs/validation/mobile-voice.md",
         "docs/validation/cloud-acceptance-v226.md",
         "scripts/browser.smoke.mjs",
-        "docs/validation/conversational-research.md"
+        "docs/validation/conversational-research.md",
+        "scripts/phone.smoke.mjs",
+        "docs/validation/mobile-hub.md"
       ],
-      "limits": "S122：S111候选重审并合并，语音复核/选定朗读/生命周期/独立许可、PWA静态缓存及清除已实现，修复真实静态认证与Worker构建；36专项/1281全量和不触发麦克风的本地浏览器通过。真实录音/系统朗读/手机安装未验证，保持IMPLEMENTED。 S265 修复认证清单、安装结果和缓存清理，语音未授权、撤权及离页均不保留待复核内容。实际手机安装、录音和朗读待验。 S277 本人确认 Mac 朗读和语音输入，识别结果仅为草稿。无法追溯此前物理拾音设备，实体手机安装仍待验。",
+      "limits": "S122：S111候选重审并合并，语音复核/选定朗读/生命周期/独立许可、PWA静态缓存及清除已实现，修复真实静态认证与Worker构建；36专项/1281全量和不触发麦克风的本地浏览器通过。真实录音/系统朗读/手机安装未验证，保持IMPLEMENTED。 S265 修复认证清单、安装结果和缓存清理，语音未授权、撤权及离页均不保留待复核内容。实际手机安装、录音和朗读待验。 S277 本人确认 Mac 朗读和语音输入，识别结果仅为草稿。无法追溯此前物理拾音设备，实体手机安装仍待验。 S279 旧版已由本人完成 iPhone 安装并试用示例。新版在 320 和 390 像素下验证两次模拟听写、取消、权限失败、离线重开和键盘回退。真机新交互待确认。",
       "trace": {
         "sourceEvidence": [
           "D",
           "E"
         ],
-        "entry": "对话 › 听写与朗读，设置 › 移动访问",
+        "entry": "对话 › 问题框旁的麦克风与消息朗读，设置 › 移动访问",
         "ui": [
           {
             "path": "apps/web/src/features/voice/VoiceInput.tsx",
@@ -6587,14 +6734,18 @@
         "tests": [
           {
             "path": "apps/web/test/voice-access.test.js",
-            "test": "dictation preserves symbols/numbers for review, does not duplicate repeated results or send a draft"
+            "test": "dictation preserves symbols/numbers, does not duplicate repeated results or send a draft"
           },
           {
             "path": "apps/web/test/voice-access.test.js",
             "test": "dictation abort detaches callbacks and ignores already queued results across sessions"
+          },
+          {
+            "path": "apps/web/test/voice-access.test.js",
+            "test": "a single final utterance completes once even when the browser does not signal end"
           }
         ],
-        "personalScope": "响应式 Web 与 PWA，听写先生成可核对文字。浏览器请求麦克风许可，语音不能代替确认。真机和设备权限仍待。"
+        "personalScope": "在对话输入框旁点麦克风，停止讲话后最终文字自动进入同一个问题框，由本人发送。朗读单独发起。系统权限及设备可用性依赖当前浏览器。"
       }
     },
     {

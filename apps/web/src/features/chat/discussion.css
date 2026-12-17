@@ -305,8 +305,20 @@
     0 0 0 3px #dfeee5,
     0 10px 35px #1948310b;
 }
-.composer > label {
+.composer .question-field {
+  display: flex;
+  position: relative;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.composer .question-field > label {
+  flex: 1;
+  min-width: 0;
   margin: 0;
+}
+.composer .question-field .voice-inline {
+  margin-bottom: 4px;
 }
 .composer #message {
   font-size: 1.06rem;
@@ -667,4 +679,12 @@
   .composer #message:focus-visible {
     outline: 2px solid CanvasText;
   }
+}
+
+.ibkr-options .ibkr-precision {
+  display: block;
+  max-width: 13em;
+  font-size: 0.78rem;
+  white-space: normal;
+  color: var(--muted);
 }

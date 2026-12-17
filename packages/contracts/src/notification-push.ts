@@ -7,7 +7,7 @@ export const PushConfigurationSchema = z.strictObject({
 });
 export type PushConfiguration = z.infer<typeof PushConfigurationSchema>;
 export const PushChannelSchema = z.strictObject({
-  provider: z.literal('PUSHOVER'),
+  provider: z.enum(['PUSHOVER', 'APPLE_WEB_PUSH']),
   mode: z.literal('MANUAL_ONLY'),
   state: z.enum(['OFF', 'MISSING_CREDENTIALS', 'CONFIGURED']),
 });

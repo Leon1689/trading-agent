@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   IbkrOptionQuoteSchema,
+  exactIbkrInterest,
+  ibkrFeed,
   type IbkrOptionQuery,
   type IbkrListedOption,
 } from '../../contracts/src/ibkr-option-research.ts';
@@ -8,14 +10,6 @@ import { assessCandidateLiquidity } from '../../domain/src/option-candidate-scre
 import { reject } from './provider-values.ts';
 
 export type WireQuote = z.infer<typeof IbkrOptionQuoteSchema>[number];
-const feedKinds = {
-  R: 'REALTIME',
-  D: 'DELAYED',
-  Z: 'FROZEN',
-  Y: 'DELAYED_FROZEN',
-  N: 'NOT_SUBSCRIBED',
-  i: 'INCOMPLETE',
-} as const;
 function decimal(value: unknown, positive = false): string | null {
   const text = String(value ?? '').trim();
   return /^-?\d{1,15}(?:\.\d{1,12})?$/.test(text) && (!positive || Number(text) > 0) ? text : null;
@@ -38,9 +32,7 @@ export function quoteData(
 ): IbkrListedOption {
   const avail = String(row?.['6509'] ?? '');
   const availability = /^[A-Za-z-]{1,12}$/.test(avail) ? avail : null;
-  const feed = availability
-    ? (feedKinds[availability[0] as keyof typeof feedKinds] ?? 'UNKNOWN')
-    : 'UNKNOWN';
+  const feed = ibkrFeed(availability);
   const timestamp = count(row?._updated);
   const updatedAt =
     timestamp && timestamp > 1000000000000 && timestamp <= now
@@ -49,7 +41,7 @@ export function quoteData(
   const raw = String(row?.['7638'] ?? '').trim();
   // A display string such as 12.3K is not proof of exactly 12,300 open contracts.
   const openInterestRaw = /^\d{1,15}(?:\.\d{1,5})?[KMB]?$/i.test(raw) ? raw : null;
-  const openInterestExact = count(openInterestRaw);
+  const openInterestExact = exactIbkrInterest(openInterestRaw);
   const volume = count(row?.['7762']);
   const bid = decimal(row?.['84'], true);
   const ask = decimal(row?.['86'], true);

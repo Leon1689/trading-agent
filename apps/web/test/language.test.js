@@ -172,7 +172,7 @@ test('message placeholders preserve raw values in a single pass and all locale p
   );
 });
 
-test('localized voice and sharing controls preserve separate consent, language codes and no automatic effects', () => {
+test('localized voice button uses the current locale, reading and sharing remain separate', () => {
   const client = {
     get: () => assert.fail('read without action'),
     write: () => assert.fail('write without action'),
@@ -188,12 +188,12 @@ test('localized voice and sharing controls preserve separate consent, language c
       h(SharePreview, { client, sourceType: 'chat', sourceId: 'synthetic-chat' }),
     );
     for (const html of [voice, reading, share]) assert.doesNotMatch(html, /checked=""/);
-    for (const code of ['zh-CN', 'zh-TW', 'en-US'])
-      assert.ok(voice.includes(`value="${code}"`) && reading.includes(`value="${code}"`));
+    for (const code of ['zh-CN', 'zh-TW', 'en-US']) assert.ok(reading.includes(`value="${code}"`));
     for (const hours of [1, 24, 168]) assert.ok(share.includes(`value="${hours}"`));
-    assert.ok(voice.includes('60'));
+    assert.ok(voice.includes(translator(language)('开始语音输入')));
+    assert.doesNotMatch(voice, /checkbox|textarea|type="submit"/);
     if (language === 'en') {
-      assert.match(voice, /cannot confirm orders/);
+      assert.match(voice, /aria-pressed="false"/);
       assert.match(reading, /never start automatically/);
       assert.match(share, /not a public internet publication/);
     }
@@ -349,10 +349,10 @@ test('localized notification filters and desktop failure states keep operation v
       assert.match(html, /role="alert"/);
       for (const value of ['30', '200', '12']) assert.ok(html.includes(value));
       if (language === 'en') {
-        assert.match(html, /Remote push is not configured/);
+        assert.match(html, /Pushover is not configured/);
         assert.match(html, /no account, amount, symbol or notification text/);
       } else {
-        assert.match(html, /遠端推播未設定/);
+        assert.match(html, /Pushover 未設定/);
         assert.match(html, /不含帳戶、金額、標的或通知正文/);
       }
     }

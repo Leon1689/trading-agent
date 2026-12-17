@@ -16,6 +16,7 @@ export async function startTradingServer({
   port = 3100,
   runtime: suppliedRuntime,
   sessionTtlMs,
+  mobile,
 } = {}) {
   const listen = ServerListenSchema.parse({ port, sessionTtlMs });
   const runtime = suppliedRuntime ?? (await createStandaloneRuntime({ home, config }));
@@ -31,6 +32,16 @@ export async function startTradingServer({
     ports,
     ...listen,
     assetsRoot: webRoot,
+    ...(mobile
+      ? {
+          mobile: {
+            remote: mobile,
+            root: join(dirname(fileURLToPath(import.meta.url)), '../../dist/private-mobile'),
+            model: settings.pi.enabled && settings.pi.provider === 'deepseek',
+            ledger: runtime.personalJournal === true || !!settings.providers.ibkr?.paperOnly,
+          },
+        }
+      : {}),
     settings: {
       limits: settings.limits,
       strategyMonitoring: settings.strategyMonitoring,

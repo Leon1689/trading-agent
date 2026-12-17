@@ -1,8 +1,16 @@
 # trading agent
 
-[English](README.en.md) · [使用指南](docs/workbench-usage.md) · [架构](docs/architecture.md) · [接口目录](docs/api-catalog.md) · [云端交接与剩余 14 项](docs/cloud-handoff.md)
+[English](README.en.md) · [使用指南](docs/workbench-usage.md) · [架构](docs/architecture.md) · [接口目录](docs/api-catalog.md) · [开发交接](docs/cloud-handoff.md)
 
 由 Leon1689 设计并维护的个人交易助手，将期权计算、Wheel策略账本、市场研究与IBKR模拟订单放在对话、持仓简报、收件箱三块界面中。React/Vite → Hono → TypeScript应用服务与领域模块；10个交易任务工具与原生基础能力分别管理，券商动作逐笔由人在界面确认。
+
+## 从自己的电脑开始
+
+安装 Node.js 26，在项目目录运行 `npm ci --ignore-scripts`、`npm run hub -- --check` 和 `npm run hub`。无需密钥就能管理本地账本。选择研究、PAPER 只读或其他工作台，见[本机 Hub](docs/local-hub.md)。使用者各自保管账本和凭据。
+
+[公开手机版](https://leon1689.github.io/trading-agent/) 提供输入、朗读和提醒配对。点击输入框旁的麦克风，说完自动填字。连接自己电脑上的 DeepSeek、研究工具和持股成本，请另用[私人手机入口](docs/private-mobile.md)。手机不能确认交易。
+
+**2026-12-17 · 设计 v233**。原有清单新增 G09、U07、U08，共 117 项。见[当前矩阵](docs/agent-requirements.json)和[本次验收](docs/validation/mobile-hub.md)。以下日期对应当时进度。
 
 ## 先聊一个问题
 

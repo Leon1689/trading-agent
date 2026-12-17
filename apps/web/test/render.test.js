@@ -763,7 +763,7 @@ test('notification privacy removes titles/bodies and delivery states explain fai
     }),
   );
   assert.match(delivery, /未授予通知权限/);
-  assert.match(delivery, /远端推送未配置/);
+  assert.match(delivery, /Pushover 未配置，可另行配对 iPhone 提醒/);
   assert.match(delivery, /可恢复归档/);
 });
 
@@ -1121,7 +1121,7 @@ test('supplier option cards separate native units, timestamps and zero OI, and h
   );
 });
 
-test('voice and mobile access render explicit consent, review-only input and unsupported fallbacks', async () => {
+test('voice input is one accessible non-submit button, reading and mobile access stay opt-in', async () => {
   const { VoiceInput } = await vite.ssrLoadModule('/src/features/voice/VoiceInput.tsx');
   const { ReadAloud } = await vite.ssrLoadModule('/src/features/voice/ReadAloud.tsx');
   const { PwaAccess } = await vite.ssrLoadModule('/src/app/PwaAccess.tsx');
@@ -1133,9 +1133,10 @@ test('voice and mobile access render explicit consent, review-only input and uns
       },
     }),
   );
-  assert.match(input, /核对后加入草稿/);
-  assert.match(input, /本次允许/);
-  assert.match(input, /当前浏览器不支持语音识别/);
+  assert.match(input, /aria-label="开始语音输入"/);
+  assert.match(input, /aria-pressed="false"/);
+  assert.match(input, /type="button"/);
+  assert.doesNotMatch(input, /核对|草稿|本次允许|checkbox|textarea/);
   assert.doesNotMatch(input, /type="submit"/);
   const reading = renderToStaticMarkup(
     createElement(ReadAloud, { text: '<private text>', disabled: false }),

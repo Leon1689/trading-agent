@@ -2,7 +2,7 @@ import type { Translate } from '../../shared/i18n.tsx';
 import type { MessageKey } from '../../shared/messages.ts';
 /** Only known local voice errors are translated; transcripts and unknown source errors stay raw. */
 const localErrors = [
-  '无法加入草稿。',
+  '请用键盘听写。',
   '无法启动朗读。',
   '未取得麦克风或语音服务许可。请使用键盘，或自行在浏览器设置中检查权限。',
   '浏览器拒绝使用语音服务。',
@@ -15,10 +15,9 @@ const localErrors = [
   '语音结果无效。',
   '语音结果无效或超过20000字符，请分段录入。',
   '语音识别未完成，请检查浏览器能力后重试。',
-  '已达到60秒录入上限；请核对已识别文字。',
+  '已达到60秒录入上限。',
   '无法启动语音识别，请检查浏览器支持和权限。',
-  '请先核对识别文字。',
-  '合并后超过20000字符，请先缩短草稿。',
+  '超过20000字符，请缩短问题。',
   '浏览器已有朗读任务，请先停止后重试。',
   '朗读文字为空或超过20000字符，请分段处理。',
 ] as const satisfies readonly MessageKey[];

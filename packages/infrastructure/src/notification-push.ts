@@ -6,7 +6,7 @@ import type { PushPermit, PushRecord } from '../../contracts/src/notification-pu
 import { NotificationPushService } from '../../application/src/notification-push.ts';
 import { createPushover } from './pushover.ts';
 
-interface PushStore {
+export interface PushStore {
   get(kind: string, id: string): unknown;
   put(kind: string, id: string, value: object, revision: number): unknown;
   append(value: object): void;
@@ -28,13 +28,21 @@ export function createNotificationPushAdapter(
   config: unknown,
   options?: Parameters<typeof createPushover>[1],
 ): NotificationPushService {
+  return manualNotification(store, now, createPushover(config, options), pushMessage);
+}
+export function manualNotification(
+  store: PushStore,
+  now: () => number,
+  transport: ReturnType<typeof createPushover>,
+  message: string,
+): NotificationPushService {
   const secret = randomBytes(32);
   const sign = (value: Omit<PushPermit, 'proof'>, session: string): Buffer =>
     createHmac('sha256', secret)
       .update(
         JSON.stringify([
-          'PUSHOVER',
-          pushMessage,
+          transport.channel().provider,
+          message,
           session,
           value.id,
           value.revision,
@@ -49,7 +57,7 @@ export function createNotificationPushAdapter(
   return new NotificationPushService({
     now,
     generateId: randomUUID,
-    ...createPushover(config, options),
+    ...transport,
     issue: (v, s) => sign(v, s).toString('hex'),
     matches: (v, s) => timingSafeEqual(sign(v, s), Buffer.from(v.proof, 'hex')),
     transaction: (work) => store.transaction(work),

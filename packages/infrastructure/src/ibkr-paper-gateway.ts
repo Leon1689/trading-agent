@@ -1,3 +1,4 @@
+import { verifiedDetail } from './ibkr-paper-detail.ts';
 import { z } from 'zod';
 import type { InactiveOrderDetail } from '../../domain/src/order-monitor.ts';
 import { orderReceiptQuantities } from '../../domain/src/order-receipt-quantities.ts';
@@ -21,7 +22,6 @@ import {
   PaperPositionsSchema,
   PaperOrdersSchema,
   PaperInactiveDetailSchema,
-  PaperSeparateStatusSchema,
   PaperQuotesSchema,
   PaperWhatIfSchema,
 } from '../../contracts/src/ibkr-paper.ts';
@@ -534,30 +534,8 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
       if (signal?.aborted) throw error;
       return { lookupMiss: { kind: 'UNAVAILABLE' } };
     }
-    const d = PaperSeparateStatusSchema.safeParse(response).data;
-    if (
-      !d ||
-      d.order_id !== id ||
-      d.account !== f.accountId ||
-      [d.accountId, d.acctId, d.acct].some((a) => a != null && a !== f.accountId) ||
-      (d.order_ref != null && d.order_ref !== clientOrderId) ||
-      Number(d.conid) !== f.conid ||
-      d.symbol !== f.symbol ||
-      d.sec_type !== (f.assetClass === 'STOCK' ? 'STK' : 'OPT') ||
-      (d.side !== f.side && d.side !== f.side[0]) ||
-      !/^\d+(?:\.0+)?$/.test(d.total_size) ||
-      Number(d.total_size) !== f.quantity ||
-      !orderReceiptQuantities({
-        fields: f,
-        receipt: {
-          status: d.order_status,
-          snapshot: true,
-          filledQuantity: d.cum_fill,
-          remainingQuantity: d.size,
-        },
-      }).consistent
-    )
-      return { lookupMiss: { kind: 'UNVERIFIED' } };
+    const d = verifiedDetail(response, f, clientOrderId, id);
+    if (!d) return { lookupMiss: { kind: 'UNVERIFIED' } };
     // Do not turn the single-order status into a fill, a release or a working order.
     return { lookupMiss: { kind: 'DETAIL_ONLY', status: d.order_status } };
   }

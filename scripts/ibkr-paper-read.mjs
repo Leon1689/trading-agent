@@ -183,17 +183,20 @@ export async function checkSnapshot(input) {
     orders: visible('orders'),
     trades: visible('executions'),
     limited,
+    orderSnapshotPending: a.warnings.includes('orders_not_confirmed_as_snapshot'),
+    excluded: a.warnings.some((v) => /excluded|unattributed/.test(v)),
+    truncated: a.warnings.some((v) => v.includes('truncated')),
   };
   // Never log account numbers, holdings, balances, URLs with credentials, or upstream responses.
   return summary;
 }
-export async function openWorkbench(input) {
+export async function openWorkbench(input, mobile) {
   const config = validateReadProfile(input);
   const { startTradingServer } = await import('../apps/api/server.js');
   const directory = mkdtempSync(join(tmpdir(), 'trading-agent-paper-'));
   let app;
   try {
-    app = await startTradingServer({ home: join(directory, 'isolated'), config, port: 0 });
+    app = await startTradingServer({ home: join(directory, 'isolated'), config, port: 0, mobile });
     if (
       app.runtime.config.execution.mode !== 'READ_ONLY' ||
       app.runtime.config.execution.ibkr ||
@@ -247,7 +250,10 @@ function printCheck(v) {
     '持仓　' + size(v.positions) + '　·　分页完成　' + (v.positionsComplete ? '是' : '未确认'),
   );
   console.log('本次可见委托　' + size(v.orders) + '　·　近期可见成交　' + size(v.trades));
-  console.log('委托与成交仅限接口本次可见范围，各项时间可能不同。');
+  if (v.orderSnapshotPending) console.log('IBKR 暂未确认完整委托快照，空列表不能证明没有挂单。');
+  if (v.excluded) console.log('部分记录无法核实账户归属，已排除。');
+  if (v.truncated) console.log('部分记录超出本次读取上限。');
+  console.log('委托仅限当前会话。成交查询范围为当日及前六天，各项时间可能不同。');
   console.log(ok ? '只读测试通过。' : '只读连接成功，部分数据未能完整核对。');
   if (!ok) process.exitCode = 2;
 }

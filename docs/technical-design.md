@@ -1,5 +1,11 @@
 # trading agent technical design
 
+## Mobile contracts and user actions
+
+Design v233 covers 117 requirements. The [Hub](local-hub.md) selects one profile and checks its environment without copying credentials. The desktop listener owns pairing, grants, revisions and revocation. The phone listener has six narrowly typed POST operations, a separate session and an exact static file list. The application binds research and costs to the current selection and aborts work on revocation. Client-generated request identifiers are scoped to that grant. The phone reads the latest known turn without issuing a second model request. A cost view discards stale or cross-symbol data and rechecks the authorized journal every five seconds.
+
+A single microphone action starts recognition. Only final text passes to the controlled textarea. Backgrounding, cancellation and disabled controls stop the active session. Browsers own device permissions. The two mobile builds cache only static assets. User-approved iPhone delivery uses a separate short-lived pairing flow, one recipient, one visible notice and a fixed message. The Web Push worker ignores any payload text. See [evidence](validation/mobile-hub.md).
+
 2026-12-16 · design v232 · S277 and S278. The [design](agent-design.md) covers 114 requirements. The [acceptance matrix](agent-requirements.json) records 100 verified, 12 implemented and 2 blocked. Dated sections describe their respective versions.
 
 ## Conversational research and per-stock cost

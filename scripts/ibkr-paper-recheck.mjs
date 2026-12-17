@@ -17,6 +17,13 @@ export function describeReadback(report) {
     lines.push(
       report.order === 'MISSING' ? '本次列表未查到原单，当前状态未知。' : '本次委托列表无法核实。',
     );
+  if (report.detail?.kind === 'DETAIL_ONLY') {
+    lines.push('单笔接口单独报告 ' + report.detail.status + '。未获列表印证，只作核对线索。');
+    if (report.detail.validityDiffers) lines.push('单笔详情的有效期与原单不一致，请在 IBKR 核对。');
+  } else if (report.detail)
+    lines.push(
+      report.detail.kind === 'UNAVAILABLE' ? '单笔接口暂不可用。' : '单笔详情无法与原委托核实。',
+    );
   lines.push(
     report.executions === 'LINKED'
       ? '近期成交有与原单关联的记录，请在 IBKR 核对数量。'

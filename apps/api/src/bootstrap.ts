@@ -1,3 +1,8 @@
+import { createPhoneApp, phoneService } from './phone-listener.ts';
+import {
+  RemoteSettingsSchema,
+  type RemoteSettings,
+} from '../../../packages/contracts/src/private-mobile.ts';
 import { serve } from '@hono/node-server';
 import { protectHumanListener } from '../../../packages/permissions/src/local-transport.ts';
 import type { HttpBindings, ServerType } from '@hono/node-server';
@@ -102,12 +107,16 @@ export async function startApiServer(input: {
   ports: TradingApiPorts;
   host: ServerHost;
   assetsRoot: string;
+  mobile?: { remote: RemoteSettings; root: string; model: boolean; ledger: boolean };
   settings: ServerSettings;
   port?: number;
   sessionTtlMs?: number;
 }): Promise<RunningApiServer> {
   const shutdown = new AbortController();
   let server: ServerType | undefined;
+  let phoneServer: ServerType | undefined;
+  let stopPhone: (() => void) | undefined;
+  let releasePhone: (() => void) | undefined;
   let releaseListener: (() => void) | undefined;
   let stopReceiving: (() => void) | undefined;
   const active = new Set<Promise<Response>>();
@@ -119,6 +128,7 @@ export async function startApiServer(input: {
       shutdown.abort();
       const results = await Promise.allSettled([
         closeListener(server, stopReceiving),
+        closeListener(phoneServer, stopPhone),
         Promise.resolve().then(() => maintenance?.stop()),
       ]);
       // The peer can disconnect before an already-running service has settled.
@@ -127,6 +137,13 @@ export async function startApiServer(input: {
       const failures: unknown[] = [];
       for (const result of results) {
         if (result.status === 'rejected') failures.push(result.reason);
+      }
+      if (!phoneServer?.listening) {
+        try {
+          releasePhone?.();
+        } catch (error) {
+          failures.push(error);
+        }
       }
       if (!server?.listening) {
         try {
@@ -149,8 +166,40 @@ export async function startApiServer(input: {
     const settings = ServerSettingsSchema.parse(input.settings);
     const launchToken = randomBytes(32).toString('base64url');
     let origin = `http://127.0.0.1:${listen.port}`;
+    let phone;
+    if (input.mobile) {
+      const { root, model, ledger } = input.mobile;
+      const remote = RemoteSettingsSchema.parse(input.mobile.remote);
+      const { chats, chatJobs, stockCosts } = input.ports;
+      if (!chatJobs || !stockCosts) throw new Error('No mobile research or ledger service.');
+      phone = phoneService(remote, { chats, jobs: chatJobs, stocks: stockCosts, model, ledger });
+      const service = phone;
+      shutdown.signal.addEventListener('abort', () => service.close(), { once: true });
+      const api = createPhoneApp(remote, service, await snapshotWebAssets(root));
+      const mobileFetch: typeof api.fetch = (...args) => {
+        const response = Promise.resolve(api.fetch(...args));
+        active.add(response);
+        return response.finally(() => active.delete(response));
+      };
+      await new Promise<void>((resolve, reject) => {
+        phoneServer = serve(
+          { fetch: mobileFetch, hostname: '127.0.0.1', port: remote.port },
+          (info) => {
+            try {
+              releasePhone = protectHumanListener(info.port);
+              resolve();
+            } catch (error) {
+              reject(error);
+            }
+          },
+        );
+        stopPhone = watchIncoming(phoneServer);
+        phoneServer.once('error', reject);
+        if ('requestTimeout' in phoneServer) phoneServer.requestTimeout = HTTP_REQUEST_TIMEOUT_MS;
+      });
+    }
     const app = createTradingApi({
-      ports: input.ports,
+      ports: phone ? { ...input.ports, phone } : input.ports,
       security: {
         origin: () => origin,
         launchToken,

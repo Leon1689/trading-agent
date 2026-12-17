@@ -21,7 +21,9 @@ export function NotificationCenter({
   onReconciliation,
   refreshVersion,
   push,
+  apple = false,
 }: {
+  apple?: boolean;
   push?: PushAvailability;
   client: ApiClient;
   highlightId?: string;
@@ -169,12 +171,23 @@ export function NotificationCenter({
               item={item}
               remote={
                 push && !hidden ? (
-                  <RemoteNotification
-                    key={JSON.stringify([item.id, item.revision, push])}
-                    client={client}
-                    notice={{ id: item.id, revision: item.revision }}
-                    ready={push === 'CONFIGURED' && !item.read && !item.archivedAt}
-                  />
+                  <>
+                    {apple && !item.read && !item.archivedAt && (
+                      <RemoteNotification
+                        apple
+                        key={JSON.stringify([item.id, item.revision, 'APPLE'])}
+                        client={client}
+                        notice={{ id: item.id, revision: item.revision }}
+                        ready={true}
+                      />
+                    )}
+                    <RemoteNotification
+                      key={JSON.stringify([item.id, item.revision, push])}
+                      client={client}
+                      notice={{ id: item.id, revision: item.revision }}
+                      ready={push === 'CONFIGURED' && !item.read && !item.archivedAt}
+                    />
+                  </>
                 ) : null
               }
               onReconciliation={onReconciliation}

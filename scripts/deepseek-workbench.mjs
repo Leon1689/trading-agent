@@ -15,6 +15,14 @@ const refuse = (code) => {
 };
 
 export function deepSeekOptions(argv) {
+  const portFlag = argv.indexOf('--port');
+  let gatewayPort;
+  if (portFlag >= 0) {
+    if (!argv.includes('--paper') || portFlag + 1 >= argv.length) refuse('OPTIONS');
+    gatewayPort = argv[portFlag + 1];
+    paperOptions(['--check', '--selected-paper', '--port', gatewayPort]);
+    argv = argv.filter((_, index) => index !== portFlag && index !== portFlag + 1);
+  }
   const flags = new Set(argv);
   if (
     flags.size !== argv.length ||
@@ -25,6 +33,7 @@ export function deepSeekOptions(argv) {
     open: flags.has('--open'),
     keychain: flags.has('--keychain'),
     paper: flags.has('--paper'),
+    ...(gatewayPort ? { gatewayPort } : {}),
   };
 }
 export function checkDeepSeekKey(value) {
@@ -53,8 +62,8 @@ export async function readDeepSeekKey(keychain) {
   }
   return checkDeepSeekKey(value);
 }
-const paperArgs = ['--authorize-selected-paper', '--port', '5001'];
-export function deepSeekProfile(paperAccount) {
+export function deepSeekProfile(paperAccount, port = '5001') {
+  const paperArgs = ['--authorize-selected-paper', '--port', port];
   const broker = paperAccount === undefined ? null : orderProfile(paperArgs, paperAccount);
   return DeploymentConfigurationSchema.parse({
     execution: broker?.execution ?? { mode: 'READ_ONLY' },
@@ -91,7 +100,7 @@ export function deepSeekProfile(paperAccount) {
   });
 }
 /** Validate effective defaults before exposing the authenticated interface. */
-export function validateDesk(config, selected) {
+export function validateDesk(config, selected, port = '5001') {
   const { pi, computer, providers, execution, scheduler, strategyMonitoring, orderMonitoring } =
     config;
   if (
@@ -111,7 +120,7 @@ export function validateDesk(config, selected) {
     if (execution.mode !== 'READ_ONLY' || execution.ibkr || providers.ibkr) refuse('IDENTITY');
     return;
   }
-  const base = 'https://localhost:5001/v1/api';
+  const { baseUrl: base } = paperOptions(['--check', '--selected-paper', '--port', port]);
   const unique = (rows) => Array.isArray(rows) && rows.length === 1 && rows[0] === selected;
   if (
     execution.mode !== 'IBKR_PAPER' ||
@@ -127,8 +136,11 @@ export function validateDesk(config, selected) {
   )
     refuse('IDENTITY');
 }
-export function researchHome(root) {
-  const folder = join(realpathSync(root), '.trading-agent-research');
+export function researchHome(root, local = false) {
+  const folder = join(
+    realpathSync(root),
+    local ? '.trading-agent-local' : '.trading-agent-research',
+  );
   if (!existsSync(folder)) mkdirSync(folder, { mode: 0o700 });
   const attrs = lstatSync(folder);
   if (
@@ -145,13 +157,18 @@ export function researchHome(root) {
   }
   return folder;
 }
-export async function openDeepSeekDesk(argv) {
+export async function openDeepSeekDesk(argv, mobile) {
   const options = deepSeekOptions(argv);
-  if (options.open && process.platform !== 'darwin') refuse('OPTIONS');
+  if (options.open && !['darwin', 'linux'].includes(process.platform)) refuse('OPTIONS');
   if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') refuse('TLS');
-  const { baseUrl } = paperOptions(['--check', '--selected-paper', '--port', '5001']);
+  const { baseUrl } = paperOptions([
+    '--check',
+    '--selected-paper',
+    '--port',
+    options.gatewayPort ?? '5001',
+  ]);
   const selected = options.paper ? await verifyPaperSession(baseUrl) : undefined;
-  const config = deepSeekProfile(selected);
+  const config = deepSeekProfile(selected, options.gatewayPort);
   const home = selected ? orderHome(homedir(), selected) : researchHome(homedir());
   const modelCredential = await readDeepSeekKey(options.keychain);
   const { createStandaloneRuntime } = await import('../apps/trading-agent/runtime.js');
@@ -163,19 +180,25 @@ export async function openDeepSeekDesk(argv) {
     personalJournal: !options.paper,
   });
   try {
-    validateDesk(runtime.config, selected);
+    validateDesk(runtime.config, selected, options.gatewayPort);
   } catch (e) {
     await runtime.close();
     throw e;
   }
-  const server = await startTradingServer({ runtime, port: 0 });
+  const server = await startTradingServer({ runtime, port: 0, mobile });
   try {
     const url = new URL(server.url);
     if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port) refuse('IDENTITY');
     if (options.open)
-      await promisify(execFile)('/usr/bin/open', ['-a', 'Google Chrome', server.url], {
-        timeout: 15000,
-      });
+      await promisify(execFile)(
+        process.platform === 'darwin' ? '/usr/bin/open' : '/usr/bin/xdg-open',
+        process.platform === 'darwin' && existsSync('/Applications/Google Chrome.app')
+          ? ['-a', 'Google Chrome', server.url]
+          : [server.url],
+        {
+          timeout: 15000,
+        },
+      );
     return { url: server.url, paper: options.paper, close: () => server.close() };
   } catch (e) {
     await server.close();

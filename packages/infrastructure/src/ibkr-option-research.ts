@@ -1,3 +1,4 @@
+import { observeIbkrOrderTypes } from './ibkr-rule-observation.ts';
 import { z } from 'zod';
 import { IbkrPaperAccountIdSchema } from '../../contracts/src/account-id.ts';
 import {
@@ -189,6 +190,23 @@ export async function readIbkrOptions(
         result.contracts = terms.map((t) => quoteData(quotes.get(t.conid), t, query, now));
       }
     }
+  }
+  if (query.rulesSide) {
+    const option = query.month ? result.contracts[0] : undefined;
+    if (query.month && (!option || result.candidates !== 1 || !query.expiration))
+      reject('CONTRACT_MISMATCH', 'Choose one unambiguous expiration.', 409);
+    const conid = option?.conid ?? underlyingConid;
+    const side = query.rulesSide;
+    const rawRules = await get('/iserver/contract/' + conid + '/info-and-rules', {
+      isBuy: side === 'BUY' ? 'true' : 'false',
+    });
+    result.rules = observeIbkrOrderTypes(rawRules, {
+      conid,
+      side,
+      accountId,
+      symbol: query.symbol,
+      ...(option ? { option } : {}),
+    });
   }
   await session();
   signal?.throwIfAborted();

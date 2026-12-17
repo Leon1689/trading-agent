@@ -33,12 +33,12 @@ function fixture(t) {
   return { controller, states, sessions };
 }
 const result = (text, final) => ({ isFinal: final, 0: { transcript: text } });
-test('dictation preserves symbols/numbers for review, does not duplicate repeated results or send a draft', (t) => {
+test('dictation preserves symbols/numbers, does not duplicate repeated results or send a draft', (t) => {
   const { controller, states, sessions } = fixture(t);
   controller.start('en-US');
   const session = sessions[0];
   assert.equal(session.lang, 'en-US');
-  assert.equal(session.continuous, true);
+  assert.equal(session.continuous, false);
   session.onresult({ results: [result('Buy AAPL 2 at 10.50', true), result('maybe', false)] });
   session.onresult({
     results: [result('Buy AAPL 2 at 10.50', true), result('no order approval', true)],
@@ -46,7 +46,7 @@ test('dictation preserves symbols/numbers for review, does not duplicate repeate
   controller.stop();
   assert.equal(session.stopped, true);
   session.onend();
-  assert.equal(states.at(-1).phase, 'REVIEW');
+  assert.equal(states.at(-1).phase, 'FINAL');
   assert.equal(states.at(-1).text, 'Buy AAPL 2 at 10.50 no order approval');
   assert.equal(states.at(-1).interim, '');
   assert.equal(
@@ -78,7 +78,7 @@ test('dictation respects the full text limit and never promotes interim-only spe
   const text = 'x'.repeat(19997);
   sessions[0].onresult({ results: [result(text, true), result('42', true)] });
   sessions[0].onend();
-  assert.equal(states.at(-1).phase, 'REVIEW');
+  assert.equal(states.at(-1).phase, 'FINAL');
   assert.equal(appendDictation('', states.at(-1).text), text + ' 42');
   controller.start('en-US');
   sessions[1].onresult({ results: [result(text, true), result('422', true)] });
@@ -115,7 +115,7 @@ test('a missing stop callback aborts promptly, keeping only finals and detaching
   sessions[1].onresult({ results: [result('final', true)] });
   sessions[1].onend();
   t.mock.timers.tick(60000);
-  assert.equal(states.at(-1).phase, 'REVIEW');
+  assert.equal(states.at(-1).phase, 'FINAL');
   assert.equal(states.at(-1).text, 'final');
   assert.equal(sessions[1].aborted, undefined);
 });
@@ -135,7 +135,7 @@ test('dictation handles browser denial, malformed/oversized results, unsupported
   controller.start('xx');
   assert.equal(sessions.length, 3);
   assert.throws(() => appendDictation('x'.repeat(20000), 'a'), /20000/);
-  assert.throws(() => appendDictation('draft', ' '), /核对/);
+  assert.throws(() => appendDictation('draft', ' '), /未识别/);
   assert.equal(recognitionFactory({}), null);
   assert.equal(recognitionFactory({ webkitSpeechRecognition: class {} })() instanceof Object, true);
 });
@@ -319,15 +319,15 @@ test('actual service worker bypasses private routes, caches only static resource
   assert.equal(stored.size, 0);
 });
 
-test('dictation expires after sixty seconds and releases recording without auto-accepting text', (t) => {
+test('dictation expires after sixty seconds and releases recording with only final text', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { controller, sessions, states } = fixture(t);
   controller.start('zh-CN');
-  sessions[0].onresult({ results: [result('TEST 100', true)] });
+  sessions[0].onresult({ results: [result('TEST 100', true), result('pending', false)] });
   const late = sessions[0].onresult;
   t.mock.timers.tick(60000);
   assert.equal(sessions[0].aborted, true);
-  assert.equal(states.at(-1).phase, 'REVIEW');
+  assert.equal(states.at(-1).phase, 'FINAL');
   assert.equal(states.at(-1).text, 'TEST 100');
   assert.match(states.at(-1).error, /60秒/);
   late({ results: [result('late input', true)] });
@@ -339,4 +339,25 @@ test('dictation expires after sixty seconds and releases recording without auto-
   assert.equal(states.at(-1).text, '');
   assert.equal(states.at(-1).interim, '');
   assert.equal(sessions[1].aborted, true);
+});
+
+test('a single final utterance completes once even when the browser does not signal end', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { controller, sessions, states } = fixture(t);
+  controller.start('zh-CN');
+  const current = sessions[0];
+  const end = current.onend;
+  current.onresult({ results: [result('first', true)] });
+  t.mock.timers.tick(1000);
+  current.onresult({ results: [result('updated', true)] });
+  t.mock.timers.tick(1199);
+  assert.equal(states.filter((s) => s.phase === 'FINAL').length, 0);
+  t.mock.timers.tick(1);
+  end();
+  t.mock.timers.tick(61000);
+  assert.deepEqual(
+    states.filter((s) => s.phase === 'FINAL').map((s) => s.text),
+    ['updated'],
+  );
+  assert.equal(current.aborted, true);
 });

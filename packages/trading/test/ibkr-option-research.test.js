@@ -1,3 +1,4 @@
+import { observeIbkrOrderTypes } from '../../infrastructure/src/ibkr-rule-observation.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createProviders } from '../providers.js';
@@ -5,6 +6,7 @@ import { createTaskRuntime } from '../task-composition.js';
 import { quoteData } from '../../infrastructure/src/ibkr-option-fields.ts';
 import {
   IbkrOptionQuerySchema,
+  IbkrListedOptionSchema,
   IbkrOptionReportSchema,
 } from '../../contracts/src/ibkr-option-research.ts';
 
@@ -107,6 +109,10 @@ function setup(edit = {}, config = settings) {
         snapshots++;
         if (snapshots === 1) return Response.json([{ conid: 17 }]);
         return Response.json(edit.quotes ?? [{ ...quote, _updated: Date.now() }]);
+      }
+      if (edit.rules && op === 'contract/' + String(edit.rules.con_id) + '/info-and-rules') {
+        assert.deepEqual([...u.searchParams], [['isBuy', edit.buy ? 'true' : 'false']]);
+        return Response.json(edit.rules);
       }
       throw Error('Unapproved route');
     },
@@ -219,4 +225,155 @@ test('zero OI, formatted interest, frozen, stale, crossed and absent option quot
   assert.equal(make({ 7308: '999' }).delta, null);
   assert.equal(make({ 7308: '0' }).delta, '0');
   assert.equal(quoteData(undefined, candidate, q, now).filter, 'INCOMPLETE');
+});
+
+test('one IBKR tick retains the six supplied fields, zero, precision and unknown field ages without a position conversion', () => {
+  const now = Date.parse('2026-01-12T17:00:00Z');
+  const data = (value) =>
+    quoteData(
+      {
+        ...quote,
+        6509: 'ZBd',
+        7633: '31.2%',
+        7308: '0.8',
+        7309: '0.004',
+        7310: '-0.072',
+        7311: '0.06',
+        7638: value,
+        _updated: now - 3200,
+      },
+      candidate,
+      q,
+      now,
+    );
+  for (const [raw, exact] of [
+    ['703', 703],
+    ['0', 0],
+    ['1.23K', null],
+    ['8.0', null],
+    ['003', null],
+    [null, null],
+  ]) {
+    const item = data(raw);
+    assert.deepEqual(
+      [item.ivPercent, item.delta, item.gamma, item.theta, item.vega],
+      ['31.2', '0.8', '0.004', '-0.072', '0.06'],
+    );
+    assert.equal(item.openInterestRaw, raw);
+    assert.equal(item.openInterestExact, exact);
+    assert.equal(item.updatedAt, '2026-01-12T16:59:56.800Z');
+    assert.equal(item.feed, 'FROZEN');
+    assert.ok(IbkrListedOptionSchema.safeParse(item).success);
+    for (const patch of [
+      { feed: 'REALTIME' },
+      { openInterestExact: 1230 },
+      { filter: 'WITHIN_FILTER' },
+      { issues: [] },
+      { ivPercent: '-3' },
+      { delta: '1.1' },
+      { updatedAt: null },
+    ]) {
+      assert.equal(IbkrListedOptionSchema.safeParse({ ...item, ...patch }).success, false);
+    }
+  }
+  const absent = quoteData(undefined, candidate, q, now);
+  assert.ok(IbkrListedOptionSchema.safeParse(absent).success);
+  assert.equal(absent.updatedAt, null);
+});
+
+const ruleWire = {
+  con_id: 10,
+  symbol: 'AAPL',
+  instrument_type: 'STK',
+  currency: 'USD',
+  multiplier: null,
+  rules: {
+    orderTypes: ['limit', 'stop_limit', 'trailing_stop', 'not-an-action'],
+    tifTypes: ['GTC/o,a', 'DAY/o', 'IOC/LIMIT'],
+    canTradeAcctIds: [id],
+    accountName: 'omitted-owner',
+    displayMessage: 'not for model',
+  },
+};
+test('a user-requested buy-side stock rule observation uses the research tool and discloses neither account permissions nor native OCO approval', async () => {
+  const f = setup({ rules: ruleWire, buy: true });
+  const r = await f.call(options, id, { symbol: 'AAPL', rulesSide: 'BUY' });
+  const data = r.details.data?.ibkrOptions;
+  assert.ok(data);
+  assert.equal(r.details.submitted, false);
+  assert.deepEqual(data.rules, {
+    conid: '10',
+    asset: 'STOCK',
+    side: 'BUY',
+    types: ['limit', 'stop_limit', 'trailing_stop'],
+    timeInForce: ['DAY', 'GTC'],
+    approvalAvailable: false,
+    ocoVerified: false,
+    multiLegVerified: false,
+    orderSubmitted: false,
+  });
+  assert.deepEqual(f.calls, [
+    'accounts',
+    'secdef/search',
+    'contract/10/info-and-rules',
+    'accounts',
+  ]);
+  assert.doesNotMatch(
+    JSON.stringify(data),
+    /canTradeAcctIds|not-an-action|omitted-owner|not for model/,
+  );
+  for (const patch of [
+    { side: 'SELL' },
+    { conid: '44' },
+    { approvalAvailable: true },
+    { multiLegVerified: true },
+    { ocoVerified: true },
+    { orderSubmitted: true },
+    { asset: 'OPTION' },
+    { types: ['other'] },
+  ]) {
+    assert.equal(
+      IbkrOptionReportSchema.safeParse({ ...data, rules: { ...data.rules, ...patch } }).success,
+      false,
+    );
+  }
+  assert.equal(IbkrOptionReportSchema.safeParse({ ...data, rules: undefined }).success, false);
+  assert.equal(IbkrOptionQuerySchema.safeParse({ ...q, rulesSide: 'SELL' }).success, false);
+});
+test('a sell-side option rule lookup binds one OCC contract and refuses unknown terms, conflicting sides, and disallowed accounts', async () => {
+  const rules = {
+    ...ruleWire,
+    con_id: 17,
+    instrument_type: 'OPT',
+    local_symbol: 'AAPL  ' + String(year).slice(-2) + '0115C00200000',
+    multiplier: '100',
+  };
+  const target = { conid: '17', symbol: 'AAPL', side: 'SELL', accountId: id, option: candidate };
+  const parsed = observeIbkrOrderTypes(rules, target);
+  assert.equal(parsed.side, 'SELL');
+  for (const patch of [
+    { symbol: 'MSFT' },
+    { currency: 'EUR' },
+    { instrument_type: 'STK' },
+    { multiplier: null },
+    { multiplier: 10 },
+    { local_symbol: rules.local_symbol.replace('AAPL', 'TEST') },
+    { local_symbol: rules.local_symbol.replace('C00', 'P00') },
+    { local_symbol: rules.local_symbol.replace('0115', '0116') },
+    { local_symbol: rules.local_symbol.slice(0, -1) + '1' },
+    { rules: { ...ruleWire.rules, canTradeAcctIds: ['OTHER'] } },
+    { rules: { ...ruleWire.rules, error: 'private error' } },
+  ]) {
+    assert.throws(() => observeIbkrOrderTypes({ ...rules, ...patch }, target));
+  }
+  const f = setup({ rules, buy: false });
+  const result = await f.call(options, id, {
+    ...q,
+    expiration: candidate.expiration,
+    rulesSide: 'SELL',
+  });
+  assert.deepEqual(result.details.data?.ibkrOptions.rules, parsed);
+  assert.equal(result.details.submitted, false);
+  assert.ok(f.calls.includes('contract/17/info-and-rules'));
+  assert.equal(f.calls.at(-1), 'accounts');
 });

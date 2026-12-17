@@ -1,0 +1,148 @@
+import { useState, useEffect, useRef, type ReactNode } from 'react';
+import type { Language } from '../../../../packages/contracts/src/language.ts';
+import { useI18n } from '../shared/i18n.tsx';
+import { MobilePush } from './MobilePush.tsx';
+
+type Shell = { standalone: boolean; registration: ServiceWorkerRegistration | null };
+export function useShell(): Shell {
+  const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
+  const standalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    Reflect.get(navigator, 'standalone') === true;
+  useEffect(() => {
+    let alive = true;
+    const base = new URL('./', location.href);
+    if (window.isSecureContext && 'serviceWorker' in navigator)
+      void navigator.serviceWorker
+        .register(new URL('mobile-worker.js', base), { scope: base.href, updateViaCache: 'none' })
+        .then(async () => {
+          const worker = await navigator.serviceWorker.ready;
+          if (
+            alive &&
+            worker.scope === base.href &&
+            worker.active?.scriptURL === new URL('mobile-worker.js', base).href
+          )
+            setRegistration(worker);
+        })
+        .catch(() => {
+          if (alive) setRegistration(null);
+        });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return { standalone, registration };
+}
+
+const strokes = {
+  bell: 'M18 9a6 6 0 0 0-12 0c0 5-2.2 5.6-2.2 7a1 1 0 0 0 1 1h14.4a1 1 0 0 0 1-1C20.2 14.6 18 14 18 9ZM10 20a2.6 2.6 0 0 0 4 0',
+  more: 'M5 12h.2M12 12h.2M19 12h.2',
+  close: 'm6 6 12 12M6 18 18 6',
+  arrow: 'M12 20V4M5.5 10.5 12 4l6.5 6.5',
+  copy: 'M9 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM4 16V5a2 2 0 0 1 2-2h9',
+  report:
+    'M4 18V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM8 15v-3M12 15V8M16 15v-5',
+  news: 'M5 4h12v14a2 2 0 0 0 4 0V8h-4M5 4v14a2 2 0 0 0 2 2h12M8 8h6M8 12h6M8 16h3',
+  cost: 'M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0ZM12 6v12M15 8.5h-4a1.75 1.75 0 0 0 0 3.5h2a1.75 1.75 0 0 1 0 3.5H9',
+  check: 'm5 12 4 4L19 6',
+};
+export function SymbolIcon({ name }: { name: keyof typeof strokes }): ReactNode {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={name === 'more' ? 3.4 : 1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      width="23"
+      height="23"
+      aria-hidden="true"
+    >
+      <path d={strokes[name]} />
+    </svg>
+  );
+}
+
+interface Bar {
+  lang: Language;
+  change: (language: Language) => void;
+  shell: Shell;
+  children?: ReactNode;
+  onOverlay?: (open: boolean) => void;
+}
+export function PhoneBar({ lang, change, shell, children, onOverlay }: Bar): ReactNode {
+  const t = useI18n();
+  const [panel, setPanel] = useState<'alerts' | 'menu' | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  function show(kind: 'alerts' | 'menu'): void {
+    setPanel(kind);
+    onOverlay?.(true);
+    dialog.current?.showModal();
+  }
+  return (
+    <>
+      <header className="brand">
+        <strong>trading agent</strong>
+        <button
+          className="symbol"
+          type="button"
+          aria-label={t('手机提醒')}
+          onClick={() => show('alerts')}
+        >
+          <SymbolIcon name="bell" />
+        </button>
+        <button
+          className="symbol"
+          type="button"
+          aria-label={t('更多选项')}
+          onClick={() => show('menu')}
+        >
+          <SymbolIcon name="more" />
+        </button>
+      </header>
+      <dialog
+        ref={dialog}
+        className="phone-sheet"
+        aria-labelledby="sheet-title"
+        onClose={() => {
+          setPanel(null);
+          onOverlay?.(false);
+        }}
+      >
+        <div className="sheet-title">
+          <h2 id="sheet-title">{panel === 'alerts' ? t('手机提醒') : t('更多选项')}</h2>
+          <button
+            type="button"
+            className="symbol"
+            aria-label={t('关闭')}
+            onClick={() => dialog.current?.close()}
+          >
+            <SymbolIcon name="close" />
+          </button>
+        </div>
+        {panel === 'alerts' && <MobilePush {...shell} />}
+        {panel === 'menu' && (
+          <>
+            <label>
+              {t('语音与语言')}
+              <select
+                value={lang}
+                aria-label="Language"
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === 'zh' || value === 'zh-TW' || value === 'en') change(value);
+                }}
+              >
+                <option value="zh">{t('简体中文')}</option>
+                <option value="zh-TW">{t('繁體中文')}</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            {children}
+          </>
+        )}
+      </dialog>
+    </>
+  );
+}

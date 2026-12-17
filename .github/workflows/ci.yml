@@ -38,6 +38,9 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm run build:web
+      - run: npm run build:mobile
+      - run: npm run check:hub
+      - run: npm run check:mobile
       - run: npm run check:startup
       - run: node scripts/check-publication.mjs
       - run: npm test

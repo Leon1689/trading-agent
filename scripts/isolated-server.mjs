@@ -7,8 +7,15 @@ import assert from 'node:assert/strict';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const cli = join(root, 'apps/trading-agent/cli.js');
 
-export async function withServer(env, home, verify) {
-  const child = spawn(process.execPath, [cli, 'serve', '--home', home, '--port', '0'], {
+export function withServer(env, home, verify) {
+  return withLocalProcess(env, [cli, 'serve', '--home', home, '--port', '0'], verify, 30000);
+}
+export function withHubLaunch(env, verify) {
+  // In addition to starting the listener, the Hub builds a fresh UI at launch.
+  return withLocalProcess(env, [join(root, 'scripts/hub.mjs')], verify, 90000);
+}
+async function withLocalProcess(env, args, verify, timeout) {
+  const child = spawn(process.execPath, args, {
     env,
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -24,7 +31,7 @@ export async function withServer(env, home, verify) {
   try {
     const url = await Promise.race([
       new Promise((resolve, reject) => {
-        warmup = setTimeout(() => reject(new Error('CLI startup timed out.')), 30000);
+        warmup = setTimeout(() => reject(new Error('CLI startup timed out.')), timeout);
         output.on('line', (line) => {
           if (!line.startsWith('Open: ')) return;
           const raw = line.slice(6);

@@ -113,14 +113,14 @@ export function addLocalDraft(orders, accountId, draft) {
   return 'CREATED';
 }
 
-export async function openOrderDesk(input) {
+export async function openOrderDesk(input, mobile) {
   const argv = [...input];
   const { baseUrl, amend, draft } = orderOptions(argv);
   const accountId = await verifyPaperSession(baseUrl);
   const config = orderProfile(argv, accountId);
   const home = orderHome(homedir(), accountId);
   const { startTradingServer } = await import('../apps/api/server.js');
-  const server = await startTradingServer({ home, config, port: 0 });
+  const server = await startTradingServer({ home, config, port: 0, mobile });
   try {
     const { execution, providers, pi, scheduler, orderMonitoring, strategyMonitoring, computer } =
       server.runtime.config;

@@ -101,10 +101,23 @@ function hasError(report, code) {
   );
 }
 
-test('expected requirement groups contain exactly 114 distinct IDs', () => {
-  assert.equal(EXPECTED_REQUIREMENT_IDS.length, 114);
-  assert.equal(new Set(EXPECTED_REQUIREMENT_IDS).size, 114);
-  for (const id of ['T01', 'T07', 'A07', 'E06', 'U06', 'W10', 'G08', 'F01', 'F70']) {
+test('expected requirement groups contain exactly 117 distinct IDs', () => {
+  assert.equal(EXPECTED_REQUIREMENT_IDS.length, 117);
+  assert.equal(new Set(EXPECTED_REQUIREMENT_IDS).size, 117);
+  for (const id of [
+    'T01',
+    'T07',
+    'A07',
+    'E06',
+    'U06',
+    'U07',
+    'U08',
+    'W10',
+    'G08',
+    'G09',
+    'F01',
+    'F70',
+  ]) {
     assert.ok(EXPECTED_REQUIREMENT_IDS.includes(id));
   }
 });
@@ -116,8 +129,8 @@ test('audit lists all unfinished requirements and defaults evidence arrays to em
   assert.equal(report.valid, true);
   assert.equal(report.complete, false);
   assert.equal(report.verified, 0);
-  assert.equal(report.remaining, 114);
-  assert.equal(report.requirements.length, 114);
+  assert.equal(report.remaining, 117);
+  assert.equal(report.requirements.length, 117);
   assert.deepEqual(report.requirements[0].implementation, []);
   assert.deepEqual(report.requirements[0].verification, []);
   assert.equal(report.notice, EVIDENCE_NOTICE);
@@ -131,7 +144,7 @@ test('default and explicit complete modes fail unfinished work, audit exits zero
     assert.equal(output.status, 1);
     const report = JSON.parse(output.stdout);
     assert.equal(report.complete, false);
-    assert.equal(report.remaining, 114);
+    assert.equal(report.remaining, 117);
     assert.equal(report.mode, 'complete');
   }
   const audit = run(f.root, '--audit', '--json');
@@ -139,7 +152,7 @@ test('default and explicit complete modes fail unfinished work, audit exits zero
   assert.equal(JSON.parse(audit.stdout).complete, false);
   const text = run(f.root, '--audit');
   assert.equal(text.status, 0);
-  assert.match(text.stdout, /remaining: 114/);
+  assert.match(text.stdout, /remaining: 117/);
   assert.match(text.stdout, /not implementation completion/);
   for (const id of EXPECTED_REQUIREMENT_IDS) {
     assert.match(text.stdout, new RegExp(`^${id} \\[TODO\\]`, 'm'));
@@ -154,7 +167,7 @@ test('all VERIFIED with intact evidence passes declaration completeness only', a
   assert.equal(report.complete, true);
   assert.equal(report.valid, true);
   assert.equal(report.remaining, 0);
-  assert.equal(report.verified, 114);
+  assert.equal(report.verified, 117);
   assert.match(report.notice, /does not execute tests or commands/);
   assert.match(report.notice, /prove implementation behavior/);
 });
@@ -169,7 +182,7 @@ test('IMPLEMENTED, IN_PROGRESS, BLOCKED and TODO never count as VERIFIED', async
   const report = await auditAgentDesign({ root: f.root });
   assert.equal(report.valid, true);
   assert.equal(report.exitCode, 1);
-  assert.equal(report.verified, 110);
+  assert.equal(report.verified, EXPECTED_REQUIREMENT_IDS.length - 4);
   assert.equal(report.remaining, 4);
 });
 

@@ -47,6 +47,7 @@ export async function ibkrOptionResearch(
         ACCOUNT_SCOPE: '请核实唯一的 PAPER 账户、登录和选中状态。',
         STRIKE_NOT_LISTED: 'IBKR 未列出该行权价，请先查询所选月份的行权价列表。',
         MONTH_NOT_LISTED: 'IBKR 未列出该合约月份，请先查询可用月份。',
+        RULES_UNAVAILABLE: '当前合约的订单类型或账户范围无法核实。',
         CONTRACT_MISMATCH: '期权合约身份冲突，本次不展示报价。',
       };
       const code =
@@ -70,6 +71,16 @@ export async function ibkrOptionResearch(
     )
   )
     throw new TradingTaskError('SOURCE_QUERY_MISMATCH', '期权合约或时点与请求不符。', 502);
+  if (result.rules) {
+    state.sources.push({
+      label: 'IBKR.PAPER.contractRules',
+      source: 'IBKR_PAPER',
+      asOf: result.checkedAt,
+    });
+    state.warnings.push(
+      '合约返回的订单类型和有效期分列，仅限所查方向。不可推断组合兼容、原生 OCO 或交易授权。',
+    );
+  }
   state.sources.push({ label: 'IBKR.PAPER.options', source: 'IBKR_PAPER', asOf: result.checkedAt });
   if (q.strike && !result.contracts.length)
     missing(state, 'ibkrOptions.contracts', '没有匹配的到期合约。');
@@ -83,7 +94,7 @@ export async function ibkrOptionResearch(
   );
   if (q.strike)
     state.warnings.push(
-      'IV 为百分数，Greeks 沿用 IBKR 报值。未平仓量缩写不能代替精确张数，冻结、延迟或缺项不能视为可成交。',
+      'IV 为百分数，Greeks 沿用 IBKR 报值，不乘合约乘数。Theta 时距和单个字段的独立时间未知。OI 仅 openInterestExact 非空时有精确张数。冻结、延迟或缺项不能视为可成交。',
     );
   return safeDocument({
     question: input.question,

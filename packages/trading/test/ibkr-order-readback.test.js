@@ -69,6 +69,7 @@ const api = {
   accounts: '/iserver/accounts',
   orders: '/iserver/account/orders',
   trades: '/iserver/account/trades',
+  detail: '/iserver/account/order/status/1234501',
 };
 function fixture(t, records = [record]) {
   const root = mkdtempSync(join(tmpdir(), 'paper-lookup-'));
@@ -99,6 +100,10 @@ function fixture(t, records = [record]) {
         if (params.force === true) return { orders: [], snapshot: true };
         return { orders: state.orders, snapshot: state.snapshot };
       }
+      if (path === api.detail) {
+        if (!state.detail) throw Error('unavailable');
+        return state.detail;
+      }
       if (path === api.trades) {
         if (state.tradeError) throw Error('private data');
         return state.trades;
@@ -117,13 +122,24 @@ test('IBKR reconnect: read-only original lookup keeps the local file unchanged a
   assert.equal(hash(readFileSync(f.path)), before);
   assert.deepEqual(
     f.calls.map((x) => x[0]),
-    [api.accounts, api.orders, api.orders, api.accounts, api.trades, api.accounts],
+    [
+      api.accounts,
+      api.orders,
+      api.orders,
+      api.accounts,
+      api.detail,
+      api.accounts,
+      api.trades,
+      api.accounts,
+    ],
   );
   assert.deepEqual(
     f.calls.filter((c) => c[0] === api.orders).map((x) => x[1].force),
     [true, false],
   );
   assert.deepEqual(f.calls.find((c) => c[0] === api.trades)[1], { days: 7 });
+  assert.equal(r.detail.kind, 'UNAVAILABLE');
+  assert.match(describeReadback(r), /单笔接口暂不可用/);
   assert.match(describeReadback(r), /状态未知/);
   assert.match(describeReadback(r), /不能据此断定未成交/);
   assert.doesNotMatch(
@@ -138,6 +154,7 @@ test('IBKR reconnect: the one-shot reader distinguishes linked executions, valid
   const r = await f.run();
   assert.equal(r.order, 'MATCHED');
   assert.equal(r.status, 'Inactive');
+  assert.ok(!f.calls.some(([path]) => path === api.detail));
   assert.equal(r.validityDiffers, true);
   assert.equal(r.filled, '0');
   assert.equal(r.remaining, '2');
@@ -319,4 +336,74 @@ test('IBKR reconnect: a later list cannot reopen a settled order or bypass confl
   const wrong = fixture(t, [{ ...prior, receipt: { ...prior.receipt, orderId: '101' } }]);
   await assert.rejects(wrong.run(), { code: 'PRIVATE_HISTORY' });
   assert.equal(wrong.calls.length, 0);
+});
+
+test('IBKR reconnect: an isolated detail is advisory only and cannot erase, free, or replace a missing original', async (t) => {
+  const f = fixture(t);
+  const initial = hash(readFileSync(f.path));
+  const sample = {
+    account: selected,
+    order_id: record.brokerOrderId,
+    order_ref: record.clientOrderId,
+    conid: fields.conid,
+    sec_type: 'STK',
+    symbol: fields.symbol,
+    order_type: 'LMT',
+    order_status: 'Inactive',
+    tif: 'GTC',
+    total_size: '2',
+    size: '2',
+    cum_fill: '0',
+    side: 'B',
+    currency: 'USD',
+    order_status_description: 'never-printed',
+  };
+  f.state.detail = sample;
+  const report = await f.run();
+  assert.equal(report.order, 'MISSING');
+  assert.equal(report.status, undefined);
+  assert.equal(report.filled, undefined);
+  assert.deepEqual(report.detail, {
+    kind: 'DETAIL_ONLY',
+    status: 'Inactive',
+    validityDiffers: true,
+  });
+  const display = describeReadback(report);
+  assert.match(display, /单笔接口单独报告 Inactive/);
+  assert.match(display, /有效期与原单不一致/);
+  assert.doesNotMatch(display + JSON.stringify(report), /never-printed|1234501|DU1|hidden-ref/);
+  for (const patch of [
+    { account: 'DU2' },
+    { acctcode: 'DU2' },
+    { order_id: '999' },
+    { order_ref: 'other' },
+    { conid: 888 },
+    { symbol: 'OTHER' },
+    { sec_type: 'OPT' },
+    { side: 'S' },
+    { total_size: 3 },
+    { cum_fill: 2 },
+    { order_status: 'Filled' },
+    { order_status: 'invented' },
+  ]) {
+    f.state.detail = { ...sample, ...patch };
+    assert.deepEqual((await f.run()).detail, { kind: 'UNVERIFIED' });
+  }
+  f.state.detail = { ...sample, order_status: 'Filled', cum_fill: '2', size: '0' };
+  const final = await f.run();
+  assert.equal(final.detail.status, 'Filled');
+  assert.equal(final.order, 'MISSING');
+  assert.equal(final.status, undefined);
+  assert.equal(hash(readFileSync(f.path)), initial);
+});
+test('IBKR reconnect: the additional read requires a verified missing entry and a stable PAPER account', async (t) => {
+  const f = fixture(t);
+  f.state.snapshot = false;
+  assert.equal((await f.run()).detail, undefined);
+  assert.ok(!f.calls.some(([path]) => path === api.detail));
+  const g = fixture(t);
+  g.state.switch = 3;
+  await assert.rejects(g.run(), { code: 'IBKR_PAPER_SESSION_REQUIRED' });
+  assert.ok(g.calls.some(([path]) => path === api.detail));
+  assert.ok(!g.calls.some(([path]) => path === api.trades));
 });

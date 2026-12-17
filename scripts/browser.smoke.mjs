@@ -25,50 +25,29 @@ async function reviewChat(page) {
   await page.getByLabel('会话名称', { exact: true }).fill(title);
   await button(page, '保存名称').click();
   await page.getByRole('heading', { name: title }).waitFor();
-  await page.getByText('语音输入 · 先核对文字', { exact: true }).click();
-  assert.equal(await page.getByLabel('本次允许使用浏览器麦克风与语音服务').isChecked(), false);
-  assert.equal(await button(page, '开始语音输入').isDisabled(), true);
-  const transcript = page.getByLabel('待核对的识别文字');
-  assert.equal(await transcript.isDisabled(), true);
-  const consent = page.getByLabel('本次允许使用浏览器麦克风与语音服务');
-  const panel = page.locator('.voice-panel');
   const draft = page.locator('#message');
+  assert.equal(await page.locator('.question-field textarea').count(), 1);
+  assert.equal(await page.locator('.question-field input[type=checkbox]').count(), 0);
+  assert.equal(await page.getByText(/核对后加入草稿|待核对的识别文字/).count(), 0);
   await draft.fill('Existing text');
-  await consent.check();
   await button(page, '开始语音输入').click();
-  await panel
+  await page
+    .locator('.voice-inline')
     .getByRole('alert')
     .filter({ hasText: /未识别到语音/ })
     .waitFor();
-  assert.equal(await consent.isChecked(), false);
-  assert.equal(await button(page, '核对后加入草稿').isDisabled(), true);
-  assert.equal(await transcript.inputValue(), '');
   assert.equal(await draft.inputValue(), 'Existing text');
-  assert.equal(await panel.getByText('请核对后加入草稿', { exact: true }).count(), 0);
-  await consent.check();
-  assert.equal(await panel.getByRole('alert').count(), 0);
-  assert.match(await panel.getByRole('status').innerText(), /准备就绪/);
-  assert.equal(await button(page, '停止并核对').isDisabled(), true);
   await button(page, '开始语音输入').click();
-  await panel.getByText('正在听取语音…', { exact: true }).waitFor();
-  assert.equal(await button(page, '核对后加入草稿').isDisabled(), true);
-  await button(page, '停止并核对').click();
-  await panel.getByText('请核对后加入草稿', { exact: true }).waitFor();
-  assert.equal(await transcript.inputValue(), 'Synthetic review only');
-  await transcript.fill('语音测试一二三');
-  await button(page, '核对后加入草稿').click();
-  assert.equal(await draft.inputValue(), 'Existing text\n语音测试一二三');
-  assert.equal(await consent.isChecked(), false);
-  assert.equal(await transcript.inputValue(), '');
+  await page.getByText('正在听…', { exact: true }).waitFor();
+  assert.equal(await page.locator('.composer button[type=submit]').isDisabled(), true);
+  await draft.fill('typed while speaking');
+  await button(page, '停止语音输入').click();
+  assert.equal(await draft.inputValue(), 'typed while speaking\n语音测试一二三');
   await draft.fill('');
-  await consent.check();
   await button(page, '开始语音输入').click();
-  await button(page, '停止并核对').click();
-  assert.equal(await transcript.inputValue(), 'Synthetic review only');
-  await transcript.fill('Edited review');
-  await page.getByText('语音输入 · 先核对文字', { exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('.voice-panel textarea')?.value === '');
-  assert.equal(await page.locator('#message').inputValue(), '');
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await button(page, '开始语音输入').waitFor();
+  assert.equal(await draft.inputValue(), '');
   await checkWidth(page);
 }
 
@@ -167,7 +146,7 @@ test(
           locale: 'zh-CN',
         });
         page.setDefaultTimeout(12000);
-        // The offline fixture exercises review and discard without opening a microphone.
+        // The offline fixture exercises voice entry and cancellation without opening a microphone.
         await page.addInitScript(() => {
           let starts = 0;
           window.SpeechRecognition = class {
@@ -178,7 +157,7 @@ test(
             abort() {}
             stop() {
               this.onresult({
-                results: [{ isFinal: true, 0: { transcript: 'Synthetic review only' } }],
+                results: [{ isFinal: true, 0: { transcript: '语音测试一二三' } }],
               });
               this.onend();
             }

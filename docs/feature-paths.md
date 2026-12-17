@@ -203,7 +203,7 @@
 
 价格、财务和回测共享图表与数据表口径，财务披露冲突留空，可复核原始值。 个股卡保留券商快照的原值和单位，另呈现个人名义与实际成本。股数不一致会提示。
 
-- 界面组件　[`Financials`](../apps/web/src/features/chat/research/SecurityCharts.tsx)、[`SeriesChart`](../apps/web/src/shared/SeriesChart.tsx)、[`EquityCurve`](../apps/web/src/shared/task-cards.tsx)、[`StockCostCard`](../apps/web/src/features/positions/StockCostPanel.tsx)
+- 界面组件　[`Financials`](../apps/web/src/features/chat/research/SecurityCharts.tsx)、[`SeriesChart`](../apps/web/src/shared/SeriesChart.tsx)、[`EquityCurve`](../apps/web/src/shared/task-cards.tsx)、[`StockCostCard`](../apps/web/src/features/positions/StockCostCard.tsx)
 - 应用服务　[`researchMarket`](../packages/application/src/tasks/market-research.ts)、[`backtestStrategy`](../packages/application/src/tasks/backtest.ts)、[`readStockCosts`](../packages/application/src/stock-cost-report.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/research_market`、`POST /api/tasks/backtest_strategy`、`POST /api/human/stock-costs/view`
 - 原验收条件　证券卡及价格/财务/回测图支持指标与区间选择、放大及数据表；图与表共享时点和单位。
@@ -526,7 +526,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 个人成本使用已核对账本，净 Delta 由程序计算。跨账户绑定、真实来源与场景覆盖按原条件复核。 按 N、P、Q 计算个人实际成本。多头买入、平仓、费用和卖方收支进入 P。本人确认的本机显示与假设试算分开。
 
-- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`WheelResearch`](../apps/web/src/features/positions/WheelResearch.tsx)、[`WheelHoldingsBrief`](../apps/web/src/features/positions/WheelHoldingsBrief.tsx)、[`WheelDelta`](../apps/web/src/shared/WheelDelta.tsx)、[`StockCostCard`](../apps/web/src/features/positions/StockCostPanel.tsx)、[`StockBasis`](../apps/web/src/features/positions/StockBasis.tsx)、[`LongOptions`](../apps/web/src/features/positions/LongOptions.tsx)、[`CostForDiscussion`](../apps/web/src/features/positions/StockCostWorkspace.tsx)
+- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`WheelResearch`](../apps/web/src/features/positions/WheelResearch.tsx)、[`WheelHoldingsBrief`](../apps/web/src/features/positions/WheelHoldingsBrief.tsx)、[`WheelDelta`](../apps/web/src/shared/WheelDelta.tsx)、[`StockCostCard`](../apps/web/src/features/positions/StockCostCard.tsx)、[`StockBasis`](../apps/web/src/features/positions/StockBasis.tsx)、[`LongOptions`](../apps/web/src/features/positions/LongOptions.tsx)、[`CostForDiscussion`](../apps/web/src/features/positions/StockCostWorkspace.tsx)
 - 应用服务　[`assessPosition`](../packages/application/src/tasks/wheel.ts)、[`analyzeWheel`](../packages/application/src/wheel-analysis.ts)、[`accountWheelBrief`](../packages/application/src/wheel-account-brief.ts)、[`createWheelTasks`](../packages/application/src/tasks/wheel.ts)、[`readStockCosts`](../packages/application/src/stock-cost-report.ts)、[`HumanLongOptionService`](../packages/application/src/long-options.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/assess_position`、`POST /api/tasks/suggest_cc_roll`、`POST /api/tasks/suggest_csp`、`POST /api/tasks/prepare_portfolio_brief`、`POST /api/human/stock-costs/view`、`POST /api/human/stock-costs/preview`、`POST /api/human/stock-costs/save`、`POST /api/human/ledger-bindings`
 - 原验收条件　将W01–W10规则接入对话与持仓卡，展示个人成本和净Delta，不能由模型算术覆盖确定性结果。
@@ -827,13 +827,13 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **通知中心**　T/E
 
-收件箱 › 通知投递与隐私、通知保留与恢复、未读通知下的核对远端投递
+收件箱 › 通知投递与隐私、手机提醒、未读筛选和逐条发送确认
 
-桌面提醒仅本页主动启用。远端仅支持显式配置的 Pushover 固定通用提示，每条未读通知须由本人核对并确认一次。服务受理不能证明设备送达。
+未读筛选、标读、保留和隐私。Mac 桌面、Pushover 和 iPhone 分别授权，手机须配对并在电脑按通知逐次确认。队列受理与真机收到分开。
 
-- 界面组件　[`NotificationCenter`](../apps/web/src/features/inbox/NotificationCenter.tsx)、[`NotificationRetention`](../apps/web/src/features/inbox/NotificationRetention.tsx)、[`NotificationDelivery`](../apps/web/src/features/inbox/NotificationDelivery.tsx)、[`RemoteNotification`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`RemotePushStatus`](../apps/web/src/features/inbox/RemoteNotification.tsx)
+- 界面组件　[`NotificationCenter`](../apps/web/src/features/inbox/NotificationCenter.tsx)、[`NotificationRetention`](../apps/web/src/features/inbox/NotificationRetention.tsx)、[`NotificationDelivery`](../apps/web/src/features/inbox/NotificationDelivery.tsx)、[`RemoteNotification`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`RemotePushStatus`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`PhoneAlerts`](../apps/web/src/features/inbox/PhoneAlerts.tsx)
 - 应用服务　[`list`](../packages/application/src/notification-retention.ts)、[`markRead`](../packages/application/src/personal-workspace.ts)、[`preview`](../packages/application/src/notification-push.ts)、[`deliver`](../packages/application/src/notification-push.ts)
-- [接口](../apps/api/src/response-contracts.ts)　`GET /api/inbox/notices`、`POST /api/inbox/:id/read`、`GET /api/inbox/retention`、`PATCH /api/inbox/retention`、`POST /api/inbox/retention/archive`、`POST /api/inbox/notices/:id/restore`、`GET /api/inbox/push`、`POST /api/human/notification-push/preview`、`POST /api/human/notification-push/send`、`GET /api/inbox/notifications`
+- [接口](../apps/api/src/response-contracts.ts)　`GET /api/inbox/notices`、`POST /api/inbox/:id/read`、`GET /api/inbox/retention`、`PATCH /api/inbox/retention`、`POST /api/inbox/retention/archive`、`POST /api/inbox/notices/:id/restore`、`GET /api/inbox/push`、`POST /api/human/notification-push/preview`、`POST /api/human/notification-push/send`、`GET /api/inbox/notifications`、`GET /api/human/iphone-alerts`、`POST /api/human/iphone-alerts/invite`、`POST /api/human/iphone-alerts/enroll`、`POST /api/human/iphone-alerts/disconnect`、`POST /api/human/iphone-alerts/preview`、`POST /api/human/iphone-alerts/send`
 - 原验收条件　通知有未读、标读、过滤、保留周期与隐私控制；本地/桌面/远端投递能力及失败状态明确。
 - 关联行为测试
   - [eligibility uses exact last-change cutoff, preserves unread/future/archived notices and ignores untrusted creation dates](../packages/trading/test/notification-retention.test.js)
@@ -863,6 +863,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [desktop show and click observations are counted separately from attempts and never mark a notice read](../apps/web/test/desktop-delivery.test.js)
   - [desktop callbacks from released handles or revoked permissions cannot open a private view](../apps/web/test/desktop-delivery.test.js)
   - [desktop events during platform construction cannot report more shows than attempts](../apps/web/test/desktop-delivery.test.js)
+  - [one encrypted Web Push uses only the enrolled Apple endpoint and an active per-notice desktop confirmation](../packages/trading/test/iphone-alerts.test.js)
 
 ## F32
 
@@ -943,11 +944,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **止盈止损、条件规则、复杂订单**　T/E/D
 
-对话 › 研究和拟单 › 拟定订单 › 条件与多腿演练，持仓简报 › 本机仿真 › 条件单，收件箱 › 人工确认
+对话 › 条件与组合本机演练、IBKR 期权链与流动性筛选 › 合约订单类型
 
-本机仿真可验证 OCO 等规则。券商条件触发与复杂多腿能力另行核对，未支持时阻断。 S268 条件研究及订单输入复用 PAPER 账号格式。实际条件、组合和触发权限仍待核对。
+按本人输入核对规则与每条腿。仅只读查询单项合约订单类型和有效期，未授权券商触发、OCO、组合或自动交易。
 
-- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`ConditionalWorkspace`](../apps/web/src/features/positions/ConditionalWorkspace.tsx)、[`OrderStudy`](../apps/web/src/features/chat/OrderStudy.tsx)、[`StudyFields`](../apps/web/src/features/chat/OrderStudyForm.tsx)、[`StudySummary`](../apps/web/src/features/chat/OrderStudySummary.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)
+- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`ConditionalWorkspace`](../apps/web/src/features/positions/ConditionalWorkspace.tsx)、[`OrderStudy`](../apps/web/src/features/chat/OrderStudy.tsx)、[`StudyFields`](../apps/web/src/features/chat/OrderStudyForm.tsx)、[`StudySummary`](../apps/web/src/features/chat/OrderStudySummary.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`IbkrOptionTable`](../apps/web/src/features/chat/IbkrOptionResearch.tsx)
 - 应用服务　[`create`](../packages/application/src/conditional-paper.ts)、[`evaluate`](../packages/application/src/conditional-paper.ts)、[`createOrderStudies`](../packages/application/src/order-study.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/local-conditions/query`、`POST /api/human/local-conditions`、`POST /api/human/local-conditions/:id/cancel`、`POST /api/human/local-conditions/:id/evaluate`、`POST /api/human/order-studies/query`、`POST /api/human/order-studies/create`、`POST /api/human/order-studies/check`、`POST /api/human/order-studies/cancel`、`POST /api/human/order-drafts/:id/challenge`
 - 原验收条件　支持止盈/止损/条件/OCO和多腿的可表达规则及券商能力校验；不支持时明确阻断，已审批券商条件单后续触发范围在确认卡披露。
@@ -960,6 +961,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [order study forms retain conid, ratio, option unit, fee, side, window and trigger across all branches](../apps/web/test/order-study.test.js)
   - [IBKR: shared format binds user input, HTML, API and deployment to exact DU and observed DUT shapes](../packages/trading/test/ibkr-paper-identity.test.js)
   - [IBKR: study, monitoring, funding, budget and protection keep the same exact PAPER account](../packages/trading/test/ibkr-paper-identity.test.js)
+  - [a user-requested buy-side stock rule observation uses the research tool and discloses neither account permissions nor native OCO approval](../packages/trading/test/ibkr-option-research.test.js)
 
 ## F35
 
@@ -1286,17 +1288,18 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **手机应用与语音**　D/E
 
-对话 › 听写与朗读，设置 › 移动访问
+对话 › 问题框旁的麦克风与消息朗读，设置 › 移动访问
 
-响应式 Web 与 PWA，听写先生成可核对文字。浏览器请求麦克风许可，语音不能代替确认。真机和设备权限仍待。
+在对话输入框旁点麦克风，停止讲话后最终文字自动进入同一个问题框，由本人发送。朗读单独发起。系统权限及设备可用性依赖当前浏览器。
 
 - 界面组件　[`VoiceInput`](../apps/web/src/features/voice/VoiceInput.tsx)、[`ReadAloud`](../apps/web/src/features/voice/ReadAloud.tsx)、[`PwaAccess`](../apps/web/src/app/PwaAccess.tsx)
 - 应用服务　[`start`](../packages/application/src/chat-jobs.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/chats/:id/turns`
-- 原验收条件　提供移动端自适应/PWA访问及经许可的语音输入/朗读，语音先转成可核对文本；不要求商业原生App上架，不通过语音直接审批。
+- 原验收条件　提供移动端自适应与 PWA 访问、语音输入和朗读。点击问题框旁的麦克风直接开始，应用不重复询问，仅遵循系统授权。说完自动将最终文字填入同一可编辑输入框，保留已有文字，无独立核对或加入草稿步骤。用户主动发送，语音不能直接审批。无需商业原生应用上架。
 - 关联行为测试
-  - [dictation preserves symbols/numbers for review, does not duplicate repeated results or send a draft](../apps/web/test/voice-access.test.js)
+  - [dictation preserves symbols/numbers, does not duplicate repeated results or send a draft](../apps/web/test/voice-access.test.js)
   - [dictation abort detaches callbacks and ignores already queued results across sessions](../apps/web/test/voice-access.test.js)
+  - [a single final utterance completes once even when the browser does not signal end](../apps/web/test/voice-access.test.js)
 
 ## F47
 

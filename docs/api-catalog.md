@@ -1,5 +1,13 @@
 # 任务工具与兼容操作目录
 
+## 2026-12-17 · v233 · 手机与提醒
+
+桌面人机界面使用 `GET /api/human/mobile`，`POST /api/human/mobile/link` 和 `POST /api/human/mobile/revoke` 管理配对。另有 `GET /api/human/iphone-alerts` 和同一前缀的 `POST` 操作 `invite`、`enroll`、`disconnect`、`preview`、`send`。提醒邀请有效期至多 5 分钟，确认仅限单个通知。研究配对与提醒互不继承。
+
+[私人手机服务](private-mobile.md)仅接受 `POST /phone/state`、`/phone/request`、`/phone/disconnect`、`/phone/ask`、`/phone/result`、`/phone/costs` 及静态资源。查询只读取当前设备、当前授权绑定的范围。研究使用既有任务工具，模型工具总数不增加。语音由浏览器转写，应用没有接收原始录音的接口。
+
+`research_market` 继续使用十个已有任务入口。在 `ibkrOptions` 里按本人指定的方向加入 `rulesSide` 可读取股票或期权合约规则。股票用 `symbol`，期权另加 `month`、`right`、`strike` 和 `expiration`。股票须是现有美股期权研究入口可唯一识别的标的。仅接受当前 PAPER 账户的方向和合约，数据不进入审批。订单类型、有效期和账户授权三者分开。
+
 ## 2026-12-16 · v232 · 对话选工具
 
 保留十个交易任务名。`research_market` 的 `companyBrief` 接收 `symbol`、可选 `cik` 及 `ANNUAL / QUARTERLY / LATEST / DISCLOSURES` 任一 `view`。`ibkrOptions` 另行调用，按月、方向和行权价定位合约。手动调用此查询时携带匹配的 `selection`。模型工具从宿主当前会话取得选择，不接受请求中的账户编号。`assess_position` 的 `showStockCost: true` 请求仅在本人页面显示股票成本。`costScenario` 做单独试算，互不混用。

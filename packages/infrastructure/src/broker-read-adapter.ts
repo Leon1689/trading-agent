@@ -205,10 +205,18 @@ export function createBrokerReadAdapter(
       reject('IBKR_PAPER_SESSION_REQUIRED', '读取期间模拟会话已变化，已丢弃本次数据。', 403);
     let orders: ProviderJson[] | null = null;
     try {
-      const response = upstreamObject(
+      let response = upstreamObject(
         await get('ibkr', '/iserver/account/orders', { accountId: id }, {}, signal),
       );
-      const orderRows = rows(response.orders);
+      let orderRows = rows(response.orders);
+      // IBKR may first return an empty, non-snapshot response. Re-read it once,
+      // without clearing the order cache or discarding any observed order.
+      if (paper && response.snapshot !== true && !orderRows.length) {
+        response = upstreamObject(
+          await get('ibkr', '/iserver/account/orders', { accountId: id, force: false }, {}, signal),
+        );
+        orderRows = rows(response.orders);
+      }
       const owned = orderRows.filter((row) => sourceAccount(row) === id);
       orders = owned.slice(0, settings.limits.maxItems).map((row) => ({
         ...upstreamObject(scrub(row)),
@@ -225,7 +233,9 @@ export function createBrokerReadAdapter(
     }
     let executions: ProviderJson[] | null = null;
     try {
-      const response = rows(await get('ibkr', '/iserver/account/trades', {}, {}, signal));
+      const response = rows(
+        await get('ibkr', '/iserver/account/trades', paper ? { days: 7 } : {}, {}, signal),
+      );
       const owned = response.filter((row) => sourceAccount(row) === id);
       executions = owned.slice(0, settings.limits.maxItems).map((row) => ({
         accountId: id,

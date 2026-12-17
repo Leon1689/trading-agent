@@ -34,6 +34,7 @@ export const LAYERS = Object.freeze([
       'node:fs/promises',
       'node:path',
       'node:os',
+      'web-push',
       'zod',
     ],
   },

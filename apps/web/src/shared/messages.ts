@@ -1,5 +1,256 @@
 /** Reviewed UI copy. Dynamic account, numeric, document and model content stays unchanged. */
 export const messages = {
+  '查询期权订单类型还需指定合约月份、到期日、方向和行权价。': {
+    en: 'For option order types, enter the contract month, expiration, right and strike.',
+    'zh-TW': '查詢期權訂單類型還需指定合約月份、到期日、方向和行權價。',
+  },
+  '合约订单类型（可选）': {
+    en: 'Contract order types (optional)',
+    'zh-TW': '合約訂單類型（選填）',
+  },
+  不查订单类型: { en: 'Skip order types', 'zh-TW': '不查訂單類型' },
+  买入方向: { en: 'Buy side', 'zh-TW': '買入方向' },
+  卖出方向: { en: 'Sell side', 'zh-TW': '賣出方向' },
+  券商报告的订单类型: { en: 'Order types reported by broker', 'zh-TW': '券商回報的訂單類型' },
+  '有效期（单独报告）': {
+    en: 'Time in force (reported separately)',
+    'zh-TW': '有效期（獨立回報）',
+  },
+  '未验证原生 OCO 或多腿能力，交易审批未开放。': {
+    en: 'Native OCO and multi-leg support are unverified. Order approval is unavailable here.',
+    'zh-TW': '未驗證原生 OCO 或多腿能力，交易審批未開放。',
+  },
+  '请用键盘听写。': { en: 'Use keyboard dictation.', 'zh-TW': '請用鍵盤聽寫。' },
+  '正在识别…': { en: 'Transcribing…', 'zh-TW': '正在辨識…' },
+  '正在听…': { en: 'Listening…', 'zh-TW': '正在聽…' },
+  '正在启动…': { en: 'Starting…', 'zh-TW': '正在啟動…' },
+  停止语音输入: { en: 'Stop dictation', 'zh-TW': '停止語音輸入' },
+  '已达到60秒录入上限。': { en: 'Reached the 60-second limit.', 'zh-TW': '已達到60秒錄入上限。' },
+  '超过20000字符，请缩短问题。': {
+    en: 'Over 20000 characters. Shorten the question.',
+    'zh-TW': '超過20000字元，請縮短問題。',
+  },
+  '问点什么…': { en: 'Ask a question…', 'zh-TW': '問點什麼…' },
+  查财报: { en: 'Financials', 'zh-TW': '查財報' },
+  看公告: { en: 'Filings', 'zh-TW': '看公告' },
+  算成本: { en: 'Cost basis', 'zh-TW': '算成本' },
+  '帮我查苹果最近的公告，列出重要变化和原文出处。': {
+    en: 'Find Apple’s latest filings with key changes and sources.',
+    'zh-TW': '幫我查蘋果最近的公告，列出重要變化和原文出處。',
+  },
+  更多选项: { en: 'More options', 'zh-TW': '更多選項' },
+  关闭菜单: { en: 'Close menu', 'zh-TW': '關閉選單' },
+  输入问题: { en: 'Ask a question', 'zh-TW': '輸入問題' },
+  复制问题: { en: 'Copy question', 'zh-TW': '複製問題' },
+  清空输入: { en: 'Clear input', 'zh-TW': '清空輸入' },
+  已复制: { en: 'Copied', 'zh-TW': '已複製' },
+  '请长按文字复制。': { en: 'Press and hold to copy.', 'zh-TW': '請長按文字複製。' },
+  '暂时无法订阅 Apple 通知。': {
+    en: 'Apple notifications are unavailable.',
+    'zh-TW': '暫時無法訂閱 Apple 通知。',
+  },
+  '请在电脑确认配对。': { en: 'Confirm pairing on your computer.', 'zh-TW': '請在電腦確認配對。' },
+  已复制回执: { en: 'Receipt copied', 'zh-TW': '已複製回執' },
+  发送: { en: 'Send', 'zh-TW': '傳送' },
+  提问次数已用完: { en: 'Question limit reached', 'zh-TW': '提問次數已用完' },
+  '问题超过8000字符，请缩短。': {
+    en: 'Over 8000 characters. Shorten the question.',
+    'zh-TW': '問題超過8000字元，請縮短。',
+  },
+  语音与语言: { en: 'Voice and language', 'zh-TW': '語音與語言' },
+  在电脑收件箱输入配对码: {
+    en: 'Enter the code in your desktop inbox',
+    'zh-TW': '在電腦收件匣輸入配對碼',
+  },
+  关闭: { en: 'Close', 'zh-TW': '關閉' },
+  示例问题: { en: 'Sample questions', 'zh-TW': '範例問題' },
+  '手机提醒独立授权，只发送通用文字。配对本身不会发送提醒，也不会打开远程访问。': {
+    en: 'Alerts require separate permission and use a fixed message. Pairing does not send an alert or enable remote access.',
+    'zh-TW': '手機提醒須另外授權，只傳送一般文字。配對不會傳送提醒或開啟遠端存取。',
+  },
+  生成提醒配对码: { en: 'Create an alert pairing code', 'zh-TW': '產生提醒配對碼' },
+  复制提醒配对码: { en: 'Copy alert pairing code', 'zh-TW': '複製提醒配對碼' },
+  '配对码已复制。点手机右上角铃铛后粘贴。': {
+    en: 'Code copied. Tap the bell on your phone and paste it.',
+    'zh-TW': '配對碼已複製。點手機右上角鈴鐺後貼上。',
+  },
+  '可手动复制配对码，再在本人的手机上粘贴。': {
+    en: 'Copy the code manually and paste it on your own phone.',
+    'zh-TW': '可手動複製配對碼，再貼到自己的手機。',
+  },
+  '从 iPhone 粘贴加密回执': {
+    en: 'Paste encrypted reply from iPhone',
+    'zh-TW': '從 iPhone 貼上加密回覆',
+  },
+  我已核对这是我本人手机的回执: {
+    en: 'I have verified the reply came from my own phone',
+    'zh-TW': '我已確認這是我本人手機的回覆',
+  },
+  '绑定这部 iPhone': { en: 'Pair this iPhone', 'zh-TW': '綁定這部 iPhone' },
+  解除提醒配对: { en: 'Disconnect alerts', 'zh-TW': '解除提醒配對' },
+  '手机提醒已配对，请在未读通知下逐条核对。': {
+    en: 'Phone alerts paired. Review each unread notice separately.',
+    'zh-TW': '手機提醒已配對，請在未讀通知下逐條核對。',
+  },
+  '回执不匹配、已过期或当前无法连接，请重新核对。': {
+    en: 'The reply is invalid, expired or unavailable. Please check it again.',
+    'zh-TW': '回覆不符、已過期或目前無法連接，請重新核對。',
+  },
+  '核对 iPhone 提醒': { en: 'Review iPhone alert', 'zh-TW': '核對 iPhone 提醒' },
+  '向已配对的 iPhone 发送一条通用提示': {
+    en: 'Send one generic alert to your paired iPhone',
+    'zh-TW': '向已配對的 iPhone 傳送一條一般提示',
+  },
+  '将通过 Apple Web Push 向本次配对的手机投递。受理后仍需你核对是否收到。': {
+    en: 'Apple Web Push will route the alert to the paired phone. Confirm receipt on your phone after acceptance.',
+    'zh-TW': '將透過 Apple Web Push 向配對手機投遞。受理後仍需你核對是否收到。',
+  },
+  'Pushover 未配置，可另行配对 iPhone 提醒。': {
+    en: 'Pushover is not configured. You can pair iPhone alerts separately.',
+    'zh-TW': 'Pushover 未設定，可另外配對 iPhone 提醒。',
+  },
+  精确张数: { en: 'Exact contracts', 'zh-TW': '精確口數' },
+  '供应商缩写 · 不用于精确筛选': {
+    en: 'Abbreviated by provider · excluded from exact checks',
+    'zh-TW': '供應商縮寫 · 不用於精確篩選',
+  },
+  未报告可用张数: { en: 'No usable count reported', 'zh-TW': '未提供可用口數' },
+  '冻结或延迟报价不作为实时筛选依据。': {
+    en: 'Frozen or delayed quotes cannot verify a real-time filter.',
+    'zh-TW': '凍結或延遲報價無法作為即時篩選依據。',
+  },
+  'IBKR 快照': { en: 'IBKR snapshot', 'zh-TW': 'IBKR 快照' },
+  独立字段时点未知: { en: 'Individual field times unknown', 'zh-TW': '個別欄位時間未知' },
+  手机与电脑配对: { en: 'Pair a phone', 'zh-TW': '手機與電腦配對' },
+  '手机入口默认关闭。请用 Hub 的私人访问选项启动，勿转发本机工作台或 IBKR。': {
+    en: 'Phone access is off. Start the Hub with private access. Never forward the desktop app or IBKR.',
+    'zh-TW': '手機入口預設關閉。請用 Hub 的私人存取選項啟動，請勿轉發本機工作台或 IBKR。',
+  },
+  '只在本人的手机打开此私人地址，点击申请。核对手机显示的数字，再选择权限。': {
+    en: 'Open this private address on your own phone and request access. Enter the digits shown there and choose permissions.',
+    'zh-TW': '請只在自己的手機開啟此私人網址，按下申請。核對手機上的數字，再選擇權限。',
+  },
+  '手机显示的 8 位数字': { en: '8 digits on your phone', 'zh-TW': '手機顯示的 8 位數字' },
+  已收到配对申请: { en: 'Pairing requested', 'zh-TW': '已收到配對申請' },
+  '允许研究对话和公开工具，按模型用量计费': {
+    en: 'Allow research chat and public tools. Model usage is billed.',
+    'zh-TW': '允許研究對話與公開工具，依模型用量計費',
+  },
+  允许手机查看当前范围的个人持股成本: {
+    en: 'Allow the phone to view stock costs for this selection',
+    'zh-TW': '允許手機查看目前範圍的個人持股成本',
+  },
+  可提问次数: { en: 'Question limit', 'zh-TW': '可提問次數' },
+  '授权时长（小时）': { en: 'Access duration in hours', 'zh-TW': '授權時長（小時）' },
+  只连接这部手机: { en: 'Connect this phone', 'zh-TW': '只連接這部手機' },
+  撤销手机连接: { en: 'Revoke phone access', 'zh-TW': '撤銷手機連接' },
+  设备已配对: { en: 'Device paired', 'zh-TW': '裝置已配對' },
+  核对连接状态: { en: 'Check connection', 'zh-TW': '核對連接狀態' },
+  '请核对手机显示的数字、权限和有效时间。': {
+    en: 'Check the digits on your phone, permissions and expiry.',
+    'zh-TW': '請核對手機顯示的數字、權限和有效時間。',
+  },
+  '配对不会允许手机确认交易。切换账户、退出或重启后需重新申请。': {
+    en: 'Pairing cannot approve trades. Changing accounts, signing out or restarting requires a new request.',
+    'zh-TW': '配對不允許手機確認交易。切換帳戶、登出或重新啟動後需重新申請。',
+  },
+  申请连接我的工作台: { en: 'Request access to my workbench', 'zh-TW': '申請連接我的工作台' },
+  配对有效至: { en: 'Paired until', 'zh-TW': '配對有效至' },
+  退出手机连接: { en: 'Disconnect this phone', 'zh-TW': '退出手機連接' },
+  '连接中断或已撤权，已隐藏旧数据。请检查私人网络和电脑工作台。': {
+    en: 'Offline or access revoked. Previous data is hidden. Check your private network and desktop.',
+    'zh-TW': '連接中斷或已撤權，已隱藏舊資料。請檢查私人網路和電腦工作台。',
+  },
+  持股成本: { en: 'Stock costs', 'zh-TW': '持股成本' },
+  '当前只授权查看成本。': { en: 'Only stock costs are enabled.', 'zh-TW': '目前只授權查看成本。' },
+  '当前只授权研究对话。': { en: 'Only research chat is enabled.', 'zh-TW': '目前只授權研究對話。' },
+  '个人账本 · 已授权手机': {
+    en: 'Personal ledger · paired phone',
+    'zh-TW': '個人帳本 · 已授權手機',
+  },
+  '发送给 DeepSeek': { en: 'Send to DeepSeek', 'zh-TW': '傳送給 DeepSeek' },
+  '本次还可提问 {count} 次': {
+    en: '{count} questions left this session',
+    'zh-TW': '本次還可提問 {count} 次',
+  },
+  '正在核对工具和结果…': { en: 'Checking tool results…', 'zh-TW': '正在核對工具與結果…' },
+  '本轮未正常完成。请先在电脑核对，没有自动重发。': {
+    en: 'This turn did not finish normally. Check the desktop before retrying. Nothing was resent.',
+    'zh-TW': '本輪未正常完成。請先在電腦核對，沒有自動重送。',
+  },
+  '连接状态未知，未重复发送。请先查回结果。': {
+    en: 'Delivery uncertain. Check the result before retrying. Nothing was resent.',
+    'zh-TW': '連線狀態不明，未重複傳送。請先查回結果。',
+  },
+  查回本轮: { en: 'Check current turn', 'zh-TW': '查回本輪' },
+  查看依据与缺项: { en: 'Sources and gaps', 'zh-TW': '查看依據與缺項' },
+  '本页仅展示部分结果，请在电脑查看完整记录。': {
+    en: 'Open the desktop for the full record. This view is abbreviated.',
+    'zh-TW': '本頁僅顯示部分結果，請在電腦查看完整紀錄。',
+  },
+  '自动更新 · 最近核对': { en: 'Auto refresh · Last checked', 'zh-TW': '自動更新 · 最近核對' },
+  查看该股成本: { en: 'View stock cost', 'zh-TW': '查看該股成本' },
+  '暂无已核对的记录。请在电脑持仓简报中核对持股和期权收支。': {
+    en: 'No confirmed record yet. Review shares and option cash flows on the desktop.',
+    'zh-TW': '尚無已核對的紀錄。請在電腦持倉簡報核對持股與選擇權收支。',
+  },
+  '断开或数据无法核实，已隐藏旧成本。': {
+    en: 'Disconnected or data not verified. Previous costs are hidden.',
+    'zh-TW': '已斷線或資料無法核對，已隱藏舊成本。',
+  },
+  暂时隐藏金额: { en: 'Hide amounts', 'zh-TW': '暫時隱藏金額' },
+  显示已授权金额: { en: 'Show authorized amounts', 'zh-TW': '顯示已授權金額' },
+  工具正在运行: { en: 'Tool running', 'zh-TW': '工具執行中' },
+  工具已完成: { en: 'Tool completed', 'zh-TW': '工具已完成' },
+  工具调用未成功: { en: 'Tool failed', 'zh-TW': '工具呼叫失敗' },
+  '本地账本 · 未连接模型': { en: 'Local ledger · model offline', 'zh-TW': '本機帳本 · 未連接模型' },
+  '帮我查苹果最近的年报，对比营收和经营现金流，附原文链接。': {
+    en: 'Find Apple’s latest annual report. Compare revenue with operating cash flow and link the filing.',
+    'zh-TW': '幫我查蘋果最新年報，比較營收與營業現金流，附原文連結。',
+  },
+  '怎样把收到的权利金和买入长期期权的支出一起计入个人持股成本？': {
+    en: 'How do premiums collected and the cost of long-dated options affect my personal stock cost?',
+    'zh-TW': '如何將收到的權利金和買入長期選擇權的支出一起計入個人持股成本？',
+  },
+  手机提醒: { en: 'Phone alerts', 'zh-TW': '手機提醒' },
+  '仅接收通用提示。不会在手机上显示标的、账户、金额或订单。': {
+    en: 'Receive generic alerts only. No symbols, accounts, amounts or orders appear on your phone.',
+    'zh-TW': '只接收一般提示。手機上不顯示標的、帳戶、金額或訂單。',
+  },
+  '请使用 iOS 16.4 或更新版本，从主屏幕打开此页面。': {
+    en: 'Open this page from the Home Screen on iOS 16.4 or later.',
+    'zh-TW': '請用 iOS 16.4 或更新版本，從主畫面開啟本頁。',
+  },
+  电脑配对码: { en: 'Desktop pairing code', 'zh-TW': '電腦配對碼' },
+  允许通知并生成加密回执: {
+    en: 'Allow notifications and create encrypted reply',
+    'zh-TW': '允許通知並產生加密回覆',
+  },
+  '配对码无效，请从本机收件箱重新复制。': {
+    en: 'Copy a valid code from your local inbox.',
+    'zh-TW': '配對碼無效，請從本機收件匣重新複製。',
+  },
+  '系统未允许通知，请在手机设置中核对。': {
+    en: 'Notifications are blocked. Check your phone settings.',
+    'zh-TW': '系統未允許通知，請在手機設定中核對。',
+  },
+  '手机保留了另一组配对，请先解除旧配对。': {
+    en: 'Remove the previous pairing before switching computers.',
+    'zh-TW': '手機保留了另一組配對，請先解除舊配對。',
+  },
+  加密回执: { en: 'Encrypted reply', 'zh-TW': '加密回覆' },
+  复制回执到电脑: { en: 'Copy reply for desktop', 'zh-TW': '複製回覆至電腦' },
+  '请长按回执手动复制。': {
+    en: 'Press and hold the reply to copy it.',
+    'zh-TW': '請長按回覆手動複製。',
+  },
+  解除手机配对: { en: 'Unpair this phone', 'zh-TW': '解除手機配對' },
+  '已取消本机订阅。': { en: 'This device has been unsubscribed.', 'zh-TW': '已取消本機訂閱。' },
+  '取消结果未知，请在系统通知设置中检查。': {
+    en: 'Unable to verify removal. Check notification settings.',
+    'zh-TW': '無法核實取消結果，請在系統通知設定中檢查。',
+  },
+  '正在处理，请稍候…': { en: 'Working…', 'zh-TW': '正在處理，請稍候…' },
   '查看 IBKR 字段、单位和时点': {
     en: 'IBKR fields, units and timestamps',
     'zh-TW': '查看 IBKR 欄位、單位和時點',
@@ -10713,43 +10964,9 @@ export const messages = {
     en: 'Retention settings only manage reversible inbox archiving. Filtering and desktop alerts do not delete notifications, ledgers or audits.',
     'zh-TW': '通知保留設定只管理收件箱的可恢復封存；篩選與桌面提醒不會刪除通知、帳本或稽核。',
   },
-  '语音输入 · 先核对文字': {
-    en: 'Voice input · Review text first',
-    'zh-TW': '語音輸入 · 先核對文字',
-  },
-  '浏览器可能把音频发送给其语音服务。最多60秒，切换会话、权限或离开页面会取消录入。识别结果不会自动发送，也不能确认订单；请核对代码、数量和价格。':
-    {
-      en: 'The browser may send audio to its speech service. Recording lasts at most 60 seconds and is cancelled when you change conversations or permissions, or leave the page. Recognized text is never sent automatically and cannot confirm orders; review symbols, quantities and prices.',
-      'zh-TW':
-        '瀏覽器可能將音訊傳送至其語音服務。最多60秒，切換會話、權限或離開頁面會取消錄入。辨識結果不會自動傳送，也不能確認訂單；請核對代碼、數量和價格。',
-    },
-  '当前浏览器不支持语音识别，请使用键盘输入。': {
-    en: 'This browser does not support speech recognition. Please type instead.',
-    'zh-TW': '目前瀏覽器不支援語音辨識，請使用鍵盤輸入。',
-  },
-  本次允许使用浏览器麦克风与语音服务: {
-    en: 'Allow the browser microphone and speech service for this input',
-    'zh-TW': '本次允許使用瀏覽器麥克風與語音服務',
-  },
   识别语言: { en: 'Recognition language', 'zh-TW': '辨識語言' },
   开始语音输入: { en: 'Start voice input', 'zh-TW': '開始語音輸入' },
-  停止并核对: { en: 'Stop and review', 'zh-TW': '停止並核對' },
-  清除识别文字: { en: 'Clear recognized text', 'zh-TW': '清除辨識文字' },
-  '等待浏览器麦克风许可…': {
-    en: 'Waiting for browser microphone permission…',
-    'zh-TW': '等待瀏覽器麥克風許可…',
-  },
-  '准备就绪。点击「开始语音输入」，看到「正在听取语音」后再说话。': {
-    en: 'Ready. Select “Start voice input” and wait for “Listening” before speaking.',
-    'zh-TW': '準備就緒。點擊「開始語音輸入」，看到「正在聽取語音」後再說話。',
-  },
-  '正在听取语音…': { en: 'Listening…', 'zh-TW': '正在聽取語音…' },
-  '等待最终识别文字…': { en: 'Waiting for final recognized text…', 'zh-TW': '等待最終辨識文字…' },
-  请核对后加入草稿: { en: 'Review before adding to the draft', 'zh-TW': '請核對後加入草稿' },
   '临时识别：{text}': { en: 'Interim recognition: {text}', 'zh-TW': '暫時辨識：{text}' },
-  待核对的识别文字: { en: 'Recognized text to review', 'zh-TW': '待核對的辨識文字' },
-  '无法加入草稿。': { en: 'Could not add to the draft.', 'zh-TW': '無法加入草稿。' },
-  核对后加入草稿: { en: 'Add reviewed text to draft', 'zh-TW': '核對後加入草稿' },
   朗读这条消息: { en: 'Read this message aloud', 'zh-TW': '朗讀這則訊息' },
   '仅朗读所选消息。浏览器或系统语音可能使用在线服务，含账户信息时请先核对；不会自动朗读或执行交易。':
     {
@@ -11007,18 +11224,9 @@ export const messages = {
     en: 'Speech recognition did not finish. Check browser support before retrying.',
     'zh-TW': '語音辨識未完成，請檢查瀏覽器能力後重試。',
   },
-  '已达到60秒录入上限；请核对已识别文字。': {
-    en: 'The 60-second recording limit was reached. Review the recognized text.',
-    'zh-TW': '已達到60秒錄入上限；請核對已辨識文字。',
-  },
   '无法启动语音识别，请检查浏览器支持和权限。': {
     en: 'Could not start speech recognition. Check browser support and permissions.',
     'zh-TW': '無法啟動語音辨識，請檢查瀏覽器支援和權限。',
-  },
-  '请先核对识别文字。': { en: 'Review the recognized text first.', 'zh-TW': '請先核對辨識文字。' },
-  '合并后超过20000字符，请先缩短草稿。': {
-    en: 'The combined text exceeds 20000 characters. Shorten the draft first.',
-    'zh-TW': '合併後超過20000字元，請先縮短草稿。',
   },
   '浏览器已有朗读任务，请先停止后重试。': {
     en: 'The browser already has a reading task. Stop it before retrying.',

@@ -1,0 +1,176 @@
+import { useEffect, useState, useRef, type ReactNode } from 'react';
+import { useI18n } from '../../shared/i18n.tsx';
+import type { MessageKey } from '../../shared/messages.ts';
+import type { ApiClient } from '../../shared/api.ts';
+import {
+  ApplePairingSchema,
+  type ApplePairing,
+} from '../../../../../packages/contracts/src/phone-push.ts';
+
+export function PhoneAlerts({
+  client,
+  change,
+}: {
+  client: ApiClient;
+  change: (active: boolean) => void;
+}): ReactNode {
+  const t = useI18n();
+  const [view, setView] = useState<ApplePairing | null>(null);
+  const [accept, setAccept] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<MessageKey | null>(null);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const ctl = new AbortController();
+    active.current = ctl;
+    void client
+      .get('/api/human/iphone-alerts', ApplePairingSchema, ctl.signal)
+      .then((v) => {
+        if (!ctl.signal.aborted) {
+          setView(v);
+          change(v.state === 'PAIRED');
+        }
+      })
+      .catch(() => {
+        if (!ctl.signal.aborted) change(false);
+      })
+      .finally(() => {
+        if (active.current === ctl) active.current = null;
+      });
+    return () => active.current?.abort();
+  }, [client, change]);
+  useEffect(() => {
+    if (!view?.expiresAt) return;
+    const timer = window.setTimeout(
+      () => {
+        setView(null);
+        change(false);
+        setReply('');
+        setAccept(false);
+        setNotice(null);
+      },
+      Math.max(0, Date.parse(view.expiresAt) - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [view, change]);
+  async function action(name: 'invite' | 'enroll' | 'disconnect'): Promise<void> {
+    if (active.current || busy) return;
+    const ctl = new AbortController();
+    active.current = ctl;
+    setNotice(null);
+    setBusy(true);
+    const input = name === 'enroll' ? { reply: reply.trim(), consent: 'MY_PERSONAL_IPHONE' } : {};
+    setReply('');
+    setAccept(false);
+    try {
+      const v = await client.write(
+        '/api/human/iphone-alerts/' + name,
+        input,
+        ApplePairingSchema,
+        'POST',
+        ctl.signal,
+      );
+      if (!ctl.signal.aborted) {
+        setView(v);
+        change(v.state === 'PAIRED');
+      }
+    } catch {
+      if (!ctl.signal.aborted) setNotice('回执不匹配、已过期或当前无法连接，请重新核对。');
+    } finally {
+      if (!ctl.signal.aborted) setBusy(false);
+      if (active.current === ctl) active.current = null;
+    }
+  }
+  return (
+    <details
+      className="mobile-access"
+      onToggle={(e) => {
+        setOpen(e.currentTarget.open);
+        setReply('');
+        setAccept(false);
+        setNotice(null);
+      }}
+    >
+      <summary>{t('手机提醒')} · iPhone</summary>
+      {open && (
+        <>
+          <p>{t('手机提醒独立授权，只发送通用文字。配对本身不会发送提醒，也不会打开远程访问。')}</p>
+          {view?.state === 'PAIRED' ? (
+            <p role="status">{t('手机提醒已配对，请在未读通知下逐条核对。')}</p>
+          ) : view?.invite ? (
+            <>
+              <label>
+                {t('电脑配对码')}
+                <input
+                  type="text"
+                  value={view.invite}
+                  readOnly
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(view.invite!);
+                    setNotice('配对码已复制。点手机右上角铃铛后粘贴。');
+                  } catch {
+                    setNotice('可手动复制配对码，再在本人的手机上粘贴。');
+                  }
+                }}
+              >
+                {t('复制提醒配对码')}
+              </button>
+              <label>
+                {t('从 iPhone 粘贴加密回执')}
+                <textarea
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={4400}
+                  value={reply}
+                  onChange={(e) => {
+                    setReply(e.target.value);
+                    setAccept(false);
+                  }}
+                />
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={accept}
+                  onChange={(e) => setAccept(e.target.checked)}
+                />
+                {t('我已核对这是我本人手机的回执')}
+              </label>
+              <button
+                type="button"
+                disabled={!accept || !reply.trim() || busy}
+                onClick={() => void action('enroll')}
+              >
+                {t('绑定这部 iPhone')}
+              </button>
+            </>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => void action('invite')}>
+              {t('生成提醒配对码')}
+            </button>
+          )}
+          {view?.expiresAt && (
+            <>
+              <p>
+                {t('配对有效至')} {new Date(view.expiresAt).toLocaleString()}
+              </p>
+              <button type="button" disabled={busy} onClick={() => void action('disconnect')}>
+                {t('解除提醒配对')}
+              </button>
+            </>
+          )}
+          {notice && <p role="status">{t(notice)}</p>}
+        </>
+      )}
+    </details>
+  );
+}

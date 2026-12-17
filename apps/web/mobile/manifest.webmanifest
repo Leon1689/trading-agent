@@ -1,0 +1,16 @@
+{
+  "name": "trading agent · 手机助手",
+  "short_name": "trading agent",
+  "description": "文字与语音输入、朗读和手机提醒",
+  "lang": "zh-CN",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#fafbf9",
+  "background_color": "#fafbf9",
+  "icons": [
+    {"src":"./icon-192.png","type":"image/png","sizes":"192x192","purpose":"any"},
+    {"src":"./icon-512.png","type":"image/png","sizes":"512x512","purpose":"any maskable"}
+  ]
+}

@@ -23,7 +23,7 @@ export function researchResultGuide(last: Message | undefined): string {
   if (!data)
     return 'This research attempt was unavailable. Explain the missing evidence or ask a precise question. Do not keep retrying the same request or infer any figure from a failed call.';
   if (data?.ibkrOptions)
-    return 'Use IBKR option observations for the selected scope. State the trading venue and contract month. Call out missing and frozen data, original OI precision and per-contract timestamps. No data is an order or evidence of execution.';
+    return 'Use IBKR option observations for the selected scope. State the trading venue and contract month. Call out missing and frozen data, original OI precision and per-contract timestamps. If rules are present, state the side and instrument. Treat reported order types and time-in-force as independent observations. Do not infer native OCO, combinations, approvals or execution. No data is an order or evidence of execution.';
   if (data?.publicEvents)
     return 'Use the current disclosure index without searching it again. Answer the latest user question about the newly received events. Use at most three relevant items from publicEvents, with form, date, item number, and original URL. Describe index entries as leads, not the full text. Do not repeat a financial report from a prior turn.';
   if (data?.filingReport)

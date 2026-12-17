@@ -1,8 +1,16 @@
 # trading agent
 
-[简体中文](README.md) · [Architecture](docs/architecture.md) · [API catalog](docs/api-catalog.md) · [Cloud handoff and 14 remaining requirements](docs/cloud-handoff.md)
+[简体中文](README.md) · [Architecture](docs/architecture.md) · [API catalog](docs/api-catalog.md) · [Developer handoff](docs/cloud-handoff.md)
 
 A personal trading assistant designed and maintained by Leon1689. React/Vite conversation, holdings and inbox features call a Hono API backed by typed application services, deterministic option/Wheel domains and scoped repositories. Models share ten trading task tools. Each external broker action requires authenticated human confirmation in the interface.
+
+## Run your own Hub
+
+With Node.js 26, run `npm ci --ignore-scripts`, `npm run hub -- --check`, then `npm run hub` from the project root. Your local journal works without API credentials. Each user configures their own model and IBKR Paper connection. See [local deployment](docs/local-hub.md).
+
+The [public phone app](https://leon1689.github.io/trading-agent/) provides one-tap dictation into the question field, read-aloud and optional notification pairing. Chat, tools and position costs require your own [private desktop connection](docs/private-mobile.md). The phone cannot approve trades.
+
+**2026-12-17 · v233** adds G09, U07 and U08, bringing the total to 117. See the [current matrix](docs/agent-requirements.json) and [test scope](docs/validation/mobile-hub.md). Dated results below apply to earlier versions.
 
 ## Ask a question
 

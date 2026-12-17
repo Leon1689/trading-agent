@@ -1,3 +1,4 @@
+import { verifiedDetail } from './ibkr-paper-detail.ts';
 import { createHash } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,6 +39,9 @@ export interface PaperReadback {
   filled?: string;
   remaining?: string;
   validityDiffers?: boolean;
+  detail?:
+    | { kind: 'UNVERIFIED' | 'UNAVAILABLE' }
+    | { kind: 'DETAIL_ONLY'; status: string; validityDiffers: boolean };
   executions: 'NO_MATCH' | 'LINKED' | 'UNVERIFIED';
 }
 function fail(code: string): never {
@@ -210,6 +214,40 @@ async function verify(reader: Reader, id: string): Promise<void> {
   )
     fail('IBKR_PAPER_SESSION_REQUIRED');
 }
+async function observeDetail(
+  reader: Reader,
+  order: Original,
+): Promise<NonNullable<PaperReadback['detail']>> {
+  let raw: unknown;
+  try {
+    raw = await reader.get('ibkr', '/iserver/account/order/status/' + order.broker);
+  } catch {
+    return { kind: 'UNAVAILABLE' };
+  }
+  const d = verifiedDetail(raw, order.fields, order.client, order.broker);
+  const known = keyed.safeParse(raw).data;
+  const terminal = ['Filled', 'Cancelled', 'Canceled', 'Rejected', 'Expired'];
+  if (
+    !d ||
+    !known ||
+    identity(known, order) !== 'LINKED' ||
+    (order.snapshot === 1 &&
+      terminal.includes(order.priorStatus ?? '') &&
+      order.priorStatus?.replace('Canceled', 'Cancelled') !==
+        d.order_status.replace('Canceled', 'Cancelled')) ||
+    !preservesObservedFill(
+      { fields: order.fields, receipt: { filledQuantity: order.filled } },
+      { filledQuantity: d.cum_fill },
+    )
+  ) {
+    return { kind: 'UNVERIFIED' };
+  }
+  return {
+    kind: 'DETAIL_ONLY',
+    status: d.order_status,
+    validityDiffers: d.tif != null && d.tif !== order.fields.timeInForce,
+  };
+}
 /** Read-only companion. No portfolio ledger writes, order submission, or private URL output. */
 export async function recheckPaperOrder(
   root: string,
@@ -230,6 +268,12 @@ export async function recheckPaperOrder(
     /* Keep the source unavailable. Never infer an empty list from a failure. */
   }
   await verify(reader, id);
+  // A missing list entry is not evidence of a fill or cancellation. Keep the
+  // separate, potentially cached response out of order status and quantity fields.
+  if (found.order === 'MISSING') {
+    found.detail = await observeDetail(reader, order);
+    await verify(reader, id);
+  }
   let trades: PaperReadback['executions'] = 'UNVERIFIED';
   try {
     trades = executions(await reader.get('ibkr', '/iserver/account/trades', { days: 7 }), order);

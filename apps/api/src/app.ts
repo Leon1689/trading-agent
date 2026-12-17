@@ -1,3 +1,5 @@
+import { registerPhoneAlerts } from './routes/iphone-alerts.ts';
+import { registerPhoneLink } from './routes/phone-link.ts';
 import { registerStockCostRoutes } from './routes/stock-costs.ts';
 import { registerOrderStudyRoutes } from './routes/order-study.ts';
 import { registerPersonalRecordRoutes } from './routes/personal-records.ts';
@@ -79,6 +81,8 @@ export function createTradingApi(options: {
   });
   if (ports.wheelRolls) registerWheelRollRoutes(app, ports.wheelRolls, sessions.requestBytes);
   sessions.registerSession(app);
+  registerPhoneAlerts(app, ports.phoneAlerts, sessions.requestBytes);
+  registerPhoneLink(app, ports.phone, sessions.requestBytes);
   app.get('/api/bootstrap', async (context) =>
     success(context, await ports.bootstrap(context.get('human'))),
   );

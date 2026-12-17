@@ -7,9 +7,27 @@
     "packages/trading/computer-worker.js",
     "packages/trading/pi-native-bridge.js",
     "scripts/data-archive.mjs",
+    "scripts/hub.mjs",
+    "scripts/phone-alert-demo.mjs",
     "scripts/deepseek-workbench.mjs"
   ],
   "javascript": {
+    "scripts/phone-alert-demo.mjs": {
+      "role":"ENTRY",
+      "exitPlan":"Only starts an isolated in-memory-permit synthetic inbox for device testing. Move to the typed launcher when the desktop changes."
+    },
+    "scripts/build-web.mjs": {
+      "role": "BINDING",
+      "exitPlan": "Isolated Vite binding for the desktop build. Move to a typed build runner when the launch scripts are migrated."
+    },
+    "scripts/build-mobile.mjs": {
+      "role": "BINDING",
+      "exitPlan": "Explicit public and private static Vite targets. Move into the typed build runner alongside the desktop asset build."
+    },
+    "scripts/hub.mjs": {
+      "role": "ENTRY",
+      "exitPlan": "Keep only command-line parsing, environment checks and composition here. Move to the typed launcher when other standalone entry points are retired."
+    },
     "apps/trading-agent/cli.js": {
       "role": "ENTRY",
       "exitPlan": "\u4ec5\u4fdd\u7559\u539f\u5bfc\u51fa\u3001SDK/schema/path/Node\u8fdb\u7a0b\u88c5\u914d\uff1b\u6240\u6709\u9886\u57df\u3001\u72b6\u6001\u548c\u6743\u9650\u89c4\u5219\u5728 strict TypeScript\u3002\u8fc1\u5165\u7edf\u4e00\u7f16\u8bd1\u5165\u53e3\u65f6\u4fdd\u7559\u539f\u5bfc\u5165\u8def\u5f84\u548c\u6c99\u7bb1\u56fa\u5b9a\u6587\u4ef6\u8bb8\u53ef\u3002"

@@ -168,6 +168,7 @@ export function ChatFeature({
   const [archived, setArchived] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const [images, setImages] = useState<ChatImage[]>([]);
+  const [dictating, setDictating] = useState(false);
   const [readingImages, setReadingImages] = useState(false);
   const canRemember = canPin(message, images.length > 0 || !!activeSecurity?.attachment);
   const decisionKey = JSON.stringify([memoryBinding, chat?.revision, message, canRemember]);
@@ -335,7 +336,14 @@ export function ChatFeature({
   }
   async function send(event: FormEvent): Promise<void> {
     event.preventDefault();
-    if (!message.trim() || busy || readingImages || context.mismatch || missingHistory.length > 0)
+    if (
+      dictating ||
+      !message.trim() ||
+      busy ||
+      readingImages ||
+      context.mismatch ||
+      missingHistory.length > 0
+    )
       return;
     setError(null);
     setStarting(true);
@@ -849,59 +857,63 @@ export function ChatFeature({
                   </aside>
                 )}
                 <ConstraintChange value={choice} remove={() => setDecision(null)} />
-                <label htmlFor="message">
-                  <span className="accessible-label">{t('你的问题')}</span>
-                  <textarea
-                    rows={intro ? 3 : 2}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === 'Enter' &&
-                        !event.shiftKey &&
-                        !event.ctrlKey &&
-                        !event.altKey &&
-                        !event.metaKey &&
-                        !event.nativeEvent.isComposing &&
-                        event.keyCode !== 229 &&
-                        !event.repeat &&
-                        message.trim() &&
-                        !busy &&
-                        !readingImages &&
-                        !missingHistory.length &&
-                        !context.mismatch &&
-                        !chat?.deleted
-                      ) {
-                        event.preventDefault();
-                        event.currentTarget.form?.requestSubmit();
+                <div className="question-field">
+                  <label htmlFor="message">
+                    <span className="accessible-label">{t('你的问题')}</span>
+                    <textarea
+                      rows={intro ? 3 : 2}
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === 'Enter' &&
+                          !event.shiftKey &&
+                          !event.ctrlKey &&
+                          !event.altKey &&
+                          !event.metaKey &&
+                          !event.nativeEvent.isComposing &&
+                          event.keyCode !== 229 &&
+                          !event.repeat &&
+                          message.trim() &&
+                          !busy &&
+                          !readingImages &&
+                          !dictating &&
+                          !missingHistory.length &&
+                          !context.mismatch &&
+                          !chat?.deleted
+                        ) {
+                          event.preventDefault();
+                          event.currentTarget.form?.requestSubmit();
+                        }
+                      }}
+                      id="message"
+                      data-feature-target="message"
+                      value={message}
+                      onChange={(event) => setMessage(event.target.value)}
+                      onPaste={(event) => {
+                        const pasted = Array.from(event.clipboardData.files).filter((file) =>
+                          file.type.startsWith('image/'),
+                        );
+                        if (pasted.length) {
+                          event.preventDefault();
+                          void attach(pasted);
+                        }
+                      }}
+                      maxLength={20000}
+                      required
+                      placeholder={
+                        intro
+                          ? t('例如，苹果公司最近的年报里，利润和现金流有哪些变化？')
+                          : t('继续追问，或说说你的想法…')
                       }
-                    }}
-                    id="message"
-                    data-feature-target="message"
-                    value={message}
-                    onChange={(event) => setMessage(event.target.value)}
-                    onPaste={(event) => {
-                      const pasted = Array.from(event.clipboardData.files).filter((file) =>
-                        file.type.startsWith('image/'),
-                      );
-                      if (pasted.length) {
-                        event.preventDefault();
-                        void attach(pasted);
-                      }
-                    }}
-                    maxLength={20000}
-                    required
-                    placeholder={
-                      intro
-                        ? t('例如，苹果公司最近的年报里，利润和现金流有哪些变化？')
-                        : t('继续追问，或说说你的想法…')
-                    }
-                  />
-                </label>
-                <div className="chat-controls">
+                    />
+                  </label>
                   <VoiceInput
                     key={memoryBinding}
-                    disabled={busy || readingImages}
+                    onActive={setDictating}
+                    disabled={busy || readingImages || context.mismatch || chat?.deleted === true}
                     onAccept={(text) => setMessage(appendDictation(message, text))}
                   />
+                </div>
+                <div className="chat-controls">
                   <details className="chat-attach">
                     <summary>{t('附件与图片')}</summary>
                     <label>
@@ -970,6 +982,7 @@ export function ChatFeature({
                         missingHistory.length > 0 ||
                         switching ||
                         starting ||
+                        dictating ||
                         readingImages ||
                         chat?.deleted === true
                       }
