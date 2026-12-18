@@ -1,5 +1,48 @@
 /** Reviewed UI copy. Dynamic account, numeric, document and model content stays unchanged. */
 export const messages = {
+  查看执行限制: { en: 'Execution limits', 'zh-TW': '查看執行限制' },
+  限价单: { en: 'Limit', 'zh-TW': '限價單' },
+  市价单: { en: 'Market', 'zh-TW': '市價單' },
+  止损单: { en: 'Stop', 'zh-TW': '停損單' },
+  止损限价单: { en: 'Stop limit', 'zh-TW': '停損限價單' },
+  跟踪止损单: { en: 'Trailing stop', 'zh-TW': '追蹤停損單' },
+  跟踪止损限价单: { en: 'Trailing stop limit', 'zh-TW': '追蹤停損限價單' },
+  '触价市价单（MIT）': { en: 'Market if touched (MIT)', 'zh-TW': '觸價市價單（MIT）' },
+  '触价限价单（LIT）': { en: 'Limit if touched (LIT)', 'zh-TW': '觸價限價單（LIT）' },
+  '本演练在触发时互斥。IBKR 默认 OCA 按成交联动，不能直接替换。': {
+    en: 'This plan suppresses the other leg on trigger. Default IBKR OCA responds to fills.',
+    'zh-TW': '本演練在觸發時互斥。IBKR 預設 OCA 按成交聯動，不能直接替換。',
+  },
+  '含股票的智能路由组合可能分腿成交，无法保证本演练要求的整体成交。': {
+    en: 'A smart-routed combo with stock can fill in separate legs. This plan requires an atomic fill.',
+    'zh-TW': '含股票的智慧路由組合可能分腿成交，無法保證本演練要求的整體成交。',
+  },
+  '尚未核实整组路由和整体成交条件。': {
+    en: 'Routing and atomic execution of the whole combination are unverified.',
+    'zh-TW': '尚未核實整組路由和整體成交條件。',
+  },
+  '演练按最新成交价触发。券商的触发口径与起止时间尚未核实。': {
+    en: 'This study uses the last trade. The broker trigger method and time window are unverified.',
+    'zh-TW': '演練按最新成交價觸發。券商的觸發口徑與起止時間尚未核實。',
+  },
+  '触及止盈价后仍要满足限价。券商触发条件尚未核实。': {
+    en: 'The limit still applies after the target is touched. Broker trigger conditions are unverified.',
+    'zh-TW': '觸及停利價後仍要滿足限價。券商觸發條件尚未核實。',
+  },
+  '参考股票用于判断是否触发，不参与下单。券商原生触发条件尚未核实。': {
+    en: 'The reference stock is used only to evaluate the trigger. Native trigger conditions are unverified.',
+    'zh-TW': '參考股票用於判斷是否觸發，不參與下單。券商原生觸發條件尚未核實。',
+  },
+  只读核对合约和参考股票: {
+    en: 'Check the contract and reference stock',
+    'zh-TW': '唯讀核對合約和參考股票',
+  },
+  已核对参考股票: { en: 'Reference stock checked', 'zh-TW': '已核對參考股票' },
+  未报告对应类型: { en: 'Related order type not reported', 'zh-TW': '未報告對應類型' },
+  '有合约、方向、参考股票或来源未核实，本次不展示结果。': {
+    en: 'Unable to verify a contract, side, reference stock or source. Results withheld.',
+    'zh-TW': '有合約、方向、參考股票或來源未核實，本次不顯示結果。',
+  },
   '只读核对近 7 天活动': { en: 'Check 7-day activity (read only)', 'zh-TW': '唯讀核對近 7 天活動' },
   正在核对活动记录: { en: 'Checking activity', 'zh-TW': '正在核對活動記錄' },
   '同合约有同方向交易，无法确认来自本单。': {

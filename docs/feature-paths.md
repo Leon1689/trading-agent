@@ -957,7 +957,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 按本人输入核对规则与每条腿。仅只读查询单项合约订单类型和有效期，未授权券商触发、OCO、组合或自动交易。
 
-- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`ConditionalWorkspace`](../apps/web/src/features/positions/ConditionalWorkspace.tsx)、[`OrderStudy`](../apps/web/src/features/chat/OrderStudy.tsx)、[`StudyFields`](../apps/web/src/features/chat/OrderStudyForm.tsx)、[`StudySummary`](../apps/web/src/features/chat/OrderStudySummary.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`IbkrOptionTable`](../apps/web/src/features/chat/IbkrOptionResearch.tsx)、[`StudyRuleRead`](../apps/web/src/features/chat/StudyRuleRead.tsx)、[`studyRules`](../apps/web/src/features/chat/study-rules.ts)
+- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`ConditionalWorkspace`](../apps/web/src/features/positions/ConditionalWorkspace.tsx)、[`OrderStudy`](../apps/web/src/features/chat/OrderStudy.tsx)、[`StudyFields`](../apps/web/src/features/chat/OrderStudyForm.tsx)、[`StudySummary`](../apps/web/src/features/chat/OrderStudySummary.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`IbkrOptionTable`](../apps/web/src/features/chat/IbkrOptionResearch.tsx)、[`StudyRuleRead`](../apps/web/src/features/chat/StudyRuleRead.tsx)、[`studyRules`](../apps/web/src/features/chat/study-rules.ts)、[`blockedMeaning`](../apps/web/src/features/chat/study-rules.ts)、[`missingStudyTypes`](../apps/web/src/features/chat/study-rules.ts)
 - 应用服务　[`create`](../packages/application/src/conditional-paper.ts)、[`evaluate`](../packages/application/src/conditional-paper.ts)、[`createOrderStudies`](../packages/application/src/order-study.ts)、[`ibkrOptionResearch`](../packages/application/src/ibkr-option-research.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/local-conditions/query`、`POST /api/human/local-conditions`、`POST /api/human/local-conditions/:id/cancel`、`POST /api/human/local-conditions/:id/evaluate`、`POST /api/human/order-studies/query`、`POST /api/human/order-studies/create`、`POST /api/human/order-studies/check`、`POST /api/human/order-studies/cancel`、`POST /api/human/order-drafts/:id/challenge`、`POST /api/tasks/research_market`
 - 原验收条件　支持止盈/止损/条件/OCO和多腿的可表达规则及券商能力校验；不支持时明确阻断，已审批券商条件单后续触发范围在确认卡披露。
@@ -974,6 +974,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [saved combo studies can request read-only rules per leg through the existing market tool without disclosing the plan or inferring approvals](../packages/trading/test/ibkr-option-research.test.js)
   - [wrong account, missing scopes and an interrupted multi-leg read cannot reuse partial results](../packages/trading/test/ibkr-option-research.test.js)
   - [a different conid, multiplier, agency, source instant or side invalidates the entire study read](../packages/trading/test/ibkr-option-research.test.js)
+  - [a price condition verifies its different reference stock independently with a symbol-only lookup and no order rules or quotes](../packages/trading/test/ibkr-option-research.test.js)
+  - [the same underlying is reused only when its contract agrees, including option legs](../packages/trading/test/ibkr-option-research.test.js)
+  - [a missing or mismatched reference discards the entire condition, including a late result after cancellation](../packages/trading/test/ibkr-option-research.test.js)
+  - [two valid leg reports must still agree on shared underlying identity and the contract rule source must be unambiguous](../packages/trading/test/ibkr-option-research.test.js)
+  - [order study distinguishes trigger-time exclusion, split-fill risk and conditional order types from ordinary limits](../packages/trading/test/ibkr-option-research.test.js)
 
 ## F35
 

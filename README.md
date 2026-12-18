@@ -10,6 +10,8 @@
 
 [公开手机版](https://leon1689.github.io/trading-agent/) 提供输入、朗读和提醒配对。点「示例对话」可查看固定的期权成本试算。点击输入框旁的麦克风，说完自动填字。连接自己电脑上的 DeepSeek、研究工具和持股成本，请另用[私人手机入口](docs/private-mobile.md)。手机不能确认交易。
 
+**2026-12-18 · 设计 v237**。在[条件与多腿演练](docs/validation/conditional-capability-and-leg-review.md)中分开核对触发参考和交易合约，显示互斥和整体成交的具体限制。
+
 **2026-12-18 · 设计 v236**。IBKR PAPER 股票原单查不到时，可在电脑收件箱点[只读核对近 7 天活动](docs/validation/ibkr-history.md)。同向交易仅作核对线索，不会解锁改撤。
 
 **2026-12-18 · 设计 v235**。切换账户时，其他标签页会立即收起旧数据和确认卡。已保存的演练可以[逐腿查合约规则](docs/validation/remaining-verification.md)，导入的仿真记录可以[对照本地 PAPER 成交快照](docs/strategy-records.md)。[手机端](docs/private-mobile.md)改进了断线保护、听写和失败后重新提问。验收情况见[剩余 15 项](docs/validation/remaining-verification.md)。

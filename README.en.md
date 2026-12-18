@@ -10,6 +10,8 @@ With Node.js 26, run `npm ci --ignore-scripts`, `npm run hub -- --check`, then `
 
 The [public phone app](https://leon1689.github.io/trading-agent/) provides one-tap dictation into the question field, read-aloud and optional notification pairing. Chat, tools and position costs require your own [private desktop connection](docs/private-mobile.md). The phone cannot approve trades.
 
+**2026-12-18 · v237** checks the [reference stock and shared underlying](docs/validation/conditional-capability-and-leg-review.md) and explains execution constraints for simulated trigger and combination plans.
+
 **2026-12-18 · v236** adds a [read-only activity check](docs/validation/ibkr-history.md) for missing IBKR Paper stock orders. The desktop inbox shows only contract-level observations. They cannot resolve an order or enable a replacement.
 
 **2026-12-18 · v235** adds [read-only leg checks and cross-tab invalidation](docs/validation/remaining-verification.md), [saved PAPER execution comparisons](docs/strategy-records.md) and [mobile recovery](docs/private-mobile.md). The current matrix still requires device and provider evidence. Trade approvals remain separate desktop actions.

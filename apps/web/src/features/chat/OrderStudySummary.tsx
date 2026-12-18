@@ -1,3 +1,4 @@
+import { blockedMeaning } from './study-rules.ts';
 import type { ReactNode } from 'react';
 import type {
   OrderStudyView,
@@ -90,16 +91,17 @@ export function StudySummary({ view }: { view: OrderStudyView }): ReactNode {
         {spec.name} · {t(states[view.effectiveState])}
       </h4>
       <div className="notice">
-        <strong>
-          {t('券商执行已阻断')} · {capability.adapter}
-        </strong>
-        <p>{capability.requires.join(' · ')}</p>
-        <ul>
-          {capability.reasons.map((key) => (
-            <li key={key}>{t(reasons[key])}</li>
-          ))}
-        </ul>
-        <p>{t('未验证券商连接。可执行腿数为 0，不拆单、不降级，不会产生后续自动触发。')}</p>
+        <strong>{t('券商执行已阻断')} · IBKR PAPER</strong>
+        <p>{t(blockedMeaning(spec.rule))}</p>
+        <details key={record.id} className="study-restrictions">
+          <summary>{t('查看执行限制')}</summary>
+          <ul>
+            {capability.reasons.map((key) => (
+              <li key={key}>{t(reasons[key])}</li>
+            ))}
+          </ul>
+          <p>{t('未验证券商连接。可执行腿数为 0，不拆单、不降级，不会产生后续自动触发。')}</p>
+        </details>
       </div>
       <StudyTerms spec={spec} />
       <p className="fine-print">

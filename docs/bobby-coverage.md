@@ -1,4 +1,6 @@
-# BOBBY个人能力迁移对照（2026-12-18，v236）
+# BOBBY个人能力迁移对照（2026-12-18，v237）
+
+[S284 · 条件与多腿演练](validation/conditional-capability-and-leg-review.md)补充 F34 的底层合约一致性、参考股票身份及执行限制。真实原生组合能力仍未验收。
 
 [S283 · 独立活动核对](validation/ibkr-history.md)补充 F13、F35 的人工只读入口。合约活动不能认定原单终态，70 项参考功能和 117 条验收条件均保留。
 

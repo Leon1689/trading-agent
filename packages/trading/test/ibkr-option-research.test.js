@@ -1,4 +1,8 @@
-import { studyRules } from '../../../apps/web/src/features/chat/study-rules.ts';
+import {
+  studyRules,
+  blockedMeaning,
+  missingStudyTypes,
+} from '../../../apps/web/src/features/chat/study-rules.ts';
 import { leg, option, study, combo, oco } from './order-study-fixture.js';
 import { observeIbkrOrderTypes } from '../../infrastructure/src/ibkr-rule-observation.ts';
 import assert from 'node:assert/strict';
@@ -556,4 +560,184 @@ test('a different conid, multiplier, agency, source instant or side invalidates 
       /未核实/,
     );
   }
+});
+
+const readPlan = (client, spec, progress = () => {}, signal = new AbortController().signal) =>
+  studyRules(client, spec, selected, confirmedScopes, signal, progress);
+// Reuse only scripted transport fixtures. Each assertion gets its own copy to mutate.
+const generated = new Map();
+async function recorded(key, read) {
+  if (!generated.has(key)) generated.set(key, await read());
+  return structuredClone(generated.get(key));
+}
+const otherStock = { symbol: 'OTHER', conid: 121, assetClass: 'STOCK' };
+function comparison(leg, reference = otherStock) {
+  return study({
+    kind: 'PRICE_CONDITION',
+    leg,
+    reference,
+    threshold: '5.25',
+    operator: 'GTE',
+    limit: '6.00',
+  }).spec;
+}
+function referenceLookup(change = () => {}) {
+  const primary = lookup();
+  const requests = [];
+  const checks = [];
+  const client = {
+    async write(...args) {
+      const [url, body, schema, method, signal] = args;
+      const q = body.input.ibkrOptions;
+      requests.push(q);
+      if (q.symbol !== 'OTHER')
+        return recorded(JSON.stringify(q), () => primary.client.write(...args));
+      assert.equal(url, '/api/tasks/research_market');
+      assert.equal(method, 'POST');
+      assert.equal(signal.aborted, false);
+      assert.deepEqual(body.selection, selected);
+      assert.deepEqual(body.allowedScopes, ['broker', 'market', 'compute']);
+      assert.deepEqual(q, { symbol: 'OTHER', limit: 1 });
+      assert.doesNotMatch(
+        JSON.stringify(body.input),
+        /5\.25|6\.00|reference|AAPL|BUY|SELL|DAY|121|DU1|positionEffect|rulesSide|quantity/,
+      );
+      const { steps, report } = await recorded('reference', async () => {
+        const ref = setup({ stocks: [{ ...security, symbol: 'OTHER', conid: 121 }] });
+        const result = await ref.call(options, id, q);
+        return { steps: ref.calls, report: schema.parse(result.details) };
+      });
+      checks.push(...steps);
+      const response = report;
+      change(response);
+      return response;
+    },
+  };
+  return { client, requests, checks };
+}
+test('a price condition verifies its different reference stock independently with a symbol-only lookup and no order rules or quotes', async () => {
+  const { client, requests, checks } = referenceLookup();
+  const steps = [];
+  const response = await readPlan(client, comparison(plannedStock), (i, n) => steps.push([i, n]));
+  assert.equal(response.length, 1);
+  assert.equal(response[0].reference?.conid, '121');
+  assert.equal(response[0].reference?.symbol, 'OTHER');
+  assert.ok(Date.parse(response[0].reference.checkedAt) > 0);
+  assert.deepEqual(Object.keys(response[0].reference).sort(), ['checkedAt', 'conid', 'symbol']);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(steps, [
+    [1, 2],
+    [2, 2],
+  ]);
+  assert.deepEqual(checks, ['accounts', 'secdef/search', 'accounts']);
+});
+test('the same underlying is reused only when its contract agrees, including option legs', async () => {
+  for (const exec of [plannedStock, { ...plannedCall, ratio: 1 }]) {
+    const { client, requests } = referenceLookup();
+    const single = await readPlan(
+      client,
+      comparison(exec, { symbol: 'AAPL', conid: 10, assetClass: 'STOCK' }),
+    );
+    assert.equal(single[0].reference?.conid, '10');
+    assert.equal(requests.length, 1);
+  }
+  const { client } = referenceLookup();
+  await assert.rejects(
+    readPlan(
+      client,
+      comparison({ ...plannedCall, ratio: 1 }, { symbol: 'AAPL', conid: 82, assetClass: 'STOCK' }),
+    ),
+    /未核实/,
+  );
+});
+test('a missing or mismatched reference discards the entire condition, including a late result after cancellation', async () => {
+  for (const edit of [
+    (r) => {
+      r.sources = [];
+    },
+    (r) => {
+      r.data.ibkrOptions.underlyingConid = '122';
+    },
+    (r) => {
+      r.data.ibkrOptions.query.symbol = 'AAPL';
+    },
+    (r) => {
+      r.sources[0].source = 'OTHER';
+    },
+    (r) => {
+      r.effects = ['SAVED_DRAFT'];
+    },
+    (r) => {
+      r.submitted = true;
+    },
+    (r) => {
+      r.status = 'BLOCKED';
+    },
+    (r) => {
+      r.data.ibkrOptions.checkedAt = '2099-01-01T00:00:00Z';
+    },
+    (r) => {
+      r.sources.push({ ...r.sources[0], asOf: null });
+    },
+  ]) {
+    const { client } = referenceLookup(edit);
+    await assert.rejects(readPlan(client, comparison(plannedStock)), /未核实/);
+  }
+  const c = new AbortController();
+  const { client } = referenceLookup(() => c.abort());
+  await assert.rejects(
+    readPlan(client, comparison(plannedStock), () => {}, c.signal),
+    { name: 'AbortError' },
+  );
+});
+test('two valid leg reports must still agree on shared underlying identity and the contract rule source must be unambiguous', async () => {
+  const { client } = referenceLookup();
+  for (const edit of [
+    (r) => {
+      r.data.ibkrOptions.underlyingConid = '404';
+    },
+    (r) => {
+      r.data.ibkrOptions.underlyingConid = '17';
+    },
+    (r) => {
+      r.sources.push({
+        ...r.sources.find((s) => s.label === 'IBKR.PAPER.contractRules'),
+        asOf: null,
+      });
+    },
+    (r) => {
+      r.sources = r.sources.filter((s) => s.label !== 'IBKR.PAPER.options');
+    },
+  ]) {
+    const bad = {
+      write: async (...args) => {
+        const r = await client.write(...args);
+        if (args[1].input.ibkrOptions.rulesSide === 'BUY') edit(r);
+        return r;
+      },
+    };
+    await assert.rejects(readPlan(bad, plannedCombo), /未核实/);
+  }
+});
+
+test('order study distinguishes trigger-time exclusion, split-fill risk and conditional order types from ordinary limits', () => {
+  const labels = blockedMeaning;
+  assert.match(labels(oco), /触发时互斥.*成交联动/);
+  assert.match(labels(combo), /股票.*可能分腿成交/);
+  assert.match(labels({ ...combo, legs: [option, { ...option, conid: 22 }] }), /路由和整体成交/);
+  assert.match(labels(comparison(plannedStock).rule), /参考股票/);
+  const stopOnly = { kind: 'STOP_LIMIT', leg: plannedStock, stop: oco.stop };
+  const profitOnly = { kind: 'TAKE_PROFIT_LIMIT', leg: plannedStock, profit: oco.profit };
+  assert.match(labels(stopOnly), /起止时间/);
+  assert.match(labels(profitOnly), /限价/);
+  const simple = { types: ['limit'] };
+  assert.deepEqual(missingStudyTypes(oco, simple), ['stop_limit', 'lit']);
+  assert.deepEqual(missingStudyTypes(stopOnly, simple), ['stop_limit']);
+  assert.deepEqual(missingStudyTypes(profitOnly, simple), ['lit']);
+  assert.deepEqual(missingStudyTypes(oco, { types: ['stop_limit', 'lit'] }), []);
+  assert.deepEqual(missingStudyTypes(combo, { types: [] }), []);
+  assert.deepEqual(missingStudyTypes(comparison(plannedStock).rule, { types: ['stop'] }), [
+    'limit',
+  ]);
+  assert.match(labels(oco), /不能直接替换/);
 });

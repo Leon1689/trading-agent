@@ -1,5 +1,5 @@
 import { createOrderStudyAdapter } from '../packages/infrastructure/src/order-study-adapter.ts';
-import { study, combo } from '../packages/trading/test/order-study-fixture.js';
+import { study, combo, oco, cross } from '../packages/trading/test/order-study-fixture.js';
 import { readIbkrOptions } from '../packages/infrastructure/src/ibkr-option-research.ts';
 import { createProviders } from '../packages/trading/providers.js';
 // Known synthetic inputs only. Production server and browser, no external model or gateway.
@@ -301,6 +301,7 @@ test(
     const year = new Date().getUTCFullYear() + 1;
     const suffix = String(year).slice(-2);
     const calls = [];
+    const referenceSearches = [];
     const guard = [];
     const providers = createProviders(config, {
       env: {},
@@ -314,6 +315,17 @@ test(
         assert.equal(source, 'ibkr');
         if (path === '/iserver/accounts')
           return { accounts: ['DU1'], selectedAccount: 'DU1', isPaper: true };
+        if (path === '/iserver/secdef/search' && params.symbol === 'INDEX') {
+          referenceSearches.push(params);
+          return [
+            {
+              symbol: 'INDEX',
+              conid: 12,
+              description: 'NYSE',
+              sections: [{ secType: 'STK' }, { secType: 'OPT', months: 'JAN' + suffix + ';' }],
+            },
+          ];
+        }
         if (path === '/iserver/secdef/search')
           return [
             {
@@ -410,6 +422,19 @@ test(
       }),
       { actor: 'human', signal: new AbortController().signal },
     );
+    for (const rule of [oco, cross]) {
+      instance.create(
+        study(
+          rule,
+          {
+            startsAt: new Date(Date.now() - 1000).toISOString(),
+            expiresAt: new Date(Date.now() + 3600000).toISOString(),
+          },
+          rule.kind,
+        ),
+        { actor: 'human', signal: new AbortController().signal },
+      );
+    }
     const original = store.list('orderStudy');
     assert.equal(saved.capability.status, 'BLOCKED');
     const executablePath =
@@ -463,12 +488,38 @@ test(
       ['11', 'true'],
     ]);
     assert.equal(await box.locator('li').count(), 2);
+    await p.getByText(/含股票的智能路由组合可能分腿成交/).waitFor();
+    await p.getByRole('button', { name: /Local scenario.*OCO/ }).click();
+    await p.getByText(/默认 OCA 按成交联动/).waitFor();
+    const limits = p.locator('.study-restrictions');
+    assert.equal(await limits.evaluate((node) => node.open), false);
+    await limits.locator('summary').click();
+    await limits.getByText(/适配器不支持券商 OCO 互斥/).waitFor();
+    await limits.locator('summary').click();
+    assert.equal(await box.locator('li').count(), 0);
+    await button(box, '只读查询各腿的 IBKR 规则').click();
+    await box.getByText(/未报告对应类型.*触价限价单.*LIT/).waitFor();
+    assert.equal(await box.locator('li').count(), 1);
+    await p.getByRole('button', { name: /Local scenario.*PRICE_CONDITION/ }).click();
+    assert.equal(await box.locator('li').count(), 0);
+    await button(box, '只读核对合约和参考股票').click();
+    await box
+      .locator('.study-reference')
+      .filter({ hasText: /已核对参考股票.*INDEX.*12/ })
+      .waitFor();
+    assert.equal(await box.locator('li').count(), 1);
+    assert.deepEqual(referenceSearches, [{ symbol: 'INDEX', secType: 'STK' }]);
+    assert.deepEqual(calls.slice(2), [
+      ['10', 'false'],
+      ['10', 'false'],
+    ]);
     await p.getByText(/券商执行已阻断/).waitFor();
     assert.equal(await p.locator('.human-review').count(), 0);
     await width(p);
     await allow('券商只读').uncheck();
     await box.waitFor({ state: 'detached' });
     assert.equal(await p.getByText(/未见计划有效期/).count(), 0);
+    assert.equal(await p.locator('.study-reference').count(), 0);
     assert.deepEqual(store.list('orderStudy'), original);
     assert.equal(store.list('tradeIntent').length, 0);
     assert.deepEqual(guard, []);

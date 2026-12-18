@@ -5004,7 +5004,7 @@
         "scripts/strategy-paper.smoke.mjs",
         "docs/validation/remaining-verification.md"
       ],
-      "limits": "本地条件规则TS与事务回归；券商原生OCO、多腿能力未接全。 S043：本地模拟和全部原quant函数已迁typed layers，具名HTTP/React模拟详情实际验收；兼容dispatch及其他整体缺项仍保留。 S239 单腿限价授权范围与不支持的原生条件操作均明示。真实原生审批和后续触发尚未验证。 S265 保存前完整披露条件、时间、费用和逐腿条款，券商原生触发能力未获验证，继续阻断不支持的执行。 S268 条件研究及订单输入复用 PAPER 账号格式。实际条件、组合和触发权限仍待核对。 S279 IBKR PAPER 已读回一只股票和一份期权的双向合约规则。现有 research_market 可按明确方向核验单一合约并显示有限订单类型与有效期。已测试身份和权限冲突。原生 OCO 和组合审批、实际触发继续阻断。 S282 按合约和方向串行只读核对。无原生 OCO 或多腿批准与执行。",
+      "limits": "本地条件规则TS与事务回归；券商原生OCO、多腿能力未接全。 S043：本地模拟和全部原quant函数已迁typed layers，具名HTTP/React模拟详情实际验收；兼容dispatch及其他整体缺项仍保留。 S239 单腿限价授权范围与不支持的原生条件操作均明示。真实原生审批和后续触发尚未验证。 S265 保存前完整披露条件、时间、费用和逐腿条款，券商原生触发能力未获验证，继续阻断不支持的执行。 S268 条件研究及订单输入复用 PAPER 账号格式。实际条件、组合和触发权限仍待核对。 S279 IBKR PAPER 已读回一只股票和一份期权的双向合约规则。现有 research_market 可按明确方向核验单一合约并显示有限订单类型与有效期。已测试身份和权限冲突。原生 OCO 和组合审批、实际触发继续阻断。 S282 按合约和方向串行只读核对。无原生 OCO 或多腿批准与执行。 S284 核对参考股票以及多腿之间的底层合约，未从默认 OCA、单腿类型或智能路由推断整组执行能力。",
       "trace": {
         "sourceEvidence": [
           "T",
@@ -5048,6 +5048,14 @@
           {
             "path": "apps/web/src/features/chat/study-rules.ts",
             "symbol": "studyRules"
+          },
+          {
+            "path": "apps/web/src/features/chat/study-rules.ts",
+            "symbol": "blockedMeaning"
+          },
+          {
+            "path": "apps/web/src/features/chat/study-rules.ts",
+            "symbol": "missingStudyTypes"
           }
         ],
         "services": [
@@ -5128,6 +5136,26 @@
           {
             "path": "packages/trading/test/ibkr-option-research.test.js",
             "test": "a different conid, multiplier, agency, source instant or side invalidates the entire study read"
+          },
+          {
+            "path": "packages/trading/test/ibkr-option-research.test.js",
+            "test": "a price condition verifies its different reference stock independently with a symbol-only lookup and no order rules or quotes"
+          },
+          {
+            "path": "packages/trading/test/ibkr-option-research.test.js",
+            "test": "the same underlying is reused only when its contract agrees, including option legs"
+          },
+          {
+            "path": "packages/trading/test/ibkr-option-research.test.js",
+            "test": "a missing or mismatched reference discards the entire condition, including a late result after cancellation"
+          },
+          {
+            "path": "packages/trading/test/ibkr-option-research.test.js",
+            "test": "two valid leg reports must still agree on shared underlying identity and the contract rule source must be unambiguous"
+          },
+          {
+            "path": "packages/trading/test/ibkr-option-research.test.js",
+            "test": "order study distinguishes trigger-time exclusion, split-fill risk and conditional order types from ordinary limits"
           }
         ],
         "personalScope": "按本人输入核对规则与每条腿。仅只读查询单项合约订单类型和有效期，未授权券商触发、OCO、组合或自动交易。"

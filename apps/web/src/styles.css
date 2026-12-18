@@ -586,6 +586,38 @@ a {
   margin: 16px 0;
   background: var(--surface-subtle);
 }
+.order-study .study-rule-read .study-gap {
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.order-study .study-restrictions {
+  margin-block: 4px 0;
+}
+.order-study .study-restrictions > summary {
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 7px 0;
+}
+.order-study .study-rule-read {
+  margin-block: 14px;
+  overflow-wrap: anywhere;
+}
+.order-study .study-rule-read .study-reference,
+.order-study .study-rule-read li {
+  padding: 12px;
+  border-left: 3px solid var(--taste-accent);
+  background: var(--surface-subtle);
+  border-radius: 0 10px 10px 0;
+  margin: 10px 0;
+}
+.order-study .study-rule-read ul {
+  padding: 0;
+  list-style: none;
+}
+.order-study .study-rule-read li p {
+  line-height: 1.5;
+  margin: 6px 0;
+}
 .order-study .notice ul {
   padding-inline-start: 20px;
 }
