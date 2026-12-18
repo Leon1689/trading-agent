@@ -453,3 +453,7 @@ Existing broker.accounts/broker.snapshot accept explicitly allowlisted WEBULL-P-
 ## Latest ledger correction reversal (S178)
 
 POST /api/human/ledger-corrections/reversal/context, /preview, /save: strict scoped human DTOs, ledger permission, cookie/Origin/CSRF; source event/revision/full state and digest rechecked before append-only transaction. No new model task or broker action. [Contract](ledger-correction-reversal.md).
+
+## Human-only activity lookup
+
+`POST /api/human/orders/:id/history` accepts a frozen order revision, current account selection and the explicit read action `READ_SEVEN_DAY_ACTIVITY_FOR_THIS_STOCK`. The [request and response](../packages/contracts/src/ibkr-history.ts) exclude caller-supplied contract IDs, order fields, credentials and history ranges. The result binds the local order ID and both revisions to a limited observation. Only an unresolved stock order under matching single-account IBKR PAPER permissions is eligible. [Activity semantics and pacing](validation/ibkr-history.md).

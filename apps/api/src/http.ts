@@ -84,6 +84,7 @@ const identifiedPaths = new Set([
   '/api/order-drafts/:id/preview',
   '/api/order-drafts/:id/discard',
   '/api/orders/:id/refresh',
+  '/api/human/orders/:id/history',
   '/api/human/order-drafts/:id/release',
   '/api/human/order-drafts/:id/confirm',
   '/api/human/local-paper/:id/confirm',

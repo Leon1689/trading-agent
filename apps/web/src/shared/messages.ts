@@ -1,5 +1,46 @@
 /** Reviewed UI copy. Dynamic account, numeric, document and model content stays unchanged. */
 export const messages = {
+  '只读核对近 7 天活动': { en: 'Check 7-day activity (read only)', 'zh-TW': '唯讀核對近 7 天活動' },
+  正在核对活动记录: { en: 'Checking activity', 'zh-TW': '正在核對活動記錄' },
+  '同合约有同方向交易，无法确认来自本单。': {
+    en: 'There is a trade on the same side of this contract. The order is unconfirmed.',
+    'zh-TW': '同合約有同方向交易，無法確認來自本單。',
+  },
+  '该时段没有活动记录，原单仍待核实。': {
+    en: 'No activity returned for this period. The original order is unresolved.',
+    'zh-TW': '該時段沒有活動記錄，原單仍待核實。',
+  },
+  '仅查到其他方向交易，原单仍待核实。': {
+    en: 'Only opposite-side trades were returned. The original order is unresolved.',
+    'zh-TW': '僅查到其他方向交易，原單仍待核實。',
+  },
+  未含实时数据: { en: 'Excludes real-time data', 'zh-TW': '未含即時資料' },
+  '历史服务暂不可用。': { en: 'Activity history is unavailable.', 'zh-TW': '歷史服務暫不可用。' },
+  '历史回报缺少有效来源或币种。': {
+    en: 'History source or currency is unverified.',
+    'zh-TW': '歷史回報缺少有效來源或幣別。',
+  },
+  '历史时间范围未核实。': { en: 'History window unverified.', 'zh-TW': '歷史時間範圍未核實。' },
+  '交易明细缺失或格式无法核实。': {
+    en: 'Trade records are missing or unreadable.',
+    'zh-TW': '交易明細缺失或格式無法核實。',
+  },
+  '历史记录的账户或合约等字段未核实。': {
+    en: 'Account or contract details could not be verified.',
+    'zh-TW': '歷史記錄的帳戶或合約等欄位未核實。',
+  },
+  '交易类型或数量方向不明确。': {
+    en: 'Trade type or quantity direction is unclear.',
+    'zh-TW': '交易類型或數量方向不明確。',
+  },
+  '活动记录无法核实，原单仍未决。': {
+    en: 'Activity could not be verified. The original order is unresolved.',
+    'zh-TW': '活動記錄無法核實，原單仍未決。',
+  },
+  '请在 {time} 后手动复查。': {
+    en: 'Check again manually after {time}.',
+    'zh-TW': '請在 {time} 後手動複查。',
+  },
   '下一问将开启新对话，不带入上一轮内容。': {
     en: 'Your next question starts a new chat with no previous context.',
     'zh-TW': '下一問將開啟新對話，不帶入上一輪內容。',

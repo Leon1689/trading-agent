@@ -1,5 +1,7 @@
 # IBKR PAPER 模拟订单工作台
 
+未匹配的股票原单可以[只读核对近 7 天活动](ibkr-history.md)。该操作仅查看合约方向，不能解锁改撤或释放未决占用。
+
 [v235 补充验证](remaining-verification.md)覆盖另一页面切换账户使旧卡立即失效、未终结原单及[成交复查](ibkr-paper-local.md)。此前版本的实测保持原日期。
 
 2026-12-15 · S275 · 设计 v231 · 基于 [v230](https://github.com/Leon1689/trading-agent/commit/9f3b81fe0f0c66afde126eb97c1e90fb6f72a9a4)

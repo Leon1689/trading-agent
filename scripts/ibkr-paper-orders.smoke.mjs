@@ -17,6 +17,7 @@ function exampleBroker(manual, inactive) {
   let order = null;
   const writes = [];
   const receipts = [];
+  let histories = 0;
   let previews = 0;
   async function respond(input, options) {
     const u = new URL(input);
@@ -27,6 +28,31 @@ function exampleBroker(manual, inactive) {
     const body = options.body ? JSON.parse(options.body) : null;
     if (path === '/iserver/auth/status' && method === 'POST')
       return Response.json({ authenticated: true, connected: true, competing: false });
+    if (path === '/pa/transactions' && method === 'POST') {
+      assert.deepEqual(body, { acctIds: [account], conids: [conid], currency: 'USD', days: '7' });
+      histories++;
+      assert.ok(missingFromList);
+      const at = Date.now();
+      return Response.json({
+        rc: 0,
+        id: 'getTransactions',
+        currency: 'USD',
+        from: at - 604800000,
+        to: at,
+        includesRealTime: false,
+        transactions: [
+          {
+            acctid: account,
+            conid,
+            cur: 'USD',
+            qty: 1,
+            type: 'Buy',
+            date: new Date(at - 1000).toISOString(),
+            desc: 'omit-broker-text',
+          },
+        ],
+      });
+    }
     if (method === 'GET') {
       if (path === '/iserver/secdef/search') {
         assert.equal(u.searchParams.get('symbol'), 'TEST');
@@ -196,6 +222,7 @@ function exampleBroker(manual, inactive) {
   return {
     respond,
     writes,
+    histories: () => histories,
     receipts,
     previews: () => previews,
     detailReads: () => detailReads,
@@ -264,6 +291,7 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
             new URL(r.url()).pathname.endsWith(endpoint),
           );
           const [, result] = await Promise.all([button(name).click(), received]);
+          if (!result.ok()) t.diagnostic('Synthetic HTTP ' + result.status());
           assert.ok(result.ok(), name + ' HTTP ' + result.status());
         };
         const confirm = async (kind, count) => {
@@ -435,6 +463,18 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
           );
           assert.equal(await button('准备撤单确认').count(), 0);
           assert.deepEqual(broker.writes, ['SUBMIT']);
+          phase = 'independent read returns only an unlinked activity clue';
+          assert.equal(broker.histories(), 0);
+          await go('只读核对近 7 天活动', '/history');
+          await page.getByText('同合约有同方向交易，无法确认来自本单。', { exact: true }).waitFor();
+          await page.getByText(/未含实时数据/).waitFor();
+          assert.equal(broker.histories(), 1);
+          assert.equal(await page.getByText(/omit-broker-text/).count(), 0);
+          assert.equal(await button('准备撤单确认').count(), 0);
+          assert.deepEqual(broker.writes, ['SUBMIT']);
+          await go('只读核对近 7 天活动', '/history');
+          await page.getByText(/后手动复查/).waitFor();
+          assert.equal(broker.histories(), 1);
           phase = 'restoring a persisted gap after navigation';
           await nav.getByRole('button', { name: '持仓简报', exact: true }).click();
           await nav.getByRole('button', { name: '收件箱', exact: true }).click();
@@ -444,6 +484,8 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
             await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
             true,
           );
+          assert.equal(await page.getByText(/后手动复查/).count(), 0);
+          assert.equal(broker.histories(), 1);
           broker.setMissing(false);
           await go('只读查询最新状态', '/refresh');
           await problem.waitFor();

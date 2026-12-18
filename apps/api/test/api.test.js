@@ -1338,3 +1338,114 @@ test('IBKR option reads require matching session selection and keep identity out
   assert.equal((await run({ ...body, selection: chosen })).status, 409);
   assert.equal(calls().length, 1);
 });
+
+test('activity clues are bound to the human order route and cannot be requested for an unselected or stale account', async () => {
+  const calls = [];
+  const observation = {
+    state: 'EMPTY',
+    orderSubmitted: false,
+    orderStatusVerified: false,
+    checkedAt: '2026-12-06T00:00:00.000Z',
+    from: '2026-11-30T00:00:00.000Z',
+    to: '2026-12-06T00:00:00.000Z',
+    includesRealTime: false,
+  };
+  const f = fixture({
+    configure(ports) {
+      ports.positions.accounts = accountCatalogue;
+      ports.humanOrders.inspectHistory = (id, request, context) => {
+        calls.push([id, request.revision, context.actor, context.selectedAccountId]);
+        return observation;
+      };
+    },
+  });
+  const b = await f.login();
+  const path = '/api/human/orders/draft/history';
+  const input = {
+    selection: { accountId: 'DU1', revision: 1 },
+    revision: 5,
+    consent: 'READ_SEVEN_DAY_ACTIVITY_FOR_THIS_STOCK',
+  };
+  assert.equal((await f.raw(path)).status, 401);
+  assert.equal((await b.post(path, input)).status, 409);
+  assert.equal(
+    (await b.post('/api/session/account-selection', { accountId: 'DU1', revision: 0 })).status,
+    200,
+  );
+  for (const extra of [
+    { actor: 'human' },
+    { accountId: 'DU1' },
+    { limitPrice: '12' },
+    { days: 25 },
+    { conid: 101 },
+    { consent: '' },
+  ]) {
+    assert.equal((await b.post(path, { ...input, ...extra })).status, 400);
+  }
+  assert.equal((await b.post(path, input, { 'x-trading-csrf': 'invalid' })).status, 403);
+  assert.equal((await b.post('/api/orders/draft/history', input)).status, 404);
+  assert.equal(calls.length, 0);
+  const read = await b.post(path, input);
+  assert.equal(read.status, 200);
+  assert.deepEqual((await read.json()).data, {
+    id: 'draft',
+    revision: 5,
+    selectionRevision: 1,
+    observation,
+  });
+  assert.deepEqual(calls, [['draft', 5, 'human', 'DU1']]);
+  assert.equal(
+    (await b.post('/api/session/account-selection', { accountId: 'DU2', revision: 1 })).status,
+    200,
+  );
+  assert.equal((await b.post(path, input)).status, 409);
+  assert.equal(calls.length, 1);
+});
+test('a late historical clue is discarded on switching accounts, and unexpected broker fields do not pass the response schema', async () => {
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const f = fixture({
+    configure(ports) {
+      ports.positions.accounts = accountCatalogue;
+      ports.humanOrders.inspectHistory = async (_id, input, context) => {
+        if (input.selection.revision === 1) {
+          started.resolve(context.signal);
+          await release.promise;
+        }
+        return {
+          state: 'NOT_VERIFIED',
+          reason: 'SERVICE',
+          checkedAt: '2026-12-06T00:00:00Z',
+          orderStatusVerified: false,
+          orderSubmitted: false,
+          ...(input.selection.revision === 2 ? { private: 'not-for-reply' } : {}),
+        };
+      };
+    },
+  });
+  const b = await f.login();
+  const path = '/api/human/orders/draft/history';
+  const body = (accountId, revision) => ({
+    selection: { accountId, revision },
+    revision: 1,
+    consent: 'READ_SEVEN_DAY_ACTIVITY_FOR_THIS_STOCK',
+  });
+  assert.equal(
+    (await b.post('/api/session/account-selection', { accountId: 'DU1', revision: 0 })).status,
+    200,
+  );
+  const pending = b.post(path, body('DU1', 1));
+  const signal = await started.promise;
+  assert.equal(
+    (await b.post('/api/session/account-selection', { accountId: 'DU2', revision: 1 })).status,
+    200,
+  );
+  assert.equal(signal.aborted, true);
+  release.resolve();
+  const first = await pending;
+  assert.ok(!first.ok);
+  assert.doesNotMatch(await first.text(), /NOT_VERIFIED|checkedAt/);
+  const invalid = await b.post(path, body('DU2', 2));
+  assert.equal(invalid.status, 502);
+  assert.doesNotMatch(await invalid.text(), /not-for-reply/);
+});

@@ -1,5 +1,6 @@
 import { bindStockCostPorts, journalAccounts } from './stock-cost-ports.ts';
 import { reviewMonitorSession } from '../../../packages/application/src/strategy-session.ts';
+import { paperActivityAdapter } from '../../../packages/infrastructure/src/ibkr-history-adapter.ts';
 import { createOrderStudyAdapter } from '../../../packages/infrastructure/src/order-study-adapter.ts';
 import { createAllocationFunding } from '../../../packages/infrastructure/src/allocation-funding-adapter.ts';
 import { createLocalStrategyAdapter } from '../../../packages/infrastructure/src/strategy-local-history-adapter.ts';
@@ -837,6 +838,12 @@ function bindOrderPorts(
       refresh: (id, context) => dependencies.orders.refresh({ id }, context.signal),
     },
     humanOrders: {
+      inspectHistory: paperActivityAdapter({
+        config: dependencies.config,
+        store: dependencies.store,
+        order: (id) => dependencies.orders.get(id),
+        now: () => dependencies.now(),
+      }),
       planReplacement: (id, input, context) => {
         context.signal.throwIfAborted();
         return dependencies.humanOrders.planReplacement(id, input);

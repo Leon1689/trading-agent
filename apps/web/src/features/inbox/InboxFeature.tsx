@@ -188,6 +188,7 @@ export function InboxFeature({
         <OrderCard
           key={`${epoch}-${order.id}`}
           order={order}
+          activeAccount={accountId}
           selectionRevision={selectionRevision}
           client={client}
           onChange={load}

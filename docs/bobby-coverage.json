@@ -1945,7 +1945,13 @@
         "packages/application/src/order-answer.ts",
         "scripts/ibkr-paper-recheck.mjs",
         "packages/infrastructure/src/ibkr-paper-detail.ts",
-        "packages/domain/src/recent-fills.ts"
+        "packages/domain/src/recent-fills.ts",
+        "packages/application/src/ibkr-history.ts",
+        "apps/web/src/features/inbox/ActivityCheck.tsx",
+        "packages/infrastructure/src/ibkr-history.ts",
+        "packages/infrastructure/src/ibkr-history-adapter.ts",
+        "packages/contracts/src/ibkr-history.ts",
+        "apps/api/src/routes/orders.ts"
       ],
       "validationPaths": [
         "packages/trading/test/accounts-boundary.test.js",
@@ -1970,9 +1976,12 @@
         "packages/trading/test/order-answer.test.js",
         "scripts/ibkr-paper-orders.smoke.mjs",
         "docs/validation/mobile-hub.md",
-        "docs/validation/remaining-verification.md"
+        "docs/validation/remaining-verification.md",
+        "packages/trading/test/ibkr-history.test.js",
+        "apps/api/test/api.test.js",
+        "docs/validation/ibkr-history.md"
       ],
-      "limits": "统一账户白名单/只读快照/来源与缺失cash兼容；真实账户未配置。 S051：只读IBKR/预测/门面迁TS，身份与异常负例通过；预测深度JSON已返回但卡片未展示，真实外部未验收。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S265 按本账户判断委托和成交是否被截断，保留净值精度。固定快照与会话环境冲突时显示未知。仍需逐账户核账。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。 S274 单笔查询保留未激活原单的实报数量。详情不符、不可用或未启用时不推测原因。成交与结算仍需外部证据。 S275 重连后独立核对唯一模拟账户、原单和可见成交。空列表保留未知，单笔复查缺失不构成委托终态。 S277 唯一 PAPER 账户复查现金、购买力和空列表。原单与近期成交未匹配，单笔详情不可用。仍需非空交易、来源时间和成交证据。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 只读快照对空且未确认的委托列表再读取一次。UI 和 CLI 分别保留未归属、未知快照及上限。合成检查通过。仍待可核对的真实非空成交、持仓和跨重连一致性。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。 S282 只读核对近期成交与累计数量，原单终态须由真实回执验证。",
+      "limits": "统一账户白名单/只读快照/来源与缺失cash兼容；真实账户未配置。 S051：只读IBKR/预测/门面迁TS，身份与异常负例通过；预测深度JSON已返回但卡片未展示，真实外部未验收。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S265 按本账户判断委托和成交是否被截断，保留净值精度。固定快照与会话环境冲突时显示未知。仍需逐账户核账。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。 S274 单笔查询保留未激活原单的实报数量。详情不符、不可用或未启用时不推测原因。成交与结算仍需外部证据。 S275 重连后独立核对唯一模拟账户、原单和可见成交。空列表保留未知，单笔复查缺失不构成委托终态。 S277 唯一 PAPER 账户复查现金、购买力和空列表。原单与近期成交未匹配，单笔详情不可用。仍需非空交易、来源时间和成交证据。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 只读快照对空且未确认的委托列表再读取一次。UI 和 CLI 分别保留未归属、未知快照及上限。合成检查通过。仍待可核对的真实非空成交、持仓和跨重连一致性。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。 S282 只读核对近期成交与累计数量，原单终态须由真实回执验证。 S283 未决股票原单可另查同合约七天活动。活动缺少订单级证据，单独保留终态与改撤验收。",
       "trace": {
         "sourceEvidence": [
           "H",
@@ -2000,6 +2009,10 @@
           {
             "path": "apps/web/src/features/positions/AccountActivity.tsx",
             "symbol": "AccountActivityView"
+          },
+          {
+            "path": "apps/web/src/features/inbox/ActivityCheck.tsx",
+            "symbol": "ActivityCheck"
           }
         ],
         "services": [
@@ -2022,13 +2035,18 @@
           {
             "path": "packages/application/src/account-activity.ts",
             "symbol": "accountPolicy"
+          },
+          {
+            "path": "packages/application/src/ibkr-history.ts",
+            "symbol": "createHistoryCheck"
           }
         ],
         "interfaces": [
           "GET /api/accounts",
           "POST /api/tasks/prepare_portfolio_brief",
           "GET /api/local-paper/accounts",
-          "POST /api/positions/activity"
+          "POST /api/positions/activity",
+          "POST /api/human/orders/:id/history"
         ],
         "tests": [
           {
@@ -2118,6 +2136,26 @@
           {
             "path": "packages/trading/test/ibkr-order-readback.test.js",
             "test": "order readback refuses contradictory client, quantity and execution aliases"
+          },
+          {
+            "path": "packages/trading/test/ibkr-history.test.js",
+            "test": "independent history separates no activity, opposite side and same side, including delayed results, without an order decision"
+          },
+          {
+            "path": "packages/trading/test/ibkr-history.test.js",
+            "test": "two simultaneous checks share one request, never free a reservation and avoid extra calls in the rate window"
+          },
+          {
+            "path": "packages/trading/test/ibkr-history.test.js",
+            "test": "reject an entire group on mixed scope, inconsistent direction or missing fields"
+          },
+          {
+            "path": "apps/api/test/api.test.js",
+            "test": "activity clues are bound to the human order route and cannot be requested for an unselected or stale account"
+          },
+          {
+            "path": "apps/api/test/api.test.js",
+            "test": "a late historical clue is discarded on switching accounts, and unexpected broker fields do not pass the response schema"
           }
         ],
         "personalScope": "分别呈现账户资料与本机仿真。券商订单和成交完整性取决于只读授权及真实回执，待验。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。 S274 单笔查询保留未激活原单的实报数量。详情不符、不可用或未启用时不推测原因。成交与结算仍需外部证据。 S275 重连后独立核对唯一模拟账户、原单和可见成交。空列表保留未知，单笔复查缺失不构成委托终态。"
@@ -5176,7 +5214,13 @@
         "packages/infrastructure/src/ibkr-order-readback.ts",
         "scripts/ibkr-paper-recheck.mjs",
         "packages/infrastructure/src/ibkr-paper-detail.ts",
-        "packages/domain/src/recent-fills.ts"
+        "packages/domain/src/recent-fills.ts",
+        "packages/application/src/ibkr-history.ts",
+        "apps/web/src/features/inbox/ActivityCheck.tsx",
+        "packages/infrastructure/src/ibkr-history.ts",
+        "packages/infrastructure/src/ibkr-history-adapter.ts",
+        "packages/contracts/src/ibkr-history.ts",
+        "apps/api/src/routes/orders.ts"
       ],
       "validationPaths": [
         "packages/trading/test/order-state.test.js",
@@ -5225,15 +5269,17 @@
         "docs/validation/ibkr-paper-orders.md",
         "packages/trading/test/ibkr-order-readback.test.js",
         "docs/validation/mobile-hub.md",
-        "docs/validation/remaining-verification.md"
+        "docs/validation/remaining-verification.md",
+        "packages/trading/test/ibkr-history.test.js",
+        "docs/validation/ibkr-history.md"
       ],
-      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S216：统一订单终态精确数量，异常回执保留原单、历史显示未知；108专项/1961全量、实际合成轮询退避/重启/暂停恢复及三语/390px通过。终态不等于结算或账本闭环，68/114完整、46未完整。 S217：拒绝回执编号错配与累计成交回退，保留原单、固定占用和审批；116专项/1969全量、合成界面/重启/幂等及三语/390px通过。真实更正与结算仍待，68/114完整、46未完整。 S223 本次补充关联路径，独立验收沿用矩阵。 S258 固定策略金额与授权账户快照分开核对，跟踪只调整本地计划。独立人工确认不会授权提交或转账。真实 PAPER 及其执行差异仍待实测。 S259 原单改价单独启用，修改、每条警告和本地跟踪分别核对，按订单和账户独立查回。真实 PAPER 与换汇待验。 S260 S259 的待办换汇已实现 USD 支出、直接货币对核验、模拟逐次审批、警告、撤单与查回。未核验真实 IBKR PAPER 及资金结算。 S265 换汇撤单复核绑定原始账户、币种对、合约及未结数量。仍需真实 PAPER 回执和结算证据，LIVE 保持关闭。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。 S271 核对单笔下单、警告与撤单回执。错误与订单编号并存、重复警告、拒绝警告后收到矛盾回报时保留待核状态。个人 PAPER 全流程及结算待验。 S274 未激活时保留查单，收起改价、撤单及替代单操作。只有独立核实原单状态后才能重新评估。外部 PAPER 有效挂单、改价及撤单仍待核验。LIVE 未开放。 S275 未匹配的原单可继续只读查询，阻断改价、撤单、替代和重复预览。单笔详情单独显示，不据此更新成交或释放占用。实际改撤待验。 S277 没有新发委托。真实模拟改价及撤单待可核验的同一委托与独立审批，实盘未开放。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。 S282 只读核对近期成交与累计数量，原单终态须由真实回执验证。",
+      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S216：统一订单终态精确数量，异常回执保留原单、历史显示未知；108专项/1961全量、实际合成轮询退避/重启/暂停恢复及三语/390px通过。终态不等于结算或账本闭环，68/114完整、46未完整。 S217：拒绝回执编号错配与累计成交回退，保留原单、固定占用和审批；116专项/1969全量、合成界面/重启/幂等及三语/390px通过。真实更正与结算仍待，68/114完整、46未完整。 S223 本次补充关联路径，独立验收沿用矩阵。 S258 固定策略金额与授权账户快照分开核对，跟踪只调整本地计划。独立人工确认不会授权提交或转账。真实 PAPER 及其执行差异仍待实测。 S259 原单改价单独启用，修改、每条警告和本地跟踪分别核对，按订单和账户独立查回。真实 PAPER 与换汇待验。 S260 S259 的待办换汇已实现 USD 支出、直接货币对核验、模拟逐次审批、警告、撤单与查回。未核验真实 IBKR PAPER 及资金结算。 S265 换汇撤单复核绑定原始账户、币种对、合约及未结数量。仍需真实 PAPER 回执和结算证据，LIVE 保持关闭。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。 S271 核对单笔下单、警告与撤单回执。错误与订单编号并存、重复警告、拒绝警告后收到矛盾回报时保留待核状态。个人 PAPER 全流程及结算待验。 S274 未激活时保留查单，收起改价、撤单及替代单操作。只有独立核实原单状态后才能重新评估。外部 PAPER 有效挂单、改价及撤单仍待核验。LIVE 未开放。 S275 未匹配的原单可继续只读查询，阻断改价、撤单、替代和重复预览。单笔详情单独显示，不据此更新成交或释放占用。实际改撤待验。 S277 没有新发委托。真实模拟改价及撤单待可核验的同一委托与独立审批，实盘未开放。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。 S282 只读核对近期成交与累计数量，原单终态须由真实回执验证。 S283 未决股票原单可另查同合约七天活动。活动缺少订单级证据，单独保留终态与改撤验收。",
       "trace": {
         "sourceEvidence": [
           "D",
           "G"
         ],
-        "entry": "收件箱 › 订单状态、原单改价与替换计划 / PAPER 换汇 / PAPER 策略资金跟踪",
+        "entry": "收件箱 › 订单状态、原单改价与替换计划 / PAPER 换汇 / PAPER 策略资金跟踪 / 原单未匹配时只读核对近 7 天活动",
         "ui": [
           {
             "path": "apps/web/src/features/inbox/OrderCard.tsx",
@@ -5278,6 +5324,10 @@
           {
             "path": "apps/web/src/features/inbox/order-presentation.ts",
             "symbol": "orderPresentation"
+          },
+          {
+            "path": "apps/web/src/features/inbox/ActivityCheck.tsx",
+            "symbol": "ActivityCheck"
           }
         ],
         "services": [
@@ -5324,6 +5374,10 @@
           {
             "path": "packages/application/src/conversion-outcomes.ts",
             "symbol": "observedConversion"
+          },
+          {
+            "path": "packages/application/src/ibkr-history.ts",
+            "symbol": "createHistoryCheck"
           }
         ],
         "interfaces": [
@@ -5344,7 +5398,8 @@
           "POST /api/human/conversions/review",
           "POST /api/human/conversions/confirm",
           "POST /api/human/conversions/release",
-          "POST /api/human/conversions/reconcile"
+          "POST /api/human/conversions/reconcile",
+          "POST /api/human/orders/:id/history"
         ],
         "tests": [
           {
@@ -5826,6 +5881,26 @@
           {
             "path": "packages/trading/test/ibkr-order-readback.test.js",
             "test": "order readback refuses contradictory client, quantity and execution aliases"
+          },
+          {
+            "path": "packages/trading/test/ibkr-history.test.js",
+            "test": "independent history separates no activity, opposite side and same side, including delayed results, without an order decision"
+          },
+          {
+            "path": "packages/trading/test/ibkr-history.test.js",
+            "test": "two simultaneous checks share one request, never free a reservation and avoid extra calls in the rate window"
+          },
+          {
+            "path": "packages/trading/test/ibkr-history.test.js",
+            "test": "reject an entire group on mixed scope, inconsistent direction or missing fields"
+          },
+          {
+            "path": "apps/api/test/api.test.js",
+            "test": "activity clues are bound to the human order route and cannot be requested for an unselected or stale account"
+          },
+          {
+            "path": "apps/api/test/api.test.js",
+            "test": "a late historical clue is discarded on switching accounts, and unexpected broker fields do not pass the response schema"
           }
         ],
         "personalScope": "仅获准的模拟账户。独立启用原单改价和美元支出换汇，按本人会话逐次核对预览、警告、撤单与订单状态。资金跟踪只调整本地计划，不划款。外部 IBKR PAPER 仍待验收，LIVE 拒绝。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。 S271 核对单笔下单、警告与撤单回执。错误与订单编号并存、重复警告、拒绝警告后收到矛盾回报时保留待核状态。个人 PAPER 全流程及结算待验。 S274 未激活时保留查单，收起改价、撤单及替代单操作。只有独立核实原单状态后才能重新评估。外部 PAPER 有效挂单、改价及撤单仍待核验。LIVE 未开放。 S275 未匹配的原单可继续只读查询，阻断改价、撤单、替代和重复预览。单笔详情单独显示，不据此更新成交或释放占用。实际改撤待验。"

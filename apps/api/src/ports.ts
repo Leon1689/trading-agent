@@ -267,6 +267,11 @@ export interface OrderApiPort {
 }
 /** Only human routes receive this port. Never inject it into chat/task/model services. */
 export interface HumanOrderApiPort {
+  inspectHistory?(
+    id: string,
+    input: import('../../../packages/contracts/src/ibkr-history.ts').PaperHistoryRequest,
+    context: HumanRequestContext,
+  ): ApiResult;
   planReplacement(
     id: string,
     input: z.infer<typeof ReplacementPlanRequestSchema>,

@@ -1,3 +1,8 @@
+import {
+  PaperHistoryRequestSchema,
+  PaperHistoryResultSchema,
+} from '../../../../packages/contracts/src/ibkr-history.ts';
+import { bindChatAccount } from './chat-context.ts';
 import { bindOrderScope } from './order-context.ts';
 import { WheelOrderResourcesSchema } from '../../../../packages/contracts/src/order-resources.ts';
 import {
@@ -118,6 +123,25 @@ export function registerOrderRoutes(
       context,
       bound.record(await orders.discard(id, input.revision, bound.human), id),
     );
+  });
+  app.post('/api/human/orders/:id/history', async (context) => {
+    const id = parseInput(ResourceIdSchema, context.req.param('id'));
+    const input = await readJson(context, PaperHistoryRequestSchema, requestBytes);
+    const { human, selection } = bindChatAccount(context, input.selection);
+    if (!humanOrders.inspectHistory)
+      throw new ApiFailure('HISTORY_UNAVAILABLE', '此工作台未启用模拟账户活动核对。', 403);
+    const result = parseResponse(
+      PaperHistoryResultSchema,
+      await humanOrders.inspectHistory(id, input, human),
+    );
+    human.signal.throwIfAborted();
+    context.get('session').accountSelection.requireCurrent(selection, input.selection.accountId);
+    return success(context, {
+      id,
+      revision: input.revision,
+      selectionRevision: selection.revision,
+      observation: result,
+    });
   });
   app.post('/api/orders/:id/refresh', async (context) => {
     const bound = bindOrderScope(context);

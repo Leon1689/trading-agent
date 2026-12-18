@@ -872,3 +872,7 @@ Optional legacy HTTP has parent request IDs; each scope-validated operation has 
 ## Ledger origin and cross-database replay
 
 Host-bound optional origin is captured in the ledger state/history/outbox transaction. The projector uses persisted task/trace and source event IDs, with event and dedup marker in a separate destination transaction. A failed projection leaves the source committed and can retry once without adopting retry-request context. Old records retain absent origin; account context remains session selection, with broker read scope on account-bearing events. [Owners and contracts](validation/ledger-origin-diagnostics.md) · [Flow](ledger-origin-diagnostics.mmd). The full A07 graph/contract review is recorded in [clause evidence](validation/diagnostic-contract-review.md).
+
+## v236 · Independent activity clues
+
+The [inbox action](../apps/web/src/features/inbox/ActivityCheck.tsx) uses an authenticated human-only route. [Order scope and version checks](../packages/application/src/ibkr-history.ts) surround session checks and one read from the [IBKR activity adapter](../packages/infrastructure/src/ibkr-history-adapter.ts). A transaction persists the next eligible request time in the same local workbench. The adapter exposes no mutation of the order and returns no trade rows. No new model or mobile endpoint was added.

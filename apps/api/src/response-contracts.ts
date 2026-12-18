@@ -122,6 +122,7 @@ import {
   RetentionPreviewSchema,
 } from '../../../packages/contracts/src/notification-retention.ts';
 import { WheelOrderResourcesSchema } from '../../../packages/contracts/src/order-resources.ts';
+import { PaperHistoryViewSchema } from '../../../packages/contracts/src/ibkr-history.ts';
 import { OrderEditPreviewSchema } from '../../../packages/contracts/src/orders.ts';
 import { PersonalCapabilitiesSchema } from '../../../packages/contracts/src/personal-capabilities.ts';
 import {
@@ -362,6 +363,7 @@ export const responseContracts: ReadonlyMap<string, z.ZodType> = new Map<string,
   ['POST /api/order-drafts/:id/preview', OrderSchema],
   ['POST /api/order-drafts/:id/discard', OrderSchema],
   ['POST /api/orders/:id/refresh', OrderSchema],
+  ['POST /api/human/orders/:id/history', PaperHistoryViewSchema],
   ['POST /api/human/orders/:id/replacement/plan', OrderSchema],
   ['POST /api/human/orders/:id/replacement/draft', OrderSchema],
   ['POST /api/human/order-drafts/:id/resources', WheelOrderResourcesSchema],

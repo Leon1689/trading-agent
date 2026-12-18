@@ -1,3 +1,4 @@
+import { ActivityCheck } from './ActivityCheck.tsx';
 import { OrderReceiptSchema } from '../../../../../packages/contracts/src/orders.ts';
 import { ChallengeSession } from './challenge-session.ts';
 import { OrderObservationErrorNotice } from './OrderObservationErrorNotice.tsx';
@@ -178,12 +179,14 @@ function WheelReviewFields({ order, client }: { order: Order; client: ApiClient 
 
 export function OrderCard({
   order,
+  activeAccount,
   selectionRevision = 0,
   client,
   onChange,
   reviews,
 }: {
   order: Order;
+  activeAccount?: string;
   client: ApiClient;
   onChange: () => Promise<void>;
   reviews?: ChallengeSession;
@@ -496,6 +499,25 @@ export function OrderCard({
             )}
         </div>
       )}
+      {unmatched &&
+        order.lookupGap &&
+        !!activeAccount &&
+        selectionRevision > 0 &&
+        activeAccount === order.fields.accountId &&
+        order.fields.assetClass === 'STOCK' &&
+        order.mode === 'IBKR_PAPER' &&
+        order.synthetic === false &&
+        !!order.brokerOrderId && (
+          <ActivityCheck
+            key={binding}
+            id={order.id}
+            revision={order.revision}
+            client={client}
+            selectionRevision={selectionRevision}
+            accountId={activeAccount}
+            disabled={busy}
+          />
+        )}
       {viewed.receipt && (
         <p className="receipt">
           {t('券商状态：{status} · 成交 {filled} / 剩余 {remaining}。接收订单不等于成交。', {

@@ -374,9 +374,9 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 分别呈现账户资料与本机仿真。券商订单和成交完整性取决于只读授权及真实回执，待验。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。 S274 单笔查询保留未激活原单的实报数量。详情不符、不可用或未启用时不推测原因。成交与结算仍需外部证据。 S275 重连后独立核对唯一模拟账户、原单和可见成交。空列表保留未知，单笔复查缺失不构成委托终态。
 
-- 界面组件　[`PositionsFeature`](../apps/web/src/features/positions/PositionsFeature.tsx)、[`PortfolioBrief`](../apps/web/src/features/positions/PortfolioBrief.tsx)、[`LocalPaperWorkspace`](../apps/web/src/features/positions/LocalPaperWorkspace.tsx)、[`AccountActivityPanel`](../apps/web/src/features/positions/AccountActivity.tsx)、[`AccountActivityView`](../apps/web/src/features/positions/AccountActivity.tsx)
-- 应用服务　[`capture`](../packages/application/src/accounts.ts)、[`preparePortfolioBrief`](../packages/application/src/tasks/portfolio-brief.ts)、[`accounts`](../packages/application/src/local-paper.ts)、[`readAccountActivity`](../packages/application/src/account-activity.ts)、[`accountPolicy`](../packages/application/src/account-activity.ts)
-- [接口](../apps/api/src/response-contracts.ts)　`GET /api/accounts`、`POST /api/tasks/prepare_portfolio_brief`、`GET /api/local-paper/accounts`、`POST /api/positions/activity`
+- 界面组件　[`PositionsFeature`](../apps/web/src/features/positions/PositionsFeature.tsx)、[`PortfolioBrief`](../apps/web/src/features/positions/PortfolioBrief.tsx)、[`LocalPaperWorkspace`](../apps/web/src/features/positions/LocalPaperWorkspace.tsx)、[`AccountActivityPanel`](../apps/web/src/features/positions/AccountActivity.tsx)、[`AccountActivityView`](../apps/web/src/features/positions/AccountActivity.tsx)、[`ActivityCheck`](../apps/web/src/features/inbox/ActivityCheck.tsx)
+- 应用服务　[`capture`](../packages/application/src/accounts.ts)、[`preparePortfolioBrief`](../packages/application/src/tasks/portfolio-brief.ts)、[`accounts`](../packages/application/src/local-paper.ts)、[`readAccountActivity`](../packages/application/src/account-activity.ts)、[`accountPolicy`](../packages/application/src/account-activity.ts)、[`createHistoryCheck`](../packages/application/src/ibkr-history.ts)
+- [接口](../apps/api/src/response-contracts.ts)　`GET /api/accounts`、`POST /api/tasks/prepare_portfolio_brief`、`GET /api/local-paper/accounts`、`POST /api/positions/activity`、`POST /api/human/orders/:id/history`
 - 原验收条件　按账户查询现金、可用余额、持仓、订单、成交及时间；本地仿真与券商PAPER清晰区分。
 - 关联行为测试
   - [read-only whitelist and scopes are checked before transport, independent of argument data](../packages/trading/test/accounts-boundary.test.js)
@@ -401,6 +401,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [IBKR reconnect: a separate status is advisory only and must identify the same typed order with consistent quantities](../packages/trading/test/ibkr-paper-boundary.test.js)
   - [the read-only command flags incomplete status, missing time in force and unresolved quantity evidence independently](../packages/trading/test/ibkr-order-readback.test.js)
   - [order readback refuses contradictory client, quantity and execution aliases](../packages/trading/test/ibkr-order-readback.test.js)
+  - [independent history separates no activity, opposite side and same side, including delayed results, without an order decision](../packages/trading/test/ibkr-history.test.js)
+  - [two simultaneous checks share one request, never free a reservation and avoid extra calls in the rate window](../packages/trading/test/ibkr-history.test.js)
+  - [reject an entire group on mixed scope, inconsistent direction or missing fields](../packages/trading/test/ibkr-history.test.js)
+  - [activity clues are bound to the human order route and cannot be requested for an unselected or stale account](../apps/api/test/api.test.js)
+  - [a late historical clue is discarded on switching accounts, and unexpected broker fields do not pass the response schema](../apps/api/test/api.test.js)
 
 ## F14
 
@@ -974,13 +979,13 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **实盘下单、撤单、换汇、实盘跟投**　D/G
 
-收件箱 › 订单状态、原单改价与替换计划 / PAPER 换汇 / PAPER 策略资金跟踪
+收件箱 › 订单状态、原单改价与替换计划 / PAPER 换汇 / PAPER 策略资金跟踪 / 原单未匹配时只读核对近 7 天活动
 
 仅获准的模拟账户。独立启用原单改价和美元支出换汇，按本人会话逐次核对预览、警告、撤单与订单状态。资金跟踪只调整本地计划，不划款。外部 IBKR PAPER 仍待验收，LIVE 拒绝。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。 S271 核对单笔下单、警告与撤单回执。错误与订单编号并存、重复警告、拒绝警告后收到矛盾回报时保留待核状态。个人 PAPER 全流程及结算待验。 S274 未激活时保留查单，收起改价、撤单及替代单操作。只有独立核实原单状态后才能重新评估。外部 PAPER 有效挂单、改价及撤单仍待核验。LIVE 未开放。 S275 未匹配的原单可继续只读查询，阻断改价、撤单、替代和重复预览。单笔详情单独显示，不据此更新成交或释放占用。实际改撤待验。
 
-- 界面组件　[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`OrderReplacement`](../apps/web/src/features/inbox/OrderReplacement.tsx)、[`FundingTracking`](../apps/web/src/features/inbox/FundingTracking.tsx)、[`FundingReview`](../apps/web/src/features/inbox/FundingReview.tsx)、[`PaperAmendment`](../apps/web/src/features/inbox/PaperAmendment.tsx)、[`AmendmentReview`](../apps/web/src/features/inbox/AmendmentReview.tsx)、[`AmendmentRecord`](../apps/web/src/features/inbox/AmendmentReview.tsx)、[`PaperConversion`](../apps/web/src/features/inbox/PaperConversion.tsx)、[`ConversionReview`](../apps/web/src/features/inbox/ConversionReview.tsx)、[`ConversionHistory`](../apps/web/src/features/inbox/ConversionReview.tsx)、[`orderPresentation`](../apps/web/src/features/inbox/order-presentation.ts)
-- 应用服务　[`refresh`](../packages/application/src/orders.ts)、[`plan`](../packages/application/src/order-replacement.ts)、[`watch`](../packages/application/src/order-monitor.ts)、[`FundingTrackingService`](../packages/application/src/funding-tracking.ts)、[`freezeTracking`](../packages/application/src/funding-decision.ts)、[`PaperAmendments`](../packages/application/src/paper-amendment.ts)、[`verifyDispatch`](../packages/application/src/amendment-checks.ts)、[`recordAmendment`](../packages/application/src/amendment-outcomes.ts)、[`PaperConversions`](../packages/application/src/paper-conversion.ts)、[`verifyConversionDispatch`](../packages/application/src/conversion-checks.ts)、[`observedConversion`](../packages/application/src/conversion-outcomes.ts)
-- [接口](../apps/api/src/response-contracts.ts)　`POST /api/orders/:id/refresh`、`POST /api/human/orders/:id/replacement/plan`、`POST /api/human/orders/:id/replacement/draft`、`PUT /api/monitoring/orders/:id`、`POST /api/human/funding/status`、`POST /api/human/funding/review`、`POST /api/human/funding/release`、`POST /api/human/funding/confirm`、`POST /api/human/amendments/status`、`POST /api/human/amendments/review`、`POST /api/human/amendments/release`、`POST /api/human/amendments/confirm`、`POST /api/human/amendments/reconcile`、`POST /api/human/conversions/status`、`POST /api/human/conversions/review`、`POST /api/human/conversions/confirm`、`POST /api/human/conversions/release`、`POST /api/human/conversions/reconcile`
+- 界面组件　[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`OrderReplacement`](../apps/web/src/features/inbox/OrderReplacement.tsx)、[`FundingTracking`](../apps/web/src/features/inbox/FundingTracking.tsx)、[`FundingReview`](../apps/web/src/features/inbox/FundingReview.tsx)、[`PaperAmendment`](../apps/web/src/features/inbox/PaperAmendment.tsx)、[`AmendmentReview`](../apps/web/src/features/inbox/AmendmentReview.tsx)、[`AmendmentRecord`](../apps/web/src/features/inbox/AmendmentReview.tsx)、[`PaperConversion`](../apps/web/src/features/inbox/PaperConversion.tsx)、[`ConversionReview`](../apps/web/src/features/inbox/ConversionReview.tsx)、[`ConversionHistory`](../apps/web/src/features/inbox/ConversionReview.tsx)、[`orderPresentation`](../apps/web/src/features/inbox/order-presentation.ts)、[`ActivityCheck`](../apps/web/src/features/inbox/ActivityCheck.tsx)
+- 应用服务　[`refresh`](../packages/application/src/orders.ts)、[`plan`](../packages/application/src/order-replacement.ts)、[`watch`](../packages/application/src/order-monitor.ts)、[`FundingTrackingService`](../packages/application/src/funding-tracking.ts)、[`freezeTracking`](../packages/application/src/funding-decision.ts)、[`PaperAmendments`](../packages/application/src/paper-amendment.ts)、[`verifyDispatch`](../packages/application/src/amendment-checks.ts)、[`recordAmendment`](../packages/application/src/amendment-outcomes.ts)、[`PaperConversions`](../packages/application/src/paper-conversion.ts)、[`verifyConversionDispatch`](../packages/application/src/conversion-checks.ts)、[`observedConversion`](../packages/application/src/conversion-outcomes.ts)、[`createHistoryCheck`](../packages/application/src/ibkr-history.ts)
+- [接口](../apps/api/src/response-contracts.ts)　`POST /api/orders/:id/refresh`、`POST /api/human/orders/:id/replacement/plan`、`POST /api/human/orders/:id/replacement/draft`、`PUT /api/monitoring/orders/:id`、`POST /api/human/funding/status`、`POST /api/human/funding/review`、`POST /api/human/funding/release`、`POST /api/human/funding/confirm`、`POST /api/human/amendments/status`、`POST /api/human/amendments/review`、`POST /api/human/amendments/release`、`POST /api/human/amendments/confirm`、`POST /api/human/amendments/reconcile`、`POST /api/human/conversions/status`、`POST /api/human/conversions/review`、`POST /api/human/conversions/confirm`、`POST /api/human/conversions/release`、`POST /api/human/conversions/reconcile`、`POST /api/human/orders/:id/history`
 - 原验收条件　实现提交/查单/撤单/改单/换汇/资金跟踪的状态及审批契约；当前只在获准PAPER能力范围验收，LIVE路径必须拒绝，不能以本条自动授权实盘。
 - 关联行为测试
   - [replacement final cancellation requires explicit whole, bounded quantities and exact broker identity](../packages/trading/test/order-replacement.test.js)
@@ -1103,6 +1108,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [IBKR reconnect: the inbox separates historical fills from a missing order across all three languages](../apps/web/test/language-orders.test.js)
   - [the read-only command flags incomplete status, missing time in force and unresolved quantity evidence independently](../packages/trading/test/ibkr-order-readback.test.js)
   - [order readback refuses contradictory client, quantity and execution aliases](../packages/trading/test/ibkr-order-readback.test.js)
+  - [independent history separates no activity, opposite side and same side, including delayed results, without an order decision](../packages/trading/test/ibkr-history.test.js)
+  - [two simultaneous checks share one request, never free a reservation and avoid extra calls in the rate window](../packages/trading/test/ibkr-history.test.js)
+  - [reject an entire group on mixed scope, inconsistent direction or missing fields](../packages/trading/test/ibkr-history.test.js)
+  - [activity clues are bound to the human order route and cannot be requested for an unselected or stale account](../apps/api/test/api.test.js)
+  - [a late historical clue is discarded on switching accounts, and unexpected broker fields do not pass the response schema](../apps/api/test/api.test.js)
 
 ## F36
 
