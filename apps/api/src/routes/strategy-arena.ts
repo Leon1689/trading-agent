@@ -1,3 +1,4 @@
+import { bindHumanSelection } from './human-selection.ts';
 import {
   StrategyLocalInputSchema,
   StrategyLocalSaveSchema,
@@ -18,7 +19,7 @@ import {
   ArenaDetailResultSchema,
   ArenaFollowResultSchema,
 } from '../../../../packages/contracts/src/strategy-arena.ts';
-import { readJson, success } from '../http.ts';
+import { readJson, success, ApiFailure } from '../http.ts';
 import type { ApiEnv } from '../http.ts';
 import type { StrategyArenaApiPort } from '../ports.ts';
 export function registerStrategyArenaRoutes(
@@ -69,14 +70,32 @@ export function registerStrategyArenaRoutes(
       ),
     ),
   );
-  app.post('/api/strategy-research/detail', async (c) =>
-    success(
-      c,
-      ArenaDetailResultSchema.parse(
-        await port.detail(await readJson(c, ArenaDetailSchema, bytes), c.get('human')),
-      ),
-    ),
-  );
+  app.post('/api/strategy-research/detail', async (c) => {
+    const input = await readJson(c, ArenaDetailSchema, bytes);
+    const bound = input.paperCheck ? bindHumanSelection(c, input.paperCheck) : null;
+    const result = ArenaDetailResultSchema.parse(
+      await port.detail(input, bound?.human ?? c.get('human')),
+    );
+    if (
+      Boolean(bound) !== Boolean(result.paperCheck) ||
+      result.row.strategyId !== input.strategyId ||
+      result.row.runId !== input.runId ||
+      (input.range &&
+        (result.range.from !== input.range.from || result.range.to !== input.range.to))
+    )
+      throw new ApiFailure('STRATEGY_RESULT_MISMATCH', '策略记录或期间已变化。', 502);
+    if (bound && result.paperCheck) {
+      bound.check(result.paperCheck);
+      if (
+        result.reconciliation?.accountLabel !== result.paperCheck.accountId ||
+        result.row.kind !== 'SIMULATION' ||
+        result.row.dataAuthority !== 'USER_IMPORTED_RECORDS' ||
+        result.paperCheck.total !== result.trades.length
+      )
+        throw new ApiFailure('STRATEGY_RESULT_MISMATCH', '仿真记录和核对结果不一致。', 502);
+    }
+    return success(c, result);
+  });
   app.post('/api/strategy-research/follow', async (c) =>
     success(
       c,

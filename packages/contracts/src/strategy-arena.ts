@@ -1,3 +1,4 @@
+import { PaperCheckRequestSchema, PaperCheckResultSchema } from './strategy-paper-check.ts';
 import { StrategyReconciliationSchema } from './strategy-settlement.ts';
 import { AccessScopeSchema as scope } from './access-scopes.ts';
 import {
@@ -32,6 +33,7 @@ export const ArenaDetailSchema = z.strictObject({
   strategyId: id,
   runId: id,
   range: ArenaRangeSchema.nullable(),
+  paperCheck: PaperCheckRequestSchema.optional(),
 });
 export const ArenaFollowSchema = z.strictObject({
   ...access,
@@ -174,6 +176,7 @@ export const ArenaHistoryResultSchema = z.strictObject({
 });
 export type ArenaHistory = z.infer<typeof ArenaHistoryResultSchema>;
 export const ArenaDetailResultSchema = z.strictObject({
+  paperCheck: PaperCheckResultSchema.optional(),
   availableRange: ArenaRangeSchema,
   strategyCreatedAt: z.iso.datetime().nullable(),
   creationRange: ArenaRangeSchema.nullable(),

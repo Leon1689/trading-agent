@@ -15,7 +15,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { recheckPaperOrder } from '../../infrastructure/src/ibkr-order-readback.ts';
-import { describeReadback, recheck } from '../../../scripts/ibkr-paper-recheck.mjs';
+import {
+  describeReadback,
+  needsReconciliation,
+  recheck,
+} from '../../../scripts/ibkr-paper-recheck.mjs';
 
 const selected = 'DU1';
 const fields = {
@@ -406,4 +410,148 @@ test('IBKR reconnect: the additional read requires a verified missing entry and 
   await assert.rejects(g.run(), { code: 'IBKR_PAPER_SESSION_REQUIRED' });
   assert.ok(g.calls.some(([path]) => path === api.detail));
   assert.ok(!g.calls.some(([path]) => path === api.trades));
+});
+test('IBKR reconnect: reported size and cumulative fill are compared exactly, without posting a trade', async (t) => {
+  const f = fixture(t);
+  const original = hash(readFileSync(f.path));
+  f.state.orders = [
+    {
+      ...listed,
+      timeInForce: 'DAY',
+      status: 'Submitted',
+      filledQuantity: '0.3',
+      remainingQuantity: '1.70',
+    },
+  ];
+  f.state.trades = [
+    { ...trade, execution_id: 'fill.a.01.01', size: '0.1', sec_type: 'STK', currency: 'USD' },
+    { ...trade, execution_id: 'fill.a.02.01', size: 0.2 },
+  ];
+  const r = await f.run();
+  assert.deepEqual(r.quantityCheck, { state: 'AGREES', count: 2, quantity: '0.3' });
+  assert.match(describeReadback(r), /近期 2 笔合计 0.3/);
+  assert.doesNotMatch(JSON.stringify(r) + describeReadback(r), /fill\.a|hidden-ref|1234501|DU1/);
+  assert.equal(f.calls.filter(([p]) => p === api.trades).length, 1);
+  assert.equal(hash(readFileSync(f.path)), original);
+});
+test('IBKR reconnect: duplicated or possibly corrected execution IDs never inflate the fill', async (t) => {
+  const f = fixture(t);
+  f.state.orders = [
+    { ...listed, timeInForce: 'DAY', status: 'Filled', filledQuantity: 2, remainingQuantity: 0 },
+  ];
+  const a = { ...trade, execution_id: '0000.0001.01.01', size: '1' };
+  for (const next of [
+    a,
+    { ...a, size: '0.5' },
+    { ...a, execution_id: '0000.0001.01.02' },
+    { ...a, order_ref: 'other' },
+  ]) {
+    f.state.trades = [a, next];
+    const report = await f.run();
+    assert.equal(report.executions, 'UNVERIFIED');
+    assert.deepEqual(report.quantityCheck, { state: 'AMBIGUOUS' });
+    assert.match(describeReadback(report), /编号重复或疑似更正/);
+  }
+});
+test('IBKR reconnect: missing, contradictory and unverifiable fills remain different observations', async (t) => {
+  const f = fixture(t);
+  f.state.orders = [
+    { ...listed, timeInForce: 'DAY', status: 'Filled', filledQuantity: '2', remainingQuantity: 0 },
+  ];
+  let r = await f.run();
+  assert.equal(r.quantityCheck.state, 'WINDOW_GAP');
+  f.state.trades = [{ ...trade, size: 1 }];
+  r = await f.run();
+  assert.deepEqual(r.quantityCheck, { state: 'DIFFERS', count: 1, quantity: '1' });
+  assert.match(describeReadback(r), /数量不一致/);
+  assert.equal(r.status, 'Filled');
+  f.state.orders = [];
+  r = await f.run();
+  assert.deepEqual(r.quantityCheck, { state: 'NO_SNAPSHOT', count: 1, quantity: '1' });
+  assert.equal(r.order, 'MISSING');
+  assert.equal(r.status, undefined);
+  f.state.orders = [{ ...listed, timeInForce: 'DAY' }];
+  for (const patch of [
+    { size: 0 },
+    { size: 3 },
+    { size: '0.0000009' },
+    { size: '-1' },
+    { execution_id: '' },
+    { execution_id: null },
+    { execution_id: ' X' },
+    { sec_type: 'OPT' },
+    { currency: 'EUR' },
+    { conidEx: '2001' },
+  ]) {
+    f.state.trades = [{ ...trade, ...patch }];
+    const unverified = await f.run();
+    assert.equal(unverified.executions, 'UNVERIFIED', JSON.stringify(patch));
+    assert.equal(unverified.quantityCheck.state, 'UNVERIFIED');
+    assert.equal(unverified.quantityCheck.quantity, undefined);
+  }
+  f.state.trades = [{ ...trade, size: 1 }];
+  const mismatch = await f.run();
+  assert.equal(mismatch.quantityCheck.state, 'DIFFERS');
+  assert.equal(mismatch.filled, '0');
+  assert.equal(mismatch.status, 'Inactive');
+});
+
+test('the read-only command flags incomplete status, missing time in force and unresolved quantity evidence independently', async (t) => {
+  const f = fixture(t);
+  for (const status of [
+    'Inactive',
+    'PendingSubmit',
+    'PreSubmitted',
+    'Submitted',
+    'PendingCancel',
+    'PreCancelled',
+  ]) {
+    f.state.orders = [{ ...listed, timeInForce: 'DAY', status }];
+    const report = await f.run();
+    assert.equal(report.order, 'MATCHED');
+    assert.equal(needsReconciliation(report), true);
+    assert.match(describeReadback(report), /未核实终态/);
+  }
+  const cancelled = { ...listed, timeInForce: 'DAY', status: 'Cancelled', remainingQuantity: 0 };
+  f.state.orders = [cancelled];
+  assert.equal(needsReconciliation(await f.run()), false);
+  for (const timeInForce of [null, undefined, 'CLOSE']) {
+    f.state.orders = [{ ...cancelled, timeInForce }];
+    const report = await f.run();
+    assert.equal(needsReconciliation(report), true);
+    assert.match(describeReadback(report), /有效期/);
+  }
+  f.state.orders = [{ ...cancelled, status: 'Filled', filledQuantity: 2 }];
+  assert.equal(needsReconciliation(await f.run()), true);
+  f.state.trades = [trade];
+  assert.equal(needsReconciliation(await f.run()), false);
+  f.state.trades = [{ ...trade, size: 1 }];
+  assert.equal(needsReconciliation(await f.run()), true);
+  f.state.trades = [trade, trade];
+  assert.equal(needsReconciliation(await f.run()), true);
+});
+test('order readback refuses contradictory client, quantity and execution aliases', async (t) => {
+  const f = fixture(t);
+  for (const alias of [
+    { clientOrderId: 'different' },
+    { orderRef: 'different' },
+    { quantity: 1 },
+    { remaining: '0' },
+    { filled: 2 },
+  ]) {
+    f.state.orders = [{ ...listed, ...alias }];
+    assert.equal((await f.run()).order, 'UNVERIFIED');
+  }
+  f.state.orders = [listed];
+  for (const alias of [
+    { clientOrderId: 'other' },
+    { orderRef: 'other' },
+    { executionId: 'other' },
+    { quantity: '1' },
+  ]) {
+    f.state.trades = [{ ...trade, ...alias }];
+    const report = await f.run();
+    assert.equal(report.quantityCheck.state, 'UNVERIFIED');
+    assert.doesNotMatch(describeReadback(report), /other|hidden-ref/);
+  }
 });

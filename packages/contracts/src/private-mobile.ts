@@ -91,6 +91,7 @@ export const PhoneQuestionSchema = z.strictObject({
   requestId: z.uuid(),
   message: z.string().trim().min(1).max(8000),
   consent: z.literal('ASK_MY_RESEARCH_AGENT'),
+  restartAfter: z.uuid().optional(),
 });
 export const PhoneLookupSchema = z.strictObject({ requestId: z.uuid() });
 const trace = z.strictObject({
@@ -132,3 +133,27 @@ export type PhoneTurn = z.infer<typeof PhoneTurnSchema>;
 export type PhoneCosts = z.infer<typeof PhoneCostsSchema>;
 export type PhoneCostRequest = z.infer<typeof PhoneCostRequestSchema>;
 export const PhoneEmptySchema = z.strictObject({});
+
+// Shared by the desktop projection and the phone. Filtering does not start a
+// different ledger, so a view cannot go backwards within the same grant.
+export function acceptsPhoneReport(
+  report: Pick<PhoneCosts, 'scope' | 'rows' | 'revision'>,
+  scope: 'ACCOUNT' | 'LOCAL_ONLY',
+  previous: number | null,
+): boolean {
+  if (report.scope === 'NOT_SELECTED')
+    return (
+      scope === 'LOCAL_ONLY' &&
+      report.rows.length === 0 &&
+      report.revision === null &&
+      previous === null
+    );
+  return (
+    report.scope === scope &&
+    report.revision !== null &&
+    Number.isSafeInteger(report.revision) &&
+    (previous === null || report.revision >= previous) &&
+    !report.rows.some((row) => row.cost && row.cost.basis !== 'PERSONAL_LEDGER') &&
+    new Set(report.rows.map((row) => row.symbol)).size === report.rows.length
+  );
+}

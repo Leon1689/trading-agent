@@ -488,6 +488,7 @@ export function composeApiPorts(dependencies: ApiCompositionInput): TradingApiPo
       chatJobs: dependencies.chatJobs,
     }),
     ...bindResearchPorts({
+      accounts: dependencies.accounts,
       conversations: dependencies.conversations,
       store: dependencies.store,
       now: dependencies.now,
@@ -603,7 +604,14 @@ function bindConversationPorts(
 function bindResearchPorts(
   dependencies: Pick<
     ApiCompositionInput,
-    'store' | 'now' | 'config' | 'workspace' | 'researchMemory' | 'watchlist' | 'conversations'
+    | 'store'
+    | 'now'
+    | 'config'
+    | 'workspace'
+    | 'researchMemory'
+    | 'watchlist'
+    | 'conversations'
+    | 'accounts'
   >,
 ): Pick<
   TradingApiPorts,
@@ -636,7 +644,19 @@ function bindResearchPorts(
       list: (input, context) =>
         arena.list(input, { authority: 'HUMAN_UI', signal: context.signal }),
       detail: (input, context) =>
-        arena.detail(input, { authority: 'HUMAN_UI', signal: context.signal }),
+        arena.detail(input, {
+          authority: 'HUMAN_UI',
+          signal: context.signal,
+          ...(input.paperCheck
+            ? {
+                selectedAccountId: context.selectedAccountId,
+                saved: {
+                  listSnapshots: dependencies.accounts.listSnapshots,
+                  getSnapshot: dependencies.accounts.getSnapshot,
+                },
+              }
+            : {}),
+        }),
       follow: (input, context) =>
         arena.follow(input, { authority: 'HUMAN_UI', signal: context.signal }),
     },

@@ -1,3 +1,4 @@
+import { StudyRuleRead } from './StudyRuleRead.tsx';
 import { isIbkrPaperAccountId } from '../../../../../packages/contracts/src/account-id.ts';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
@@ -15,12 +16,14 @@ import { StudySummary, StudyTerms } from './OrderStudySummary.tsx';
 import { studySpec, studyObservation } from './order-study-input.ts';
 
 export function OrderStudy({
+  selectionRevision,
   client,
   accountId,
   scopes,
 }: {
   client: ApiClient;
   accountId: string;
+  selectionRevision?: number;
   scopes: string[];
 }): ReactNode {
   const t = useI18n();
@@ -208,6 +211,22 @@ export function OrderStudy({
             </div>
           )}
           {selected && <StudySummary view={selected} />}
+          {selected && !busy && (
+            <StudyRuleRead
+              key={JSON.stringify([
+                selected.record.id,
+                selected.record.revision,
+                accountId,
+                selectionRevision,
+                scopes,
+              ])}
+              view={selected}
+              client={client}
+              accountId={accountId}
+              revision={selectionRevision}
+              scopes={scopes}
+            />
+          )}
           {canWrite && editing && (
             <>
               <form

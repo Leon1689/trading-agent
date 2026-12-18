@@ -77,14 +77,18 @@ export function createDictation(
   }
   function stop(): void {
     if (!session || !['STARTING', 'LISTENING'].includes(state.phase)) return;
-    clearTimeout(finalTimer);
+    // A completed utterance can arrive either side of stop(). Keep its fallback alive.
     const current = session;
     const message = '语音服务未能停止；本次录音已取消。';
     emit({ ...state, phase: 'STOPPING' });
     // Some mobile implementations never deliver end when a permission prompt
     // or the final network response is interrupted. Keep the original 60s cap.
     stopTimer = setTimeout(() => {
-      if (session === current) fail(message);
+      if (session !== current) return;
+      if (state.text && !state.interim) {
+        release(true);
+        emit({ ...state, phase: 'FINAL' });
+      } else fail(message);
     }, 5000);
     try {
       current.stop();
@@ -144,7 +148,7 @@ export function createDictation(
           // A few engines deliver final text without firing end. Only a completed
           // utterance can finish here. Interim and cancelled speech never enter the field.
           clearTimeout(finalTimer);
-          if (state.text && !state.interim && state.phase !== 'STOPPING') {
+          if (state.text && !state.interim) {
             finalTimer = setTimeout(() => {
               if (!valid()) return;
               release(true);

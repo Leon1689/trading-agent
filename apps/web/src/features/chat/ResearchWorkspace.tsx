@@ -68,7 +68,12 @@ export function ResearchWorkspace({
           }}
         />
       )}
-      <StrategyArena client={client} scopes={scopes} />
+      <StrategyArena
+        client={client}
+        scopes={scopes}
+        accountId={accountId}
+        selectionRevision={selectionRevision}
+      />
       <StrategyTemplates client={client} chatId={chatId} scopes={scopes} onResult={addResult} />
       <button
         type="button"
@@ -90,6 +95,7 @@ export function ResearchWorkspace({
       <FilingsWorkbench client={client} scopes={scopes} chatId={chatId} />
       <EarningsCalendarWorkbench client={client} scopes={scopes} />
       <TaskWorkbench
+        selectionRevision={selectionRevision}
         recentQuestion={recentQuestion}
         client={client}
         chatId={chatId}

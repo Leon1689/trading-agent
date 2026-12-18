@@ -1,5 +1,9 @@
 # Workbench guide
 
+## Reading the new checks
+
+In Positions select the corresponding PAPER account. In Chat, open a saved conditional or combination study to request contract rules for each leg, or open a [reconciled simulation](strategy-records.md) to compare recent saved executions. The latter reads only local snapshots. Switching accounts clears previous approval cards. A change of price or cancellation always requires its own review. See [v235 verification](validation/remaining-verification.md).
+
 ## Local and mobile entry points
 
 Run `npm run hub -- --check` and `npm run hub` after installing locked dependencies. Start with a local journal or opt into a separate research profile using [the Hub guide](local-hub.md). On a phone, use the microphone once to enter the final transcript directly in your question. Choose the bell to pair an alert. A [private connection](private-mobile.md) is required to send a question to your own model or see position costs. Order confirmations remain on the desktop.

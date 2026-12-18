@@ -35,6 +35,34 @@ async function capture(page, file) {
   await page.screenshot({ fullPage: true, path: join(dir, file + '.png') });
 }
 
+async function startPublic(t) {
+  const seen = [];
+  const files = {
+    'index.html': 'text/html',
+    'mobile.js': 'application/javascript',
+    'mobile.css': 'text/css',
+    'manifest.webmanifest': 'application/manifest+json',
+    'mobile-worker.js': 'application/javascript',
+    'icon-192.png': 'image/png',
+    'icon-512.png': 'image/png',
+  };
+  const server = createServer((req, res) => {
+    const part = req.url.split('?')[0].split('/trading-agent/')[1];
+    const file = part === '' ? 'index.html' : part;
+    seen.push([req.method, file]);
+    if (req.method !== 'GET' || !Object.hasOwn(files, file)) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': files[file] });
+    res.end(readFileSync(join('dist/mobile', file)));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  t.after(() => server.close());
+  const target = 'http://127.0.0.1:' + server.address().port + '/trading-agent/';
+  return { target, seen, files };
+}
 async function simulatedVoice(page) {
   await page.addInitScript(() => {
     let rec;
@@ -65,6 +93,11 @@ async function simulatedVoice(page) {
         result?.({ results: [{ isFinal: true, 0: { transcript: text } }] });
         end?.();
         end?.();
+      },
+      stopWithFinalOnly(text) {
+        rec.stop = () => {
+          rec.onresult?.({ results: [{ isFinal: true, 0: { transcript: text } }] });
+        };
       },
       late() {
         const result = rec.onresult;
@@ -164,31 +197,7 @@ test(
   { timeout: 90000 },
   async (t) => {
     const root = fresh(t);
-    const seen = [];
-    const files = {
-      'index.html': 'text/html',
-      'mobile.js': 'application/javascript',
-      'mobile.css': 'text/css',
-      'manifest.webmanifest': 'application/manifest+json',
-      'mobile-worker.js': 'application/javascript',
-      'icon-192.png': 'image/png',
-      'icon-512.png': 'image/png',
-    };
-    const server = createServer((req, res) => {
-      const part = req.url.split('?')[0].split('/trading-agent/')[1];
-      const file = part === '' ? 'index.html' : part;
-      seen.push([req.method, file]);
-      if (req.method !== 'GET' || !Object.hasOwn(files, file)) {
-        res.writeHead(404);
-        res.end();
-        return;
-      }
-      res.writeHead(200, { 'content-type': files[file] });
-      res.end(readFileSync(join('dist/mobile', file)));
-    });
-    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-    t.after(() => server.close());
-    const target = 'http://127.0.0.1:' + server.address().port + '/trading-agent/';
+    const { seen, target, files } = await startPublic(t);
     const b = await browser(t, root);
     const page = await b.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 } });
     page.setDefaultTimeout(13000);
@@ -215,7 +224,13 @@ test(
     await checkDictation(page);
     await capture(page, 'mobile-voice');
     const input = page.locator('#ask');
+    const original = await input.inputValue();
+    await button(page, '开始语音输入').click();
+    await page.evaluate(() => window.simulatedSpeech.stopWithFinalOnly('结束后补齐'));
+    await button(page, '停止语音输入').click();
+    await button(page, '开始语音输入').waitFor();
     const prior = await input.inputValue();
+    assert.equal(prior, original + '\n结束后补齐');
     await button(page, '开始语音输入').click();
     await page.evaluate(() => window.simulatedSpeech.interim('不计入提问'));
     await button(page, '取消本次听写').click();
@@ -507,5 +522,182 @@ test(
     );
     assert.deepEqual(sent, []);
     assert.deepEqual(errors, []);
+  },
+);
+
+async function simulatedPush(page) {
+  await page.addInitScript(() => {
+    const define = (obj, key, value) =>
+      Object.defineProperty(obj, key, { value, configurable: true });
+    define(navigator, 'standalone', true);
+    // Do not access the device notification service, clipboard or real PushManager.
+    const fixture = {
+      grants: 0,
+      subscribeCalls: 0,
+      subscription: null,
+      remove: 0,
+      allowed: false,
+      delayed: false,
+    };
+    window.alertFixture = fixture;
+    define(window, 'Notification', {
+      permission: 'default',
+      requestPermission: async () => {
+        fixture.grants++;
+        return fixture.allowed ? 'granted' : 'denied';
+      },
+    });
+    const encode = (raw) =>
+      btoa(String.fromCharCode(...new Uint8Array(raw)))
+        .replaceAll('+', '-')
+        .replaceAll('/', '_')
+        .replace(/=+$/, '');
+    const fake = {
+      getSubscription: async () => {
+        if (fixture.delayed)
+          await new Promise((resolve) => {
+            fixture.release = resolve;
+          });
+        return fixture.subscription;
+      },
+      subscribe: async (opts) => {
+        if (!opts.userVisibleOnly || !opts.applicationServerKey) throw Error('no key');
+        fixture.subscribeCalls++;
+        const key = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, [
+          'deriveBits',
+        ]);
+        const p256dh = encode(await crypto.subtle.exportKey('raw', key.publicKey));
+        const auth = encode(crypto.getRandomValues(new Uint8Array(16)));
+        const endpoint =
+          'https://web.push.apple.com/' + encode(crypto.getRandomValues(new Uint8Array(20)));
+        fixture.subscription = {
+          endpoint,
+          options: { applicationServerKey: opts.applicationServerKey },
+          toJSON: () => ({ endpoint, keys: { p256dh, auth } }),
+          unsubscribe: async () => {
+            fixture.remove++;
+            fixture.subscription = null;
+            return true;
+          },
+        };
+        return fixture.subscription;
+      },
+    };
+    Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', {
+      get() {
+        return fake;
+      },
+      configurable: true,
+    });
+  });
+}
+
+test(
+  'two isolated browsers pair through Web Crypto, use a mock push provider only once, and ignore late disconnects',
+  { timeout: 90000 },
+  async (t) => {
+    const external = [];
+    // Intercept the SDK fetch before composition. No pass-through is available.
+    t.mock.method(globalThis, 'fetch', async (target, options) => {
+      external.push({
+        apple: String(target).startsWith('https://web.push.apple.com/'),
+        post: options.method === 'POST',
+        encoding: options.headers.get('Content-Encoding'),
+        ttl: options.headers.get('TTL'),
+      });
+      return new Response(null, { status: 201 });
+    });
+    const desk = await startAlertDemo();
+    t.after(() => desk.close());
+    const { target, seen } = await startPublic(t);
+    const b = await browser(t, fresh(t));
+    const both = [];
+    for (const [url, w] of [
+      [desk.url, 1280],
+      [target, 390],
+    ]) {
+      const p = await b.newPage({ locale: 'zh-CN', viewport: { width: w, height: 844 } });
+      p.setDefaultTimeout(9500);
+      p.on('pageerror', (e) => external.push(e.name));
+      await p
+        .context()
+        .route('**/*', (r) =>
+          new URL(r.request().url()).origin === new URL(url).origin ? r.continue() : r.abort(),
+        );
+      if (w === 390) {
+        await p.clock.install();
+        await simulatedPush(p);
+      }
+      await p.goto(url).catch(() => {
+        throw Error('Isolated fixture failed to open');
+      });
+      both.push(p);
+    }
+    const [page, phone] = both;
+    await button(page.getByRole('navigation'), '收件箱').click();
+    await page.getByText('手机提醒 · iPhone', { exact: true }).click();
+    await button(page, '生成提醒配对码').click();
+    const code = await page.getByLabel('电脑配对码', { exact: true }).inputValue();
+    await button(phone, '手机提醒').click();
+    const input = phone.getByLabel('电脑配对码', { exact: true });
+    const subscribe = button(phone, '允许通知并生成加密回执');
+    await input.fill('not-an-invite');
+    await subscribe.click();
+    assert.equal(await phone.evaluate(() => window.alertFixture.grants), 0);
+    await input.fill(code);
+    await subscribe.click();
+    await phone.getByText(/系统未允许通知/).waitFor();
+    assert.equal(await phone.evaluate(() => window.alertFixture.subscribeCalls), 0);
+    await phone.evaluate(() => {
+      window.alertFixture.allowed = true;
+    });
+    await subscribe.click();
+    const receipt = phone.getByRole('textbox', { name: '加密回执', exact: true });
+    const sealed = await receipt.inputValue();
+    assert.match(sealed, /^ta2\./);
+    assert.doesNotMatch(sealed, /web\.push|endpoint|private/);
+    assert.equal(await phone.evaluate(() => window.alertFixture.subscribeCalls), 1);
+    await page.getByLabel('从 iPhone 粘贴加密回执').fill(sealed);
+    assert.equal(await button(page, '绑定这部 iPhone').isDisabled(), true);
+    await page.getByLabel('我已核对这是我本人手机的回执').check();
+    await button(page, '绑定这部 iPhone').click();
+    await button(page, '核对 iPhone 提醒').click();
+    const send = button(page, '仅发送这一次');
+    assert.ok(await send.isDisabled());
+    assert.deepEqual(external, []);
+    await page.getByLabel('我已核对本人接收端，同意发送上方通用提示。').check();
+    await send.click();
+    await page.getByText('服务已受理，设备是否收到仍未知。').waitFor();
+    assert.deepEqual(external, [{ apple: true, post: true, encoding: 'aes128gcm', ttl: '60' }]);
+    assert.equal(await send.count(), 0);
+    await button(page, '查看投递记录').first().click();
+    assert.equal(external.length, 1);
+    await phone.clock.fastForward(300001);
+    await phone.getByText('请重新复制电脑配对码。').waitFor();
+    assert.equal(await receipt.count(), 0, 'no locally expired reply');
+    await phone.evaluate(() => {
+      window.alertFixture.delayed = true;
+    });
+    await button(phone, '解除手机配对').click();
+    await phone.waitForFunction(() => !!window.alertFixture.release);
+    await phone.evaluate(() => {
+      const f = window.alertFixture;
+      window.dispatchEvent(new Event('pagehide'));
+      f.delayed = false;
+      f.release();
+    });
+    await phone.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+    assert.equal(
+      await phone.evaluate(() => window.alertFixture.remove),
+      0,
+      'a stale lookup must not initiate a disconnect',
+    );
+    await button(phone, '解除手机配对').click();
+    await phone.getByText('已取消本机订阅。').waitFor();
+    assert.equal(await phone.evaluate(() => window.alertFixture.remove), 1);
+    await button(page, '解除提醒配对').click();
+    await button(page, '生成提醒配对码').waitFor();
+    assert.ok(seen.every(([method, file]) => method === 'GET' && !file.includes('api')));
+    assert.equal(external.length, 1);
   },
 );

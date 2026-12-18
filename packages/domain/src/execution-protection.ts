@@ -1,3 +1,4 @@
+import { conflictingExecutions, orderIdentityChanged } from './execution-linked-fills.ts';
 import { sameCandidateDecimal } from './option-candidate-screen.ts';
 import { committed } from './execution-budget.ts';
 import type { BudgetOrder, BudgetAssessment } from './execution-budget.ts';
@@ -42,6 +43,11 @@ export function settledHistory(
       return false;
     brokerIds.add(id);
     const reported = value.terminal.get(id);
+    if (
+      conflictingExecutions(value.fills, row, oldest) ||
+      (reported && orderIdentityChanged(reported, row))
+    )
+      return false;
     if (q.releasesAllocation && !reported) continue;
     if (
       !reported ||

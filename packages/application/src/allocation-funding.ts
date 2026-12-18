@@ -1,3 +1,4 @@
+import { fields } from '../../domain/src/execution-valuation.ts';
 import { PreviewFeeSchema } from '../../contracts/src/order-resources.ts';
 import {
   AllocationFundingInputSchema,
@@ -131,7 +132,7 @@ function inspectFunding(
   )
     issues.add('SOURCE');
   const fresh = (time: number | null): time is number =>
-    time !== null && time <= now && now - time <= 1000 * plan.maxSnapshotAgeSeconds;
+    time !== null && time <= now && now - time < 1000 * plan.maxSnapshotAgeSeconds;
   if (!fresh(sourceTime(plan.snapshot.asOf))) issues.add('PLAN_STALE');
   // A new account read does not establish when each holding was valued. Only an
   // explicitly atomic synthetic snapshot can supply a missing row timestamp.
@@ -149,6 +150,19 @@ function inspectFunding(
     observe(at);
     if (inconsistentRowTime(position, at)) issues.add('TIME');
   }
+  // Observe every balance before evaluating whether later cash, funds and
+  // positions can already include a local execution.
+  for (const row of snapshot.data.cash ?? []) {
+    const at = sourceTime(row.asOf);
+    observe(at);
+    if (inconsistentRowTime(row, at)) issues.add('TIME');
+  }
+  const summary = fields(snapshot.data.summary);
+  const metric = fields(summary.availablefunds);
+  const stamp = fields(snapshot.data.fundTimes).availablefunds;
+  const availableAt = sourceTime(stamp === undefined ? metric.asOf : stamp);
+  observe(availableAt);
+  if (inconsistentRowTime(metric, availableAt)) issues.add('TIME');
   const local = ports.orders(accountId);
   const diff = compareAllocationFunds(
     {
@@ -160,6 +174,7 @@ function inspectFunding(
       cash: activity.cash,
       funds: activity.funds,
       positions: snapshot.data.positions,
+      executions: Array.isArray(snapshot.data.executions) ? snapshot.data.executions : [],
       orders: Array.isArray(snapshot.data.orders)
         ? snapshot.data.orders.filter(
             (v): v is AccountDocument => !!v && typeof v === 'object' && !Array.isArray(v),

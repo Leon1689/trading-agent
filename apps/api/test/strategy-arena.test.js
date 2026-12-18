@@ -29,11 +29,12 @@ const query = {
   limit: 5,
   offset: 0,
 };
-async function setup(t) {
+async function setup(t, config) {
   const home = mkdtempSync(join(tmpdir(), 'arena-http-'));
   let modelCalls = 0;
   const runtime = await createStandaloneRuntime({
     home,
+    ...(config ? { config } : {}),
     runner: async () => {
       modelCalls++;
       throw new Error('No model allowed');
@@ -303,4 +304,139 @@ test('Hono local simulation history verifies the exact account and version befor
   assert.equal(run.row.kind, 'SIMULATION');
   assert.equal(run.reconciliation.balances.at(-1).cashCents, 79800);
   assert.equal(store.list('tradeIntent').length, 0);
+});
+
+test('PAPER evidence compares saved executions within one interval and selection without writing or polling', async (t) => {
+  const f = await setup(t, {
+    scheduler: { enabled: false },
+    providers: {
+      mode: 'synthetic',
+      ibkr: { baseUrl: 'http://127.0.0.1:5000/v1/api', accountIds: ['DU1', 'DU2'] },
+      fixtures: { 'broker.accounts': [{ accountId: 'DU1' }, { accountId: 'DU2' }] },
+    },
+  });
+  const { store } = f.runtime.service;
+  const path = '/api/strategy-research/';
+  const record = settlementFixture(f.records[0].versionId, 'SIMULATION');
+  record.accountLabel = record.settlement.accountLabel = 'DU1';
+  const saved = await f.request(path + 'import', { record, allowedScopes: historyScopes });
+  const selection = await f.request('/api/session/account-selection', {
+    accountId: 'DU1',
+    revision: 0,
+  });
+  const input = {
+    allowedScopes: historyScopes,
+    strategyId: saved.strategyId,
+    runId: saved.runId,
+    range: null,
+  };
+  const paperCheck = { accountId: 'DU1', selectionRevision: selection.revision };
+  const request = (overrides = {}, code = 200) =>
+    f.request(path + 'detail', { ...input, paperCheck, ...overrides }, code);
+  const original = await f.request(path + 'detail', input);
+  assert.equal(original.paperCheck, undefined);
+  const prior = store.list('strategyExecutionRecord');
+  let reads = 0;
+  const originalList = store.list.bind(store);
+  store.list = (key, ...args) => {
+    if (key === 'snapshot') reads++;
+    return originalList(key, ...args);
+  };
+  await request({ paperCheck: { ...paperCheck, selectionRevision: 42 } }, 409);
+  await request({ paperCheck: { ...paperCheck, accountId: 'U1' } }, 400);
+  await request({ paperCheck: { ...paperCheck, snapshotId: 'foreign' } }, 400);
+  for (const missing of ['broker', 'portfolio', 'compute']) {
+    const response = await request(
+      { allowedScopes: historyScopes.filter((x) => x !== missing) },
+      403,
+    );
+    assert.equal(response.code, 'SCOPE_DENIED');
+  }
+  assert.equal(reads, 0);
+  await request({}, 409);
+  assert.equal(reads, 1);
+  const receivedAt = '2026-12-03T01:00:00Z';
+  const stock = {
+    accountId: 'DU1',
+    instrumentId: '121',
+    symbol: 'TEST',
+    side: 'SLD',
+    quantity: '2.0000',
+    price: '60.000',
+    commission: '0.05',
+    asOf: '2026-12-02T15:00:00Z',
+    currency: 'USD',
+    executionId: 'sell',
+    raw: { sec_type: 'STK', conid: 121, privateNote: 'private-data-must-never-be-returned' },
+  };
+  const snapshot = {
+    accountId: 'DU1',
+    immutable: true,
+    mode: 'live',
+    source: 'ibkr',
+    accessMode: 'READ_ONLY',
+    environment: 'PAPER',
+    receivedAt,
+    data: {
+      accountId: 'DU1',
+      positions: [],
+      cash: [],
+      brokerSession: {
+        source: 'IBKR_ISERVER_ACCOUNTS',
+        listed: true,
+        selected: true,
+        isPaper: true,
+        accountId: 'DU1',
+        observedAt: receivedAt,
+      },
+      executions: [
+        stock,
+        {
+          ...stock,
+          executionId: 'close',
+          side: 'BUY',
+          asOf: '2026-11-24T14:00:00Z',
+          raw: { sec_type: 'OPT' },
+          quantity: '1',
+          price: '.70',
+          commission: '0.15',
+        },
+        { ...stock, executionId: 'UNRELATED-SECRET' },
+      ],
+    },
+  };
+  store.put('snapshot', 'fixture-paper', snapshot, 0);
+  const result = await request({ range: { from: '2026-11-02', to: '2026-12-02' } });
+  assert.deepEqual(result.paperCheck, {
+    ...paperCheck,
+    basis: 'RECENT_PAPER_EXECUTIONS',
+    snapshotId: 'fixture-paper',
+    snapshotRevision: 1,
+    receivedAt,
+    total: 2,
+    matched: 1,
+    missing: 0,
+    incomplete: 1,
+    different: 0,
+    ambiguous: 0,
+    exceptions: [{ executionId: 'close', reason: 'INCOMPLETE' }],
+  });
+  assert.doesNotMatch(JSON.stringify(result), /private-data|UNRELATED-SECRET/);
+  const { paperCheck: all, ...after } = await request();
+  assert.deepEqual(after, original);
+  assert.equal(all.total, 4);
+  assert.equal(all.missing, 2);
+  assert.equal(all.matched, 1);
+  assert.deepEqual(store.list('strategyExecutionRecord'), prior);
+  assert.equal(store.list('snapshot').length, 1);
+  assert.equal(store.list('tradeIntent').length, 0);
+  assert.equal(f.modelCalls(), 0);
+  const newer = { ...snapshot, receivedAt: '2026-12-03T02:00:00Z', mode: 'synthetic' };
+  store.put('snapshot', 'newest', newer, 0);
+  await request({}, 409);
+  await f.request('/api/session/account-selection', {
+    accountId: 'DU2',
+    revision: selection.revision,
+  });
+  assert.equal((await request({}, 403)).code, 'ACCOUNT_SELECTION_MISMATCH');
 });

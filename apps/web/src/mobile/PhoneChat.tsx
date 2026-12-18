@@ -120,9 +120,16 @@ export function PhoneChat({
         );
         if (result.requestId !== pending) throw new Error('MISMATCH');
         if (ctl.signal.aborted) return;
-        setHistory((prev) =>
-          [...prev.filter((turn) => turn.requestId !== pending), result].slice(-12),
-        );
+        setHistory((prev) => {
+          const last = prev.at(-1);
+          if (
+            last &&
+            last.requestId !== pending &&
+            (last.state === 'CANCELLED' || last.state === 'FAILED')
+          )
+            return [result];
+          return [...prev.filter((turn) => turn.requestId !== pending), result].slice(-12);
+        });
         if (running(result)) timer = window.setTimeout(() => void load(), 1000);
         else {
           setPending(null);
@@ -138,7 +145,10 @@ export function PhoneChat({
       window.clearTimeout(timer);
     };
   }, [pending, uncertain, sending, refresh]);
-  const canSend = !busy && access.remaining > 0 && (!latest || latest.state === 'COMPLETED');
+  const restartAfter =
+    latest?.state === 'FAILED' || latest?.state === 'CANCELLED' ? latest.requestId : undefined;
+  const canSend =
+    !busy && access.remaining > 0 && (!latest || latest.state === 'COMPLETED' || !!restartAfter);
   async function ask(): Promise<void> {
     if (!canSend || !draft.trim() || lock.current || draft.length > 8000) return;
     lock.current = true;
@@ -153,13 +163,18 @@ export function PhoneChat({
     try {
       const turn = await phonePost(
         '/phone/ask',
-        { requestId, message, consent: 'ASK_MY_RESEARCH_AGENT' },
+        {
+          requestId,
+          message,
+          consent: 'ASK_MY_RESEARCH_AGENT',
+          ...(restartAfter ? { restartAfter } : {}),
+        },
         PhoneTurnSchema,
         ctl.signal,
       );
       if (ctl.signal.aborted) return;
       if (turn.requestId !== requestId || turn.question !== message) throw new Error('MISMATCH');
-      setHistory((prev) => [...prev, turn].slice(-12));
+      setHistory((prev) => (restartAfter ? [turn] : [...prev, turn].slice(-12)));
       refresh();
     } catch {
       if (!ctl.signal.aborted) setUncertain(true);
@@ -212,6 +227,9 @@ export function PhoneChat({
             <p>{t('连接状态未知，未重复发送。请先查回结果。')}</p>
             <button onClick={() => setUncertain(false)}>{t('查回本轮')}</button>
           </div>
+        )}
+        {!busy && restartAfter && access.remaining > 0 && (
+          <p role="status">{t('下一问将开启新对话，不带入上一轮内容。')}</p>
         )}
         {!busy && access.remaining === 0 && <p role="status">{t('提问次数已用完')}</p>}
       </div>

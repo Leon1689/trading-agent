@@ -1,3 +1,4 @@
+import { indexExecutions, quantityAliasesDisagree } from './execution-linked-fills.ts';
 import type { AccountSnapshot } from './accounts.ts';
 import { inconsistentRowTime, sourceTime } from './value-account.ts';
 import type { ExecutionBudgetPolicy } from './execution-budget.ts';
@@ -112,6 +113,7 @@ function openOrder(v: unknown): boolean {
   const total = integer(o.totalSize ?? o.quantity);
   if (
     !o.orderId ||
+    quantityAliasesDisagree(o) ||
     integer(o.remainingQuantity) !== 0n ||
     filled === null ||
     filled < 0n ||
@@ -133,6 +135,7 @@ export type Valuation = {
   available: bigint;
   count: number;
   terminal: Map<string, Dict>;
+  fills: ReturnType<typeof indexExecutions>;
   stocks: Map<string, { instrument: string; shares: bigint }>;
   options: Map<string, OptionLot>;
   pledged: Map<string, bigint>;
@@ -200,7 +203,7 @@ export function valueProtectionSnapshot(
   if (reserved(data.stockReservations) || reserved(data.cashReservations)) issues.add('COVERAGE');
   if (data.cash.length !== 1 || data.cash[0]?.currency !== 'USD') return fail('CURRENCY');
   const c = data.cash[0];
-  if (!dated(c.asOf)) return fail('TIME');
+  if (!dated(c.asOf) || inconsistentRowTime(c, sourceTime(c.asOf))) return fail('TIME');
   const cash = amount(c.cash);
   const settled = amount(c.settledCash);
   if (cash === null || settled === null) return fail('CASH');
@@ -222,9 +225,7 @@ export function valueProtectionSnapshot(
   const ft = fields(data.fundTimes).availablefunds;
   if (
     !dated(ft === undefined ? available.asOf : ft) ||
-    (ft !== undefined &&
-      available.asOf !== undefined &&
-      sourceTime(ft) !== sourceTime(available.asOf))
+    inconsistentRowTime(available, sourceTime(ft === undefined ? available.asOf : ft))
   )
     return fail('TIME');
   let signed = cash;
@@ -295,6 +296,7 @@ export function valueProtectionSnapshot(
       available: down(funds),
       count: seen.size,
       terminal,
+      fills: indexExecutions(Array.isArray(data.executions) ? data.executions : []),
       stocks,
       options,
       pledged,

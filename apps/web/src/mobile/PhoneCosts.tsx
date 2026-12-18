@@ -10,9 +10,10 @@ import { phonePost } from './client.ts';
 export interface CostVisibility {
   visible: boolean;
   setVisible: (show: boolean) => void;
+  accept: (data: Costs) => boolean;
 }
 export function PhoneCosts({
-  amounts: { visible, setVisible },
+  amounts: { visible, setVisible, accept },
   onReady,
   symbol = '',
   inline = false,
@@ -32,7 +33,6 @@ export function PhoneCosts({
     if (!visible) return;
     const ctl = new AbortController();
     let timer: number | undefined;
-    let last = -1;
     async function refresh(): Promise<void> {
       try {
         if (document.hidden) return;
@@ -43,12 +43,8 @@ export function PhoneCosts({
           ctl.signal,
         );
         if (ctl.signal.aborted || document.hidden) return;
-        if (
-          (filter && report.rows.some((r) => r.symbol !== filter)) ||
-          (report.revision !== null && report.revision < last)
-        )
+        if ((filter && report.rows.some((r) => r.symbol !== filter)) || !accept(report))
           throw new Error('STALE');
-        last = report.revision ?? last;
         setValue({ filter, report });
         setFailed(false);
       } catch {
@@ -71,7 +67,7 @@ export function PhoneCosts({
       ctl.abort();
       window.removeEventListener('offline', offline);
     };
-  }, [filter, visible]);
+  }, [filter, visible, accept]);
   const report = visible && value?.filter === filter ? value.report : null;
   const hasRows = !!report?.rows.length;
   useLayoutEffect(() => {

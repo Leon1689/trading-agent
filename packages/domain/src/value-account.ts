@@ -44,7 +44,10 @@ export function sourceTime(stamp: unknown): number | null {
   if (typeof stamp !== 'string' || /\.\d{3}\d*[1-9]\d*(?:Z|[+-])/.test(stamp)) return null;
   return snapshotInstant(stamp);
 }
-export function inconsistentRowTime(row: TaskDocument, asOf: number | null): boolean {
+export function inconsistentRowTime(
+  row: Readonly<Record<string, unknown>>,
+  asOf: number | null,
+): boolean {
   return ['asOf', 'valuedAt', 'valuationAt', 'valuationTime', 'marketValueAsOf', 'cashAsOf'].some(
     (key) => row[key] !== undefined && (asOf === null || sourceTime(row[key]) !== asOf),
   );

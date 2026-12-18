@@ -53,6 +53,7 @@ const labels: Record<TaskFormKind, MessageKey> = {
 };
 
 export function TaskWorkbench({
+  selectionRevision,
   client,
   scopes,
   accountId,
@@ -64,6 +65,7 @@ export function TaskWorkbench({
   client: ApiClient;
   scopes: string[];
   accountId: string;
+  selectionRevision?: number;
   recentQuestion?: string;
   chatId?: string;
   onResult: (result: TaskResult) => void;
@@ -169,10 +171,11 @@ export function TaskWorkbench({
       )}
       {kind === 'order' && study ? (
         <OrderStudy
+          selectionRevision={selectionRevision}
           client={client}
           scopes={scopes}
           accountId={accountId}
-          key={JSON.stringify([accountId, scopes])}
+          key={JSON.stringify([accountId, selectionRevision, scopes])}
         />
       ) : (
         <form

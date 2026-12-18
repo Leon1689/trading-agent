@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import {
   PhoneStateSchema,
   type PhoneState,
+  type PhoneCosts as Costs,
+  acceptsPhoneReport,
 } from '../../../../packages/contracts/src/private-mobile.ts';
 import type { Language } from '../../../../packages/contracts/src/language.ts';
 import { LanguageProvider, useI18n } from '../shared/i18n.tsx';
@@ -73,15 +75,6 @@ function Home({ lang, change }: { lang: Language; change: (value: Language) => v
   const t = useI18n();
   const shell = useShell();
   const [memory, setMemory] = useState<ConversationMemory | null>(null);
-  const expiresAt = memory?.expiresAt;
-  useEffect(() => {
-    if (!expiresAt) return;
-    const timeout = window.setTimeout(
-      () => setMemory(null),
-      Math.max(0, Date.parse(expiresAt) - Date.now()),
-    );
-    return () => window.clearTimeout(timeout);
-  }, [expiresAt]);
   const [showCosts, setShowCosts] = useState(true);
   const [overlay, setOverlay] = useState(false);
   const [session, setSession] = useState<PhoneState | null>(null);
@@ -90,6 +83,37 @@ function Home({ lang, change }: { lang: Language; change: (value: Language) => v
   const [foreground, setForeground] = useState(!document.hidden);
   const request = useRef<AbortController | null>(null);
   const mutating = useRef(false);
+  const versions = useRef<{ linkId: string; revision: number | null } | null>(null);
+  const linkId = session?.state === 'LINKED' ? session.linkId : null;
+  const scope = session?.state === 'LINKED' ? session.scope : null;
+  const accept = useCallback(
+    (data: Costs): boolean => {
+      if (!linkId || !scope) return false;
+      const previous = versions.current?.linkId === linkId ? versions.current.revision : null;
+      if (!acceptsPhoneReport(data, scope, previous)) return false;
+      versions.current = { linkId, revision: data.revision };
+      return true;
+    },
+    [linkId, scope],
+  );
+  // A server response can cross the local deadline while the network is slow.
+  // Expire the whole view, even without research permission or cached messages.
+  const expiresAt = session && session.state !== 'UNPAIRED' ? session.expiresAt : memory?.expiresAt;
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timeout = window.setTimeout(
+      () => {
+        setMemory(null);
+        if (!mutating.current) {
+          request.current?.abort();
+          setSession({ state: 'UNPAIRED' });
+          setOverlay(false);
+        }
+      },
+      Math.max(0, Date.parse(expiresAt) - Date.now()),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [expiresAt]);
   const update = useCallback(async (action: 'state' | 'request' | 'disconnect'): Promise<void> => {
     if (document.hidden || mutating.current) return;
     const ctl = new AbortController();
@@ -109,6 +133,12 @@ function Home({ lang, change }: { lang: Language; change: (value: Language) => v
         ctl.signal,
       );
       if (!ctl.signal.aborted && !document.hidden) {
+        if (next.state !== 'UNPAIRED' && Date.parse(next.expiresAt) <= Date.now()) {
+          setSession({ state: 'UNPAIRED' });
+          setMemory(null);
+          setError(false);
+          return;
+        }
         setMemory((prev) =>
           next.state === 'LINKED' &&
           next.permissions.research &&
@@ -235,7 +265,7 @@ function Home({ lang, change }: { lang: Language; change: (value: Language) => v
             )}
             {session?.state === 'LINKED' && (
               <Linked
-                amounts={{ visible: showCosts, setVisible: setShowCosts }}
+                amounts={{ visible: showCosts, setVisible: setShowCosts, accept }}
                 resume={memory}
                 remember={setMemory}
                 key={session.linkId}

@@ -12,6 +12,30 @@ export function MobilePush({ standalone, registration }: Props): ReactNode {
   const [note, setNote] = useState<MessageKey | null>(null);
   const [active, setActive] = useState(false);
   const generation = useRef(0);
+  // The invitation on the computer lasts at most five minutes. The static page
+  // has no access to that clock, so apply a local upper bound too. Only the
+  // desktop can decide whether a receipt is still valid.
+  const deadline = useRef(0);
+  const timeout = useRef<number | undefined>(undefined);
+  function clearDeadline(): void {
+    deadline.current = 0;
+    window.clearTimeout(timeout.current);
+  }
+  function expired(): boolean {
+    if (!deadline.current || Date.now() < deadline.current) return false;
+    clearDeadline();
+    generation.current++;
+    setWaiting(false);
+    setInvite('');
+    setReply('');
+    setNote('请重新复制电脑配对码。');
+    return true;
+  }
+  function beginDeadline(): void {
+    clearDeadline();
+    deadline.current = Date.now() + 300000;
+    timeout.current = window.setTimeout(expired, 300000);
+  }
   const manager = standalone && registration?.pushManager;
   useEffect(() => {
     const rev = ++generation.current;
@@ -25,20 +49,27 @@ export function MobilePush({ standalone, registration }: Props): ReactNode {
           if (rev === generation.current) setNote('暂时无法订阅 Apple 通知。');
         });
     const reset = (): void => {
+      clearDeadline();
       generation.current++;
       setInvite('');
       setReply('');
       setNote(null);
       setWaiting(false);
     };
+    const sync = (): void => {
+      expired();
+    };
+    document.addEventListener('visibilitychange', sync);
     window.addEventListener('pagehide', reset);
     return () => {
       generation.current++;
+      clearDeadline();
+      document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('pagehide', reset);
     };
   }, [manager]);
   async function subscribe(): Promise<void> {
-    if (!manager || waiting) return;
+    if (!manager || waiting || expired()) return;
     const code = invite.trim();
     let key;
     try {
@@ -54,13 +85,13 @@ export function MobilePush({ standalone, registration }: Props): ReactNode {
     try {
       // iOS requires a direct gesture. There is no permission request at page load.
       const permission = await Notification.requestPermission();
-      if (rev !== generation.current) return;
+      if (rev !== generation.current || expired()) return;
       if (permission !== 'granted') {
         setNote('系统未允许通知，请在手机设置中核对。');
         return;
       }
       const current = await manager.getSubscription();
-      if (rev !== generation.current) return;
+      if (rev !== generation.current || expired()) return;
       if (current && !sameSender(current, code)) {
         setActive(true);
         setNote('手机保留了另一组配对，请先解除旧配对。');
@@ -68,10 +99,10 @@ export function MobilePush({ standalone, registration }: Props): ReactNode {
       }
       const sub =
         current ?? (await manager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
-      if (rev !== generation.current) return;
+      if (rev !== generation.current || expired()) return;
       setActive(true);
       const sealed = await sealSubscription(code, sub);
-      if (rev !== generation.current) return;
+      if (rev !== generation.current || expired()) return;
       setInvite('');
       setReply(sealed);
       setNote('请在电脑确认配对。');
@@ -84,12 +115,15 @@ export function MobilePush({ standalone, registration }: Props): ReactNode {
   async function revoke(): Promise<void> {
     if (!manager || waiting) return;
     const rev = ++generation.current;
+    clearDeadline();
     setWaiting(true);
     setReply('');
     setInvite('');
     try {
       const sub = await manager.getSubscription();
+      if (rev !== generation.current) return;
       if (sub) await sub.unsubscribe();
+      if (rev !== generation.current) return;
       if (await manager.getSubscription()) throw new Error('ACTIVE');
       if (rev === generation.current) {
         setActive(false);
@@ -119,6 +153,8 @@ export function MobilePush({ standalone, registration }: Props): ReactNode {
               spellCheck={false}
               maxLength={220}
               onChange={(e) => {
+                if (e.target.value.trim()) beginDeadline();
+                else clearDeadline();
                 setInvite(e.target.value);
                 setReply('');
                 setNote(null);
@@ -149,6 +185,7 @@ export function MobilePush({ standalone, registration }: Props): ReactNode {
               <button
                 type="button"
                 onClick={async () => {
+                  if (expired()) return;
                   const rev = generation.current;
                   try {
                     await navigator.clipboard.writeText(reply);

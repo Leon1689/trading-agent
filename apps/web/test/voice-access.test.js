@@ -361,3 +361,48 @@ test('a single final utterance completes once even when the browser does not sig
   );
   assert.equal(current.aborted, true);
 });
+
+for (const order of ['before', 'after', 'at deadline']) {
+  test('manual stop preserves one complete result without end, final ' + order + ' stop', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { controller, sessions, states } = fixture(t);
+    controller.start('zh-CN');
+    const current = sessions[0];
+    const end = current.onend;
+    const late = current.onresult;
+    const deliver = () =>
+      current.onresult({ results: [result('上一句', true), result('最后一句', true)] });
+    if (order === 'before') deliver();
+    controller.stop();
+    if (order === 'at deadline') t.mock.timers.tick(4900);
+    if (order !== 'before') deliver();
+    t.mock.timers.tick(1200);
+    assert.equal(states.at(-1).phase, 'FINAL');
+    assert.equal(current.aborted, true);
+    late({ results: [result('迟到的第二份', true)] });
+    end();
+    t.mock.timers.tick(61000);
+    assert.deepEqual(
+      states.filter((s) => s.phase === 'FINAL').map((s) => s.text),
+      ['上一句 最后一句'],
+    );
+  });
+}
+test('a manual stop cannot accept cancelled text, interim text or an explicit permission failure', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { controller, sessions, states } = fixture(t);
+  for (const change of ['cancel', 'interim', 'error', 'dispose']) {
+    controller.start('zh-CN');
+    const current = sessions.at(-1);
+    controller.stop();
+    current.onresult({ results: [result('第一段', true)] });
+    t.mock.timers.tick(1100);
+    if (change === 'cancel') controller.cancel();
+    if (change === 'interim') current.onresult({ results: [result('还没说完', false)] });
+    if (change === 'error') current.onerror({ error: 'not-allowed' });
+    if (change === 'dispose') controller.dispose();
+    t.mock.timers.tick(61000);
+    assert.ok(current.aborted);
+  }
+  assert.equal(states.filter((x) => x.phase === 'FINAL').length, 0);
+});

@@ -520,3 +520,142 @@ test('paired phone invokes Pi, a research tool and a follow-up, without desktop 
   await phone('/phone/disconnect');
   await phone('/phone/result', { requestId: next.requestId }, {}, 403);
 });
+
+test('cost display shares the same revision across searches and refuses delayed replays after a newer read', async (t) => {
+  let release;
+  const late = new Promise((resolve) => {
+    release = resolve;
+  });
+  const snap = (revision) => ({
+    scope: 'LOCAL_ONLY',
+    revision,
+    selection: owner.selection,
+    rows: [],
+  });
+  const reports = [
+    late,
+    snap(17),
+    snap(16),
+    { ...snap(null), scope: 'NOT_SELECTED' },
+    snap(17),
+    snap(18),
+  ];
+  const { app, desktop } = sampleService({ costs: () => reports.shift() });
+  t.after(() => app.close());
+  const { code } = app.request('phone');
+  app.approve({ ...sample, code }, desktop);
+  const older = app.costs('phone', { symbol: 'AAPL' });
+  assert.equal((await app.costs('phone', {})).revision, 17);
+  release(snap(13));
+  await assert.rejects(older, { code: 'MOBILE_SCOPE_CHANGED' });
+  await assert.rejects(app.costs('phone', { symbol: 'AAPL' }), { code: 'MOBILE_SCOPE_CHANGED' });
+  await assert.rejects(app.costs('phone', {}), { code: 'MOBILE_SCOPE_CHANGED' });
+  assert.equal((await app.costs('phone', { symbol: 'MSFT' })).revision, 17);
+  assert.equal((await app.costs('phone', { symbol: 'AAPL' })).revision, 18);
+});
+
+for (const state of ['FAILED', 'CANCELLED']) {
+  test(
+    'private phone can explicitly begin a new isolated chat after ' +
+      state +
+      ' without replay or additional quota',
+    async (t) => {
+      const starts = [];
+      let count = 0;
+      let status = 'RUNNING';
+      const { app, desktop } = sampleService({
+        create: () => ({
+          id: 'chat-' + ++count,
+          title: 'synthetic phone',
+          status: 'IDLE',
+          revision: 1,
+          messages: [],
+        }),
+        start: (chatId, cmd) => {
+          starts.push({ chatId, cmd });
+          return {
+            chatId,
+            revision: 1,
+            turnId: randomUUID(),
+            status: 'QUEUED',
+            lastEventId: 0,
+            leaseUntil: 0,
+            failureCode: null,
+          };
+        },
+        read: () => ({ events: [], status, lastEventId: 0, hasMore: false, resumed: true }),
+      });
+      t.after(() => app.close());
+      const { code } = app.request('phone');
+      app.approve({ ...sample, code }, desktop);
+      const first = { ...message, requestId: randomUUID() };
+      const second = {
+        ...message,
+        requestId: randomUUID(),
+        message: '新的独立问题',
+        restartAfter: first.requestId,
+      };
+      await assert.rejects(app.ask('phone', second));
+      await app.ask('phone', first);
+      assert.equal((await app.read('phone', first.requestId)).state, 'RUNNING');
+      await assert.rejects(app.ask('phone', second));
+      status = state;
+      assert.equal((await app.read('phone', first.requestId)).state, state);
+      assert.equal((await app.ask('phone', first)).state, state);
+      assert.equal(app.status('phone').remaining, 1);
+      await assert.rejects(app.ask('phone', { ...second, restartAfter: randomUUID() }));
+      await assert.rejects(app.ask('phone', { ...second, restartAfter: undefined }));
+      assert.equal(count, 1);
+      assert.equal(starts.length, 1);
+      const fresh = await app.ask('phone', second);
+      assert.equal(fresh.state, 'QUEUED');
+      assert.equal(app.status('phone').remaining, 0);
+      assert.deepEqual(
+        starts.map((x) => x.chatId),
+        ['chat-1', 'chat-2'],
+      );
+      assert.equal(starts[1].cmd.message, second.message);
+      assert.equal(starts[1].cmd.expectedChatRevision, 1);
+      assert.deepEqual(starts[1].cmd.allowedScopes, ['market', 'compute', 'predict']);
+      assert.ok(!JSON.stringify(starts[1]).includes(first.message));
+      assert.ok(!JSON.stringify(starts[1]).includes(first.requestId));
+      assert.equal((await app.ask('phone', second)).state, state);
+      await assert.rejects(app.ask('phone', first));
+      await assert.rejects(
+        app.ask('phone', { ...message, requestId: randomUUID(), restartAfter: second.requestId }),
+      );
+      assert.equal(starts.length, 2);
+    },
+  );
+}
+
+test('a lost start acknowledgement never permits the phone to replay a question or start a replacement', async (t) => {
+  let starts = 0;
+  const { app, desktop } = sampleService({
+    create: () => ({
+      id: 'chat-mobile-fixture',
+      title: 'test',
+      revision: 1,
+      status: 'IDLE',
+      messages: [],
+    }),
+    start: () => {
+      starts++;
+      throw new Error('delayed acknowledgement');
+    },
+  });
+  t.after(() => app.close());
+  const { code } = app.request('phone');
+  app.approve({ ...sample, code }, desktop);
+  const request = { ...message, requestId: randomUUID() };
+  await assert.rejects(app.ask('phone', request), /delayed acknowledgement/);
+  for (const attempt of [
+    request,
+    { ...message, requestId: randomUUID() },
+    { ...message, requestId: randomUUID(), restartAfter: request.requestId },
+  ]) {
+    await assert.rejects(app.ask('phone', attempt), { code: 'MOBILE_TURN_UNKNOWN' });
+  }
+  assert.equal(app.status('phone').remaining, 1);
+  assert.equal(starts, 1);
+});

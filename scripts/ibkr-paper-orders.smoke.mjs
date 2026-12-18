@@ -245,11 +245,12 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
           channel: executablePath ? undefined : 'chrome',
           env: { HOME: isolated, TMPDIR: isolated, PATH: process.env.PATH },
         });
-        const page = await browser.newPage({
+        const context = await browser.newContext({
           viewport: manual ? { width: 1366, height: 920 } : { width: 390, height: 844 },
           locale: 'zh-CN',
           serviceWorkers: 'block',
         });
+        const page = await context.newPage();
         page.setDefaultTimeout(25000);
         const origin = new URL(app.url).origin;
         await page.route('**/*', (r) =>
@@ -331,6 +332,45 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
         phase = 'inbox preview';
         await page.getByText('Synthetic preview only', { exact: true }).waitFor();
         await go('核对并生成冻结确认卡', '/challenge');
+        if (scenario === 'draft') {
+          phase = 'invalidate a checked review in a second synthetic tab';
+          const review = page.getByRole('button', { name: /Human in the loop/ });
+          await page.getByRole('checkbox', { name: /我已逐项核对/ }).check();
+          assert.ok(await review.isEnabled());
+          const other = await page.context().newPage();
+          await other.route('**/*', (r) =>
+            new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
+          );
+          phase = 'open a second account view';
+          await other.goto(page.url());
+          await other
+            .getByRole('navigation')
+            .getByRole('button', { name: '持仓简报', exact: true })
+            .click();
+          const select = other.locator('select[data-feature-target="account"]');
+          phase = 'clear the selected account in the second tab';
+          await select.selectOption({ value: '' });
+          await other
+            .locator('.account-context strong')
+            .filter({ hasText: '未限定账户' })
+            .waitFor();
+          await review.waitFor({ state: 'detached' });
+          assert.equal(broker.writes.length, 0);
+          phase = 'return to the original account';
+          await select.selectOption({ value: account });
+          await page.locator('.account-context strong').filter({ hasText: account }).waitFor();
+          await other.close();
+          await page.bringToFront();
+          phase = 'require new approval on returning';
+          await button('核对并生成冻结确认卡').waitFor();
+          assert.equal(await review.count(), 0);
+          assert.equal(broker.writes.length, 0);
+          await go('核对并生成冻结确认卡', '/challenge');
+          assert.equal(
+            await page.getByRole('checkbox', { name: /我已逐项核对/ }).isChecked(),
+            false,
+          );
+        }
         await confirm('SUBMIT', 0);
         if (inactive) {
           phase = 'ambiguous submission';

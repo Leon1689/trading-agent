@@ -278,7 +278,7 @@ export class ReadOnlyTransport {
                 'commission',
                 'net_amount',
               ].includes(name) ||
-                (['conid', 'orderId', 'execution_id', 'order_ref'].includes(name) &&
+                (['conid', 'orderId', 'order_id', 'execution_id', 'order_ref'].includes(name) &&
                   !Number.isSafeInteger(value)))
             ) {
               if (context?.source) return context.source;

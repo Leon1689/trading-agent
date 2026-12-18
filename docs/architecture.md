@@ -1,12 +1,16 @@
 # trading agent architecture
 
+## v235 · User-triggered comparisons
+
+[Strategy comparisons](strategy-records.md) read scoped local snapshots through a narrow application port. Conditional and combination studies look up one instrument and side at a time through the existing market task. The study repository has no broker write port. A mismatch discards the group. Both paths retain independent execution approval. Desktop, public mobile and private mobile keep distinct authority boundaries. See [verification limits](validation/remaining-verification.md).
+
 ## Independent Hub and mobile clients
 
 The [local Hub](local-hub.md) starts an isolated journal, a user-configured DeepSeek session or an explicit IBKR Paper profile. A second, opt-in loopback listener can serve the [private mobile app](private-mobile.md) through the owner's Tailscale Serve endpoint. A device grant requires a matching owner, desktop session, account selection, expiry and separate research and cost permissions. The core API and Gateway stay on the computer.
 
 The private client uses a dedicated Pi chat and a bounded number of research questions. It can read the same cost projection as the desktop without passing ledger values to the model. Public Pages distributes an independent static bundle without access to any private endpoint. Each client fills a single editable question from a microphone gesture. No automatic message or order follows. A separately paired iPhone can receive one generic alert following a per-notice desktop confirmation.
 
-See [mobile and Hub validation](validation/mobile-hub.md). The current [matrix](agent-requirements.json) covers 117 requirements as of 2026-12-17, design v233.
+See [mobile and Hub validation](validation/mobile-hub.md). The current [matrix](agent-requirements.json) covers 117 requirements as of 2026-12-18, design v235.
 
 2026-12-16 · design v232 · S277 and S278. The [design](agent-design.md) covers 114 requirements. The [acceptance matrix](agent-requirements.json) records 100 verified, 12 implemented and 2 blocked. Dated sections describe their respective versions.
 

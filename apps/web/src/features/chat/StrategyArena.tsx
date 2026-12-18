@@ -1,3 +1,4 @@
+import { StrategyPaperComparison } from './StrategyPaperComparison.tsx';
 import { StrategyLocalCapture } from './StrategyLocalCapture.tsx';
 import { StrategyHistory, StrategySettlementDetails, exactMinor } from './StrategyHistory.tsx';
 import { StrategyFlowDetails } from './StrategyFlowDetails.tsx';
@@ -19,6 +20,8 @@ import type {
 import type { ApiClient } from '../../shared/api.ts';
 import { ErrorNotice } from '../../shared/ui.tsx';
 interface Props {
+  accountId?: string;
+  selectionRevision?: number;
   client: ApiClient;
   scopes: readonly string[];
 }
@@ -54,14 +57,21 @@ export function StrategyArena(props: Props): ReactNode {
       </button>
       {open &&
         (props.scopes.includes('portfolio') ? (
-          <ArenaBrowser key={JSON.stringify([...props.scopes].sort())} {...props} />
+          <ArenaBrowser
+            key={JSON.stringify([
+              props.accountId,
+              props.selectionRevision,
+              [...props.scopes].sort(),
+            ])}
+            {...props}
+          />
         ) : (
           <p className="notice">{t('请先允许“私人研究与策略”。尚未读取研究记录。')}</p>
         ))}
     </section>
   );
 }
-function ArenaBrowser({ client, scopes }: Props): ReactNode {
+function ArenaBrowser({ client, scopes, accountId, selectionRevision }: Props): ReactNode {
   const t = useI18n();
   const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [from, setFrom] = useState(() => daysBefore(new Date().toISOString().slice(0, 10), 30));
@@ -531,6 +541,19 @@ function ArenaBrowser({ client, scopes }: Props): ReactNode {
             <p className="notice">{missingCopy(detail.row.missing, t)}</p>
           )}
           <StrategySettlementDetails detail={detail} />
+          <StrategyPaperComparison
+            key={JSON.stringify([
+              detail.row.strategyId,
+              detail.row.runId,
+              detail.range.from,
+              detail.range.to,
+            ])}
+            client={client}
+            scopes={scopes}
+            accountId={accountId}
+            selectionRevision={selectionRevision}
+            detail={detail}
+          />
           {detail.cashFlowAdjustment && (
             <StrategyFlowDetails
               key={`${detail.row.runId}:${detail.range.from}:${detail.range.to}`}

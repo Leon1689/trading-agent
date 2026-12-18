@@ -1,3 +1,5 @@
+import { quantityAliasesDisagree } from '../../domain/src/execution-linked-fills.ts';
+import { compareRecentFills, type FillCheck } from '../../domain/src/recent-fills.ts';
 import { verifiedDetail } from './ibkr-paper-detail.ts';
 import { createHash } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
@@ -39,9 +41,11 @@ export interface PaperReadback {
   filled?: string;
   remaining?: string;
   validityDiffers?: boolean;
+  validityUnknown?: true;
   detail?:
     | { kind: 'UNVERIFIED' | 'UNAVAILABLE' }
     | { kind: 'DETAIL_ONLY'; status: string; validityDiffers: boolean };
+  quantityCheck: FillCheck;
   executions: 'NO_MATCH' | 'LINKED' | 'UNVERIFIED';
 }
 function fail(code: string): never {
@@ -118,6 +122,15 @@ const keyed = z.object({
   orderId: PaperOrderIdSchema.optional(),
   order_id: PaperOrderIdSchema.optional(),
   order_ref: z.string().nullish(),
+  orderRef: z.string().nullish(),
+  clientOrderId: z.string().nullish(),
+  quantity: z.unknown().optional(),
+  totalSize: z.unknown().optional(),
+  filled: z.unknown().optional(),
+  remaining: z.unknown().optional(),
+  filledQuantity: z.unknown().optional(),
+  remainingQuantity: z.unknown().optional(),
+  executionId: z.unknown().optional(),
   conid: z
     .union([z.string().regex(/^[1-9]\d{0,14}$/), z.number().int().positive().safe()])
     .optional(),
@@ -126,6 +139,11 @@ const keyed = z.object({
   symbol: z.string().nullish(),
   cashCcy: z.string().nullish(),
   secType: z.string().nullish(),
+  sec_type: z.string().nullish(),
+  currency: z.string().nullish(),
+  conidEx: z.string().nullish(),
+  execution_id: z.unknown().optional(),
+  size: z.unknown().optional(),
 });
 type Row = z.infer<typeof keyed>;
 function identity(x: Row, order: Original): 'OTHER' | 'LINKED' | 'CONFLICT' {
@@ -139,24 +157,36 @@ function identity(x: Row, order: Original): 'OTHER' | 'LINKED' | 'CONFLICT' {
     x.accountCode,
   ].filter((v) => v != null);
   const ids = [x.orderId, x.order_id].filter((v) => v != null);
-  const same = ids.includes(order.broker) || x.order_ref === order.client;
+  const refs = [x.order_ref, x.orderRef, x.clientOrderId].filter((x) => x != null);
+  const same = ids.includes(order.broker) || refs.includes(order.client);
   const f = order.fields;
   if (!accounts.length || accounts.some((a) => a !== f.accountId)) return 'CONFLICT';
   if (!same)
-    return Number(x.conid) === f.conid && !ids.length && !x.order_ref ? 'CONFLICT' : 'OTHER';
+    return Number(x.conid) === f.conid && !ids.length && !refs.length ? 'CONFLICT' : 'OTHER';
   if (
     ids.some((v) => v !== order.broker) ||
-    (x.order_ref != null && x.order_ref !== order.client) ||
+    refs.some((v) => v !== order.client) ||
+    quantityAliasesDisagree(x) ||
+    (x.executionId != null && x.executionId !== x.execution_id) ||
+    (x.size != null &&
+      x.quantity != null &&
+      quantityAliasesDisagree({ totalSize: x.size, quantity: x.quantity })) ||
     Number(x.conid) !== f.conid ||
     [x.ticker, x.symbol].some((v) => v != null && v !== f.symbol) ||
-    (x.cashCcy != null && x.cashCcy !== f.currency) ||
-    (x.secType != null && x.secType !== (f.assetClass === 'STOCK' ? 'STK' : 'OPT')) ||
+    [x.cashCcy, x.currency].some((v) => v != null && v !== f.currency) ||
+    [x.secType, x.sec_type].some(
+      (v) => v != null && v !== (f.assetClass === 'STOCK' ? 'STK' : 'OPT'),
+    ) ||
+    (x.conidEx != null && x.conidEx !== String(f.conid)) ||
     !(f.side === 'BUY' ? ['BUY', 'B', 'BOT'] : ['SELL', 'S', 'SLD']).includes(x.side ?? '')
   )
     return 'CONFLICT';
   return 'LINKED';
 }
-function listing(raw: unknown, order: Original): Omit<PaperReadback, 'executions' | 'checkedAt'> {
+function listing(
+  raw: unknown,
+  order: Original,
+): Omit<PaperReadback, 'executions' | 'checkedAt' | 'quantityCheck'> {
   const uncertain = { order: 'UNVERIFIED' } as const;
   const book = PaperOrdersSchema.safeParse(raw).data;
   const keys = z.object({ orders: z.array(keyed).max(10000) }).safeParse(raw).data;
@@ -194,15 +224,30 @@ function listing(raw: unknown, order: Original): Omit<PaperReadback, 'executions
     status: status.data,
     filled: String(row.filledQuantity),
     remaining: String(row.remainingQuantity),
+    ...(row.timeInForce == null ? { validityUnknown: true as const } : {}),
     validityDiffers: row.timeInForce != null && row.timeInForce !== f.timeInForce,
   };
 }
-function executions(raw: unknown, order: Original): PaperReadback['executions'] {
-  const rows = z.array(keyed).max(10000).safeParse(raw);
-  if (!rows.success) return 'UNVERIFIED';
-  const marks = rows.data.map((r) => identity(r, order));
-  if (marks.includes('CONFLICT')) return 'UNVERIFIED';
-  return marks.includes('LINKED') ? 'LINKED' : 'NO_MATCH';
+type Fills = Pick<PaperReadback, 'executions' | 'quantityCheck'>;
+const unverifiedFills: Fills = { executions: 'UNVERIFIED', quantityCheck: { state: 'UNVERIFIED' } };
+function executions(raw: unknown, order: Original, filled?: string): Fills {
+  const parsed = z.array(keyed).max(10000).safeParse(raw);
+  if (!parsed.success) return unverifiedFills;
+  const marks = parsed.data.map((r) => identity(r, order));
+  if (marks.includes('CONFLICT')) return unverifiedFills;
+  const quantityCheck = compareRecentFills(
+    parsed.data,
+    marks.map((m) => m === 'LINKED'),
+    order.fields,
+    filled,
+  );
+  const status =
+    quantityCheck.state === 'AMBIGUOUS' || quantityCheck.state === 'UNVERIFIED'
+      ? 'UNVERIFIED'
+      : marks.includes('LINKED')
+        ? 'LINKED'
+        : 'NO_MATCH';
+  return { executions: status, quantityCheck };
 }
 async function verify(reader: Reader, id: string): Promise<void> {
   const session = PaperSessionSchema.safeParse(await reader.get('ibkr', '/iserver/accounts')).data;
@@ -274,12 +319,16 @@ export async function recheckPaperOrder(
     found.detail = await observeDetail(reader, order);
     await verify(reader, id);
   }
-  let trades: PaperReadback['executions'] = 'UNVERIFIED';
+  let trades = unverifiedFills;
   try {
-    trades = executions(await reader.get('ibkr', '/iserver/account/trades', { days: 7 }), order);
+    trades = executions(
+      await reader.get('ibkr', '/iserver/account/trades', { days: 7 }),
+      order,
+      found.filled,
+    );
   } catch {
     /* No retry of the execution history request. */
   }
   await verify(reader, id);
-  return { ...found, executions: trades, checkedAt: new Date().toISOString() };
+  return { ...found, ...trades, checkedAt: new Date().toISOString() };
 }

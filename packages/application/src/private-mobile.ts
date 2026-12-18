@@ -3,6 +3,7 @@ import {
   LinkPhoneSchema,
   PhoneAdminSchema,
   PhoneCostsSchema,
+  acceptsPhoneReport,
   PhoneStateSchema,
   PhoneQuestionSchema,
   PhoneCostRequestSchema,
@@ -45,6 +46,7 @@ interface Grant {
   permissions: PhonePermissions;
   controller: AbortController;
   research: PhoneResearch;
+  costRevision: number | null;
   release(): void;
 }
 interface Pending {
@@ -186,6 +188,7 @@ export class PrivateMobileService {
       permissions: approved.permissions,
       expiresAt,
       controller,
+      costRevision: null,
       research: new PhoneResearch(this.ports, approved.questions),
       release: () => {
         clearTimeout(timer);
@@ -253,21 +256,18 @@ export class PrivateMobileService {
       this.access(device) !== g ||
       report.selection.accountId !== selection.accountId ||
       report.selection.revision !== selection.revision ||
-      (selection.accountId ? report.scope !== 'ACCOUNT' : report.scope === 'ACCOUNT') ||
-      report.rows.some(
-        (r) =>
-          (query.symbol && r.symbol !== query.symbol) ||
-          (r.cost && r.cost.basis !== 'PERSONAL_LEDGER'),
-      ) ||
-      new Set(report.rows.map((r) => r.symbol)).size !== report.rows.length
+      !acceptsPhoneReport(report, selection.accountId ? 'ACCOUNT' : 'LOCAL_ONLY', g.costRevision) ||
+      report.rows.some((r) => query.symbol && r.symbol !== query.symbol)
     )
       refuse('MOBILE_SCOPE_CHANGED', 409);
-    return PhoneCostsSchema.parse({
+    const result = PhoneCostsSchema.parse({
       revision: report.revision,
       scope: report.scope,
       rows: report.rows.slice(0, 250),
       truncated: report.rows.length > 250,
       checkedAt: stamp(this.ports.now()),
     });
+    g.costRevision = result.revision;
+    return result;
   }
 }

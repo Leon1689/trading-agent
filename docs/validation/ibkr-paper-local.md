@@ -1,5 +1,11 @@
 # IBKR 模拟账户联调与复测
 
+## v235 · 只读结果如何判定
+
+当且仅当已匹配的列表记录报告终态、有效期可核对且近期观察没有矛盾时，`npm run ibkr:recheck` 返回 0。退出码 2 表示仍需对账，1 表示未完成查询。`Inactive`、时间条件缺失、仅单笔详情、查询窗口内没有已报告的成交、同一编号出现多次、疑似更正或数量冲突均保留未决。零退出码只说明这次观察满足核对条件，不会修改本机订单、释放额度或触发交易。
+
+使用 [IBKR Trades](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/order-monitoring/trades) 与 [Live Orders](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/order-monitoring/live-orders) 的各自可见窗口。仅对原单关联的唯一成交编号按十进制相加。版本式编号的冲突是保守提示，参考 [TWS 执行记录说明](https://www.interactivebrokers.com/docs/tws-api/ref/execution)。不把编号后缀当成 Client Portal 的正式更正证明，不选取猜测的最新值。历史记录有不一致时还需本人核对正式回单。
+
 2026-12-17 · S279。当前[原单查询](mobile-hub.md)在已确认列表缺失时补查单笔详情并再次验证账户。未获得独立列表印证时，单笔结果仍是单独线索。保留历史证据、旧单占用和逐笔本人确认。下述为此前版本的核验记录。
 
 2026-12-15 · S268 · 设计 v227 · 基于 8f52927。应用仍采用独立的只读查询和 PAPER 执行许可。其他券商的新增开发暂缓，原条件保持。

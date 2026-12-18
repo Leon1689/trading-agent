@@ -6,12 +6,27 @@ import { paperOptions, verifyPaperSession } from './ibkr-paper-read.mjs';
 import { ReadOnlyTransport } from '../packages/infrastructure/src/read-transport.ts';
 import { recheckPaperOrder } from '../packages/infrastructure/src/ibkr-order-readback.ts';
 
+const terminal = (report) =>
+  ['Filled', 'Cancelled', 'Canceled', 'Rejected', 'Expired'].includes(report.status);
+export function needsReconciliation(report) {
+  return (
+    report.order !== 'MATCHED' ||
+    !terminal(report) ||
+    report.validityDiffers !== false ||
+    report.validityUnknown === true ||
+    (report.status === 'Rejected' && !/^0(?:\.0+)?$/.test(report.filled)) ||
+    !['AGREES', 'NO_RECENT_MATCH'].includes(report.quantityCheck?.state) ||
+    report.executions === 'UNVERIFIED'
+  );
+}
 export function describeReadback(report) {
   const lines = ['IBKR PAPER · 只读复查原单 · ' + report.checkedAt];
   if (report.order === 'MATCHED') {
     lines.push(
       '原单状态 ' + report.status + ' · 成交 ' + report.filled + ' · 剩余 ' + report.remaining,
     );
+    if (!terminal(report)) lines.push('列表尚未核实终态，须继续对账。');
+    if (report.validityUnknown) lines.push('列表缺少有效期，须核对原始回单。');
     if (report.validityDiffers) lines.push('原单和列表有效期不一致，请在 IBKR 核对。');
   } else
     lines.push(
@@ -31,6 +46,20 @@ export function describeReadback(report) {
         ? '近期成交未匹配原单，不能据此断定未成交。'
         : '近期成交记录无法核实。',
   );
+  const q = report.quantityCheck;
+  if (q?.state === 'UNVERIFIED') lines.push('缺少一致的成交身份或数量，未核实终态。');
+  if (q?.state === 'AMBIGUOUS') lines.push('成交编号重复或疑似更正，未累加，请核对正式回单。');
+  if (q?.state === 'WINDOW_GAP')
+    lines.push('委托已有成交，近期窗口没有匹配记录，请核对更长期间的成交回单。');
+  if (q && 'quantity' in q) {
+    const label =
+      q.state === 'AGREES'
+        ? '与列表累计成交数量一致。'
+        : q.state === 'DIFFERS'
+          ? '与列表累计成交数量不一致，请对账。'
+          : '缺少可比委托快照，无法核实终态。';
+    lines.push('近期 ' + q.count + ' 笔合计 ' + q.quantity + '，' + label);
+  }
   lines.push('只读查询不会下单、改价或撤单。请勿重复提交。');
   return lines.join('\n');
 }
@@ -52,12 +81,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   recheck(process.argv.slice(2))
     .then((report) => {
       console.log(describeReadback(report));
-      if (
-        report.order !== 'MATCHED' ||
-        report.executions === 'UNVERIFIED' ||
-        report.validityDiffers
-      )
-        process.exitCode = 2;
+      if (needsReconciliation(report)) process.exitCode = 2;
     })
     .catch((e) => {
       const messages = {

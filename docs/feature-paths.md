@@ -399,6 +399,8 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [IBKR reconnect: a later list cannot reopen a settled order or bypass conflicting local identifiers](../packages/trading/test/ibkr-order-readback.test.js)
   - [IBKR reconnect: an empty list and a single-order HTTP 503 return an unconfirmed observation with no retry of a write](../packages/trading/test/ibkr-paper-boundary.test.js)
   - [IBKR reconnect: a separate status is advisory only and must identify the same typed order with consistent quantities](../packages/trading/test/ibkr-paper-boundary.test.js)
+  - [the read-only command flags incomplete status, missing time in force and unresolved quantity evidence independently](../packages/trading/test/ibkr-order-readback.test.js)
+  - [order readback refuses contradictory client, quantity and execution aliases](../packages/trading/test/ibkr-order-readback.test.js)
 
 ## F14
 
@@ -873,7 +875,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 模型只可拟单和查单。单笔查询核对账户、原单和数量，未匹配时保留历史标记。已验本地模型与合成网关，预览由本人单次复核，真实券商 PAPER 联调仍待。 S268 一次经授权的股票 What-If 返回预估佣金和提示，审批卡分列预览提示和行情信息。未确认、提交或成交。 S270 启动不预览或自动发送。收件箱区分订单编号、撤单请求及未核实状态，三次独立审批通过合成回归。 S271 空白订单台可从对话选择股票合约并预览。逐层警告单独审核，回执身份不一致时停止。实际券商回报待验。 S274 用本轮匹配快照解释未激活和剩余数量。禁止把原单重新提交或凭同一账户同一合约的另一张预览绕过核对。 S275 当轮查单未匹配时显示历史数量并使旧确认失效。取得完整同单快照后才重新评估。
 
-- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`InboxFeature`](../apps/web/src/features/inbox/InboxFeature.tsx)、[`OrderTurnResult`](../apps/web/src/features/chat/OrderTurnResult.tsx)、[`orderPresentation`](../apps/web/src/features/inbox/order-presentation.ts)
+- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`InboxFeature`](../apps/web/src/features/inbox/InboxFeature.tsx)、[`OrderTurnResult`](../apps/web/src/features/chat/OrderTurnResult.tsx)、[`orderPresentation`](../apps/web/src/features/inbox/order-presentation.ts)、[`useAccountSelection`](../apps/web/src/app/useAccountSelection.ts)
 - 应用服务　[`draftOrder`](../packages/application/src/tasks/order-draft.ts)、[`prepare`](../packages/application/src/orders.ts)、[`confirm`](../packages/application/src/orders.ts)、[`release`](../packages/application/src/orders.ts)、[`checkExistingOrder`](../packages/application/src/tasks/order-check.ts)、[`requestedOrderStatus`](../packages/application/src/order-question.ts)、[`checkedOrderAnswer`](../packages/application/src/order-answer.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/draft_order`、`POST /api/order-drafts/:id/preview`、`POST /api/human/order-drafts/:id/challenge`、`POST /api/human/order-drafts/:id/confirm`、`POST /api/human/order-drafts/:id/release`、`POST /api/orders/:id/refresh`
 - 原验收条件　对话生成冻结预览，收件箱由人点击Human in the loop后才执行；修改、超时、重放、伪造身份和后台提交均受服务端拒绝。
@@ -923,6 +925,8 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [IBKR reconnect: the inbox separates historical fills from a missing order across all three languages](../apps/web/test/language-orders.test.js)
   - [IBKR reconnect: a missing inactive order stays marked across reads until an identical full observation returns](../packages/trading/test/order-state.test.js)
   - [IBKR reconnect: the persisted inbox rejects cancel and replacement actions after a lost working order](../apps/api/test/order-flow.test.js)
+  - [the read-only command flags incomplete status, missing time in force and unresolved quantity evidence independently](../packages/trading/test/ibkr-order-readback.test.js)
+  - [order readback refuses contradictory client, quantity and execution aliases](../packages/trading/test/ibkr-order-readback.test.js)
 
 ## F33
 
@@ -944,13 +948,13 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **止盈止损、条件规则、复杂订单**　T/E/D
 
-对话 › 条件与组合本机演练、IBKR 期权链与流动性筛选 › 合约订单类型
+对话 › 条件与多腿演练 › 读取本地演练 › 只读查询各腿的 IBKR 规则，或单独查询 IBKR 期权链
 
 按本人输入核对规则与每条腿。仅只读查询单项合约订单类型和有效期，未授权券商触发、OCO、组合或自动交易。
 
-- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`ConditionalWorkspace`](../apps/web/src/features/positions/ConditionalWorkspace.tsx)、[`OrderStudy`](../apps/web/src/features/chat/OrderStudy.tsx)、[`StudyFields`](../apps/web/src/features/chat/OrderStudyForm.tsx)、[`StudySummary`](../apps/web/src/features/chat/OrderStudySummary.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`IbkrOptionTable`](../apps/web/src/features/chat/IbkrOptionResearch.tsx)
-- 应用服务　[`create`](../packages/application/src/conditional-paper.ts)、[`evaluate`](../packages/application/src/conditional-paper.ts)、[`createOrderStudies`](../packages/application/src/order-study.ts)
-- [接口](../apps/api/src/response-contracts.ts)　`POST /api/local-conditions/query`、`POST /api/human/local-conditions`、`POST /api/human/local-conditions/:id/cancel`、`POST /api/human/local-conditions/:id/evaluate`、`POST /api/human/order-studies/query`、`POST /api/human/order-studies/create`、`POST /api/human/order-studies/check`、`POST /api/human/order-studies/cancel`、`POST /api/human/order-drafts/:id/challenge`
+- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`ConditionalWorkspace`](../apps/web/src/features/positions/ConditionalWorkspace.tsx)、[`OrderStudy`](../apps/web/src/features/chat/OrderStudy.tsx)、[`StudyFields`](../apps/web/src/features/chat/OrderStudyForm.tsx)、[`StudySummary`](../apps/web/src/features/chat/OrderStudySummary.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`IbkrOptionTable`](../apps/web/src/features/chat/IbkrOptionResearch.tsx)、[`StudyRuleRead`](../apps/web/src/features/chat/StudyRuleRead.tsx)、[`studyRules`](../apps/web/src/features/chat/study-rules.ts)
+- 应用服务　[`create`](../packages/application/src/conditional-paper.ts)、[`evaluate`](../packages/application/src/conditional-paper.ts)、[`createOrderStudies`](../packages/application/src/order-study.ts)、[`ibkrOptionResearch`](../packages/application/src/ibkr-option-research.ts)
+- [接口](../apps/api/src/response-contracts.ts)　`POST /api/local-conditions/query`、`POST /api/human/local-conditions`、`POST /api/human/local-conditions/:id/cancel`、`POST /api/human/local-conditions/:id/evaluate`、`POST /api/human/order-studies/query`、`POST /api/human/order-studies/create`、`POST /api/human/order-studies/check`、`POST /api/human/order-studies/cancel`、`POST /api/human/order-drafts/:id/challenge`、`POST /api/tasks/research_market`
 - 原验收条件　支持止盈/止损/条件/OCO和多腿的可表达规则及券商能力校验；不支持时明确阻断，已审批券商条件单后续触发范围在确认卡披露。
 - 关联行为测试
   - [actual Hono conditional workflow preserves OCO mutual exclusion and idempotency without a token, approval or broker action](../apps/api/test/conditional-workspace.test.js)
@@ -962,6 +966,9 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [IBKR: shared format binds user input, HTML, API and deployment to exact DU and observed DUT shapes](../packages/trading/test/ibkr-paper-identity.test.js)
   - [IBKR: study, monitoring, funding, budget and protection keep the same exact PAPER account](../packages/trading/test/ibkr-paper-identity.test.js)
   - [a user-requested buy-side stock rule observation uses the research tool and discloses neither account permissions nor native OCO approval](../packages/trading/test/ibkr-option-research.test.js)
+  - [saved combo studies can request read-only rules per leg through the existing market tool without disclosing the plan or inferring approvals](../packages/trading/test/ibkr-option-research.test.js)
+  - [wrong account, missing scopes and an interrupted multi-leg read cannot reuse partial results](../packages/trading/test/ibkr-option-research.test.js)
+  - [a different conid, multiplier, agency, source instant or side invalidates the entire study read](../packages/trading/test/ibkr-option-research.test.js)
 
 ## F35
 
@@ -1094,6 +1101,8 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [IBKR reconnect: an empty lookup cancels a stale review and blocks duplicate previews until fresh working evidence](../packages/trading/test/order-state.test.js)
   - [IBKR reconnect: missing lists and detail-only results never release a partial fill or confirm cancellation](../packages/trading/test/order-state.test.js)
   - [IBKR reconnect: the inbox separates historical fills from a missing order across all three languages](../apps/web/test/language-orders.test.js)
+  - [the read-only command flags incomplete status, missing time in force and unresolved quantity evidence independently](../packages/trading/test/ibkr-order-readback.test.js)
+  - [order readback refuses contradictory client, quantity and execution aliases](../packages/trading/test/ibkr-order-readback.test.js)
 
 ## F36
 
@@ -1300,6 +1309,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [dictation preserves symbols/numbers, does not duplicate repeated results or send a draft](../apps/web/test/voice-access.test.js)
   - [dictation abort detaches callbacks and ignores already queued results across sessions](../apps/web/test/voice-access.test.js)
   - [a single final utterance completes once even when the browser does not signal end](../apps/web/test/voice-access.test.js)
+  - [a manual stop cannot accept cancelled text, interim text or an explicit permission failure](../apps/web/test/voice-access.test.js)
 
 ## F47
 
@@ -1605,12 +1615,12 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **Arena 策略详情与收益切换**　T
 
-对话 › 策略研究榜单 › 查看同类历史记录、固定记录详情、专用模拟账户复核
+对话 › 策略研究榜单 › 固定记录详情、期间选择、本地模拟和已保存的 IBKR PAPER 成交核对
 
 按同一批档案重算收益、回撤、持仓和成交。独立区分模拟与实际记录，全区间实源核对待验。
 
-- 界面组件　[`StrategyArena`](../apps/web/src/features/chat/StrategyArena.tsx)、[`StrategyFlowDetails`](../apps/web/src/features/chat/StrategyFlowDetails.tsx)、[`StrategyHistory`](../apps/web/src/features/chat/StrategyHistory.tsx)、[`StrategyLocalCapture`](../apps/web/src/features/chat/StrategyLocalCapture.tsx)、[`StrategySettlementDetails`](../apps/web/src/features/chat/StrategyHistory.tsx)
-- 应用服务　[`createStrategyArena`](../packages/application/src/strategy-arena.ts)、[`LocalStrategyHistory`](../packages/application/src/strategy-local-history.ts)
+- 界面组件　[`StrategyArena`](../apps/web/src/features/chat/StrategyArena.tsx)、[`StrategyFlowDetails`](../apps/web/src/features/chat/StrategyFlowDetails.tsx)、[`StrategyHistory`](../apps/web/src/features/chat/StrategyHistory.tsx)、[`StrategyLocalCapture`](../apps/web/src/features/chat/StrategyLocalCapture.tsx)、[`StrategySettlementDetails`](../apps/web/src/features/chat/StrategyHistory.tsx)、[`StrategyPaperComparison`](../apps/web/src/features/chat/StrategyPaperComparison.tsx)
+- 应用服务　[`createStrategyArena`](../packages/application/src/strategy-arena.ts)、[`LocalStrategyHistory`](../packages/application/src/strategy-local-history.ts)、[`compareSavedPaper`](../packages/application/src/strategy-paper-check.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/strategy-research/detail`、`POST /api/strategy-research/history`、`POST /api/strategy-research/local/preview`、`POST /api/strategy-research/local/save`
 - 原验收条件　策略详情可切换30天/创建以来等期间，收益、回撤、持仓、交易共用一致数据；回测、仿真及真实记录分开展示。
 - 关联行为测试
@@ -1621,6 +1631,9 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [Hono fixed history paginates authorized records, keeps period units coherent and rejects mismatched settlement](../apps/api/test/strategy-arena.test.js)
   - [Hono local simulation history verifies the exact account and version before saving and never submits an order](../apps/api/test/strategy-arena.test.js)
   - [fixed record reconciliation renders explicit units, exact money and plain source text in three languages](../apps/web/test/language-strategy-flow.test.js)
+  - [strategy comparison keeps exact share and money precision without a tolerance or sign inference](../packages/trading/test/strategy-paper-check.test.js)
+  - [an option requires the full unambiguous contract, expiry, right, strike and multiplier](../packages/trading/test/strategy-paper-check.test.js)
+  - [PAPER evidence compares saved executions within one interval and selection without writing or polling](../apps/api/test/strategy-arena.test.js)
 
 ## F62
 
@@ -1726,6 +1739,9 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [IBKR-shaped reads require the same gateway, matching paper identity and an independently dated USD valuation](../packages/trading/test/funding-tracking.test.js)
   - [tracking cannot go back to a snapshot older than the last comparable decision](../packages/trading/test/funding-tracking.test.js)
   - [IBKR: study, monitoring, funding, budget and protection keep the same exact PAPER account](../packages/trading/test/ibkr-paper-identity.test.js)
+  - [a cancelled order without fills cannot be treated as settled when linked executions report a fill](../packages/trading/test/execution-linked-fills.test.js)
+  - [contradictory, partial, corrected or misattributed fills keep both exposure and capital under review](../packages/trading/test/execution-linked-fills.test.js)
+  - [a newer cash or funds field cannot conceal a conflicting time, or conflicting working-order aliases](../packages/trading/test/allocation-funding.test.js)
 
 ## F67
 
@@ -1832,3 +1848,6 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [IBKR reconnect: an empty lookup cancels a stale review and blocks duplicate previews until fresh working evidence](../packages/trading/test/order-state.test.js)
   - [IBKR reconnect: missing lists and detail-only results never release a partial fill or confirm cancellation](../packages/trading/test/order-state.test.js)
   - [IBKR reconnect: session switching, multiple originals, wrong local identity and unsafe history are refused without selecting an account](../packages/trading/test/ibkr-order-readback.test.js)
+  - [a cancelled order without fills cannot be treated as settled when linked executions report a fill](../packages/trading/test/execution-linked-fills.test.js)
+  - [contradictory, partial, corrected or misattributed fills keep both exposure and capital under review](../packages/trading/test/execution-linked-fills.test.js)
+  - [a newer cash or funds field cannot conceal a conflicting time, or conflicting working-order aliases](../packages/trading/test/allocation-funding.test.js)

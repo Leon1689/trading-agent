@@ -1,5 +1,7 @@
 # IBKR PAPER 模拟订单工作台
 
+[v235 补充验证](remaining-verification.md)覆盖另一页面切换账户使旧卡立即失效、未终结原单及[成交复查](ibkr-paper-local.md)。此前版本的实测保持原日期。
+
 2026-12-15 · S275 · 设计 v231 · 基于 [v230](https://github.com/Leon1689/trading-agent/commit/9f3b81fe0f0c66afde126eb97c1e90fb6f72a9a4)
 
 本阶段仅开发和核对 IBKR。其他券商的接入与验收条件保留。个人数据、实际订单、账户编号、运行目录、登录链接及密钥均不随项目发布。

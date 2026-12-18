@@ -1,5 +1,11 @@
 # 任务工具与兼容操作目录
 
+## 2026-12-18 · v235 · 研究与回执
+
+- `POST /api/strategy-research/detail` 可附 `paperCheck`，仅含 `accountId` 和 `selectionRevision`。本人须已选择匹配的模拟账户并具有 broker、portfolio、compute 以及固定策略所需权限。响应的同名字段包含快照版本、接收时刻、五类计数及最多 20 个导入记录内的差异。未请求时双方均无此字段。只使用已保存的快照。
+- 本机演练的逐腿查询复用 `POST /api/tasks/research_market` 的 `ibkrOptions` 和 `selection`，不增加模型工具、确认、下单或改单入口。
+- `POST /phone/ask` 在上次状态明确为 FAILED 或 CANCELLED 时要求 `restartAfter` 精确指向该请求。新问题使用不同的请求编号，从空对话开始，消耗剩余配额。成功追问和内部结果查询沿用原协议。
+
 ## 2026-12-17 · v233 · 手机与提醒
 
 桌面人机界面使用 `GET /api/human/mobile`，`POST /api/human/mobile/link` 和 `POST /api/human/mobile/revoke` 管理配对。另有 `GET /api/human/iphone-alerts` 和同一前缀的 `POST` 操作 `invite`、`enroll`、`disconnect`、`preview`、`send`。提醒邀请有效期至多 5 分钟，确认仅限单个通知。研究配对与提醒互不继承。

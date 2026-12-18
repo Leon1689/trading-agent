@@ -1,3 +1,9 @@
+import {
+  indexExecutions,
+  conflictingExecutions,
+  quantityAliasesDisagree,
+  orderIdentityChanged,
+} from './execution-linked-fills.ts';
 import { orderReceiptQuantities } from './order-receipt-quantities.ts';
 import { orderResourceState } from './order-resources.ts';
 import type { OrderRecord } from './order-state.ts';
@@ -47,6 +53,7 @@ export type FundingInputs = {
   }[];
   positions: readonly Doc[];
   orders: readonly Doc[];
+  executions: readonly unknown[];
   completePositions: boolean;
   readTime: string | null;
   draft: OrderRecord | null;
@@ -234,6 +241,8 @@ function compareOrders(
   const expected = new Map(
     (snapshot.mixed?.orders ?? snapshot.openStockOrders?.orders ?? []).map((q) => [q.orderId, q]),
   );
+  const executions = indexExecutions(input.executions);
+  const closed = new Map<string, Doc>();
   const actual = new Map<string, { remaining: number; row: Doc }>();
   const seen = new Set<string>();
   if (orders.length > 500) issues.add('OPEN_ORDERS');
@@ -248,6 +257,8 @@ function compareOrders(
       key.length > 160 ||
       key !== key.trim() ||
       seen.has(key) ||
+      (row.order_id != null && text(row.order_id) !== key) ||
+      quantityAliasesDisagree(row) ||
       remaining === null ||
       total === null ||
       filled === null ||
@@ -264,8 +275,10 @@ function compareOrders(
       remaining === 0 &&
       ['Filled', 'Cancelled', 'Canceled', 'Expired', 'Rejected'].includes(status) &&
       (status !== 'Filled' || filled === total)
-    )
+    ) {
+      closed.set(key, row);
       continue;
+    }
     if (
       !['Submitted', 'PreSubmitted', 'PendingSubmit', 'PartiallyFilled'].includes(status) ||
       remaining === 0 ||
@@ -325,7 +338,28 @@ function compareOrders(
       continue;
     }
     brokerIds.add(id);
+    const current = closed.get(id) ?? actual.get(id)?.row;
+    if (
+      conflictingExecutions(executions, order, Date.parse(input.readTime ?? '')) ||
+      (current && orderIdentityChanged(current, order))
+    ) {
+      unresolved++;
+      continue;
+    }
     if (verdict.terminal) {
+      // A zero-fill cancellation is not consistent with a visible live order or a later fill.
+      if (
+        actual.has(id) ||
+        (current &&
+          (current.status !== order.receipt?.status ||
+            whole(current.filledQuantity ?? current.filled) === null ||
+            whole(current.filledQuantity ?? current.filled) !==
+              whole(order.receipt?.filledQuantity) ||
+            whole(current.totalSize ?? current.quantity) !== order.fields.quantity))
+      ) {
+        unresolved++;
+        continue;
+      }
       if (!verdict.releasesAllocation && !before) unresolved++;
       continue;
     }

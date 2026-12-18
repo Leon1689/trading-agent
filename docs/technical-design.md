@@ -1,5 +1,11 @@
 # trading agent technical design
 
+## v235 · Evidence and invalidation
+
+A bound strategy detail request checks the account and selection revision before and after the read. Its application service receives only the saved-list and saved-by-ID methods. The domain compares unique observations using exact decimal units and never guesses an option series from the underlying. The shared protection check indexes recent executions by broker and client references, rejects conflicting aliases and checks funds timestamps before considering any earlier action accounted for.
+
+Account change broadcasts carry one invalidation marker. Queries against the server resolve concurrent responses. A failed phone turn requires a new user question and its exact prior terminal request ID. Starting a new chat consumes the same grant and carries no prior content. A lost start acknowledgement cannot trigger a second launch. [Protocol changes](api-catalog.md) and [tests](validation/remaining-verification.md).
+
 ## Mobile contracts and user actions
 
 Design v233 covers 117 requirements. The [Hub](local-hub.md) selects one profile and checks its environment without copying credentials. The desktop listener owns pairing, grants, revisions and revocation. The phone listener has six narrowly typed POST operations, a separate session and an exact static file list. The application binds research and costs to the current selection and aborts work on revocation. Client-generated request identifiers are scoped to that grant. The phone reads the latest known turn without issuing a second model request. A cost view discards stale or cross-symbol data and rechecks the authorized journal every five seconds.

@@ -17,7 +17,7 @@ const invalid: OrderReceiptQuantities = Object.freeze({
   terminal: false,
   releasesAllocation: false,
 });
-function quantity(value: string | number | null | undefined): bigint | null {
+export function quantity(value: string | number | null | undefined): bigint | null {
   if (value === null || value === undefined) return null;
   const text = String(value);
   if (!/^\d{1,16}(?:\.\d{1,6})?$/.test(text)) throw new Error('Invalid observed quantity');

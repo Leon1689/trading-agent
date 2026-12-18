@@ -1,3 +1,5 @@
+import { studyRules } from '../../../apps/web/src/features/chat/study-rules.ts';
+import { leg, option, study, combo, oco } from './order-study-fixture.js';
 import { observeIbkrOrderTypes } from '../../infrastructure/src/ibkr-rule-observation.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -376,4 +378,182 @@ test('a sell-side option rule lookup binds one OCC contract and refuses unknown 
   assert.equal(result.details.submitted, false);
   assert.ok(f.calls.includes('contract/17/info-and-rules'));
   assert.equal(f.calls.at(-1), 'accounts');
+});
+
+const plannedStock = { ...leg, symbol: 'AAPL', side: 'SELL', ratio: 1 };
+const plannedCall = {
+  ...option,
+  symbol: 'AAPL',
+  strike: '200.00',
+  conid: 17,
+  expiration: year + '-01-15',
+};
+const plannedCombo = study({ ...combo, legs: [plannedStock, plannedCall] }).spec;
+const confirmedScopes = ['trade', 'portfolio', 'broker', 'market', 'compute'];
+const selected = { accountId: 'DU1', revision: 4 };
+function lookup() {
+  const requests = [];
+  const client = {
+    async write(url, body, schema, method, signal) {
+      assert.equal(url, '/api/tasks/research_market');
+      assert.equal(method, 'POST');
+      assert.deepEqual(body.selection, selected);
+      assert.deepEqual([...body.allowedScopes].sort(), ['broker', 'compute', 'market']);
+      assert.equal(signal.aborted, false);
+      assert.deepEqual(Object.keys(body.input).sort(), ['ibkrOptions', 'question']);
+      assert.doesNotMatch(
+        JSON.stringify(body.input),
+        /trigger|netSide|positionEffect|accountId|quantity|"ratio"|fees|Local scenario|DU1/,
+      );
+      const query = body.input.ibkrOptions;
+      const isOption = Boolean(query.month);
+      const rule = isOption
+        ? {
+            ...ruleWire,
+            con_id: 17,
+            instrument_type: 'OPT',
+            local_symbol: 'AAPL  ' + String(year).slice(-2) + '0115C00200000',
+            multiplier: '100',
+          }
+        : ruleWire;
+      const f = setup({ rules: rule, buy: isOption });
+      requests.push(query);
+      const result = await f.call(options, id, query);
+      assert.ok(f.calls.includes('contract/' + rule.con_id + '/info-and-rules'));
+      assert.equal(f.calls.at(-1), 'accounts');
+      return schema.parse(result.details);
+    },
+  };
+  return { client, requests };
+}
+test('saved combo studies can request read-only rules per leg through the existing market tool without disclosing the plan or inferring approvals', async () => {
+  const { client, requests } = lookup();
+  const progress = [];
+  const result = await studyRules(
+    client,
+    plannedCombo,
+    selected,
+    confirmedScopes,
+    new AbortController().signal,
+    (i, n) => progress.push([i, n]),
+  );
+  assert.deepEqual(progress, [
+    [1, 2],
+    [2, 2],
+  ]);
+  assert.deepEqual(requests, [
+    { symbol: 'AAPL', limit: 1, rulesSide: 'SELL' },
+    {
+      symbol: 'AAPL',
+      month,
+      strike: '200.00',
+      right: 'CALL',
+      expiration: year + '-01-15',
+      limit: 1,
+      rulesSide: 'BUY',
+    },
+  ]);
+  assert.deepEqual(
+    result.map((x) => x.observation.conid),
+    ['10', '17'],
+  );
+  for (const { observation: o } of result) {
+    assert.equal(
+      o.approvalAvailable || o.orderSubmitted || o.multiLegVerified || o.ocoVerified,
+      false,
+    );
+  }
+  assert.doesNotMatch(JSON.stringify(result), /DU1|canTradeAcctIds|netLimit|accountName|trigger/);
+  const single = study({ ...oco, leg: plannedStock }).spec;
+  const rules = await studyRules(
+    client,
+    single,
+    selected,
+    confirmedScopes,
+    new AbortController().signal,
+    () => {},
+  );
+  assert.equal(rules.length, 1);
+  assert.equal(rules[0].observation.ocoVerified, false);
+});
+test('wrong account, missing scopes and an interrupted multi-leg read cannot reuse partial results', async () => {
+  const { client, requests } = lookup();
+  const call = (binding, scopes, signal = new AbortController().signal, c = client) =>
+    studyRules(c, plannedCombo, binding, scopes, signal, () => {});
+  for (const removed of confirmedScopes)
+    await assert.rejects(
+      call(
+        selected,
+        confirmedScopes.filter((x) => x !== removed),
+      ),
+    );
+  await assert.rejects(call({ ...selected, accountId: 'DU2' }, confirmedScopes));
+  await assert.rejects(call({ ...selected, revision: 0 }, confirmedScopes));
+  await assert.rejects(call(selected, confirmedScopes, AbortSignal.abort()), {
+    name: 'AbortError',
+  });
+  assert.equal(requests.length, 0);
+  const controller = new AbortController();
+  await assert.rejects(
+    call(selected, confirmedScopes, controller.signal, {
+      write: async (...args) => {
+        const result = await client.write(...args);
+        controller.abort();
+        return result;
+      },
+    }),
+    { name: 'AbortError' },
+  );
+  assert.equal(requests.length, 1);
+});
+test('a different conid, multiplier, agency, source instant or side invalidates the entire study read', async () => {
+  const { client } = lookup();
+  const cached = new Map();
+  for (const mutate of [
+    (r) => {
+      r.data.ibkrOptions.rules.conid = '23';
+    },
+    (r) => {
+      r.data.ibkrOptions.contracts[0].multiplier = '10';
+    },
+    (r) => {
+      r.data.ibkrOptions.rules.side = 'SELL';
+    },
+    (r) => {
+      r.sources = [];
+    },
+    (r) => {
+      r.sources.find((s) => s.label === 'IBKR.PAPER.contractRules').asOf = null;
+    },
+    (r) => {
+      r.data.ibkrOptions.rules.approvalAvailable = true;
+    },
+    (r) => {
+      r.status = 'BLOCKED';
+    },
+    (r) => {
+      r.effects = ['SAVED_DRAFT'];
+    },
+  ]) {
+    const altered = {
+      async write(...args) {
+        const key = args[1].input.ibkrOptions.rulesSide;
+        if (!cached.has(key)) cached.set(key, await client.write(...args));
+        const result = structuredClone(cached.get(key));
+        if (key === 'BUY') mutate(result);
+        return result;
+      },
+    };
+    await assert.rejects(
+      studyRules(
+        altered,
+        plannedCombo,
+        selected,
+        confirmedScopes,
+        new AbortController().signal,
+        () => {},
+      ),
+      /未核实/,
+    );
+  }
 });

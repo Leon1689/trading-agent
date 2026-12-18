@@ -1,5 +1,66 @@
 /** Reviewed UI copy. Dynamic account, numeric, document and model content stays unchanged. */
 export const messages = {
+  '下一问将开启新对话，不带入上一轮内容。': {
+    en: 'Your next question starts a new chat with no previous context.',
+    'zh-TW': '下一問將開啟新對話，不帶入上一輪內容。',
+  },
+  '有合约、方向或来源未核实，本次不展示任何一腿的结果。': {
+    en: 'A contract, side or source could not be verified. No leg results are shown.',
+    'zh-TW': '有合約、方向或來源未核實，本次不展示任何一腿的結果。',
+  },
+  逐腿查询: { en: 'Leg rules', 'zh-TW': '逐腿查詢' },
+  正在核对合约: { en: 'Checking contracts', 'zh-TW': '正在核對合約' },
+  停止查询: { en: 'Stop lookup', 'zh-TW': '停止查詢' },
+  '只读查询各腿的 IBKR 规则': {
+    en: 'Read IBKR rules for each leg',
+    'zh-TW': '唯讀查詢各腿的 IBKR 規則',
+  },
+  未见计划有效期: { en: 'Planned time in force not listed', 'zh-TW': '未見計畫有效期' },
+  '单腿记录不证明条件触发、OCO 或组合兼容。未拆单，未授权交易。': {
+    en: 'The leg reports do not verify native conditions, OCO or combination support. No splitting or trading is authorized.',
+    'zh-TW': '單腿記錄不證明條件觸發、OCO 或組合相容。未拆單，未授權交易。',
+  },
+  '请重新复制电脑配对码。': {
+    en: 'Copy the pairing code from your computer again.',
+    'zh-TW': '請重新複製電腦配對碼。',
+  },
+  快照未见: { en: 'Absent from snapshot', 'zh-TW': '快照未見' },
+  编号冲突: { en: 'Ambiguous ID', 'zh-TW': '編號衝突' },
+  证据不足: { en: 'Insufficient evidence', 'zh-TW': '證據不足' },
+  标的或合约不同: { en: 'Instrument mismatch', 'zh-TW': '標的或合約不同' },
+  方向不同: { en: 'Side mismatch', 'zh-TW': '方向不同' },
+  'UTC 日期不同': { en: 'UTC date mismatch', 'zh-TW': 'UTC 日期不同' },
+  成交数量不同: { en: 'Quantity mismatch', 'zh-TW': '成交數量不同' },
+  币种不同: { en: 'Currency mismatch', 'zh-TW': '幣別不同' },
+  成交价不同: { en: 'Price mismatch', 'zh-TW': '成交價不同' },
+  手续费不同: { en: 'Commission mismatch', 'zh-TW': '手續費不同' },
+  '选中对应的 PAPER 账户并允许只读账户、私人研究和计算后，可核对成交。': {
+    en: 'Select the corresponding PAPER account and allow read-only account data, private research and calculations to compare trades.',
+    'zh-TW': '選取對應的 PAPER 帳戶並允許唯讀帳戶、私人研究和計算後，可核對成交。',
+  },
+  '核对结果已失效，请重新打开记录。': {
+    en: 'The comparison is out of date. Reopen the record.',
+    'zh-TW': '核對結果已失效，請重新開啟記錄。',
+  },
+  成交核对: { en: 'Execution comparison', 'zh-TW': '成交核對' },
+  '正在核对成交…': { en: 'Comparing trades…', 'zh-TW': '正在核對成交…' },
+  '核对已保存的 IBKR PAPER 成交': {
+    en: 'Compare saved IBKR PAPER trades',
+    'zh-TW': '核對已儲存的 IBKR PAPER 成交',
+  },
+  '已核对一致 {matched} / {total} 笔': {
+    en: '{matched} / {total} trades match',
+    'zh-TW': '已核對一致 {matched} / {total} 筆',
+  },
+  字段不同: { en: 'Field mismatch', 'zh-TW': '欄位不同' },
+  '只比对近期成交，不证明完整历史或策略归属。收益不变。': {
+    en: 'Recent executions only. History and strategy attribution remain unverified. Returns are unchanged.',
+    'zh-TW': '只比對近期成交，不證明完整歷史或策略歸屬。收益不變。',
+  },
+  '查看差异（最多 20 笔）': {
+    en: 'Show differences (up to 20 trades)',
+    'zh-TW': '檢視差異（最多 20 筆）',
+  },
   账本持股成本: { en: 'Ledger costs', 'zh-TW': '帳本持股成本' },
   示例对话: { en: 'Sample chat', 'zh-TW': '範例對話' },
   退出示例: { en: 'Exit sample', 'zh-TW': '退出範例' },

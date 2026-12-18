@@ -1,3 +1,5 @@
+import { compareSavedPaper } from './strategy-paper-check.ts';
+import type { SavedPaperContext } from './strategy-paper-check.ts';
 import { settlementIssue } from '../../domain/src/strategy-settlement.ts';
 import { adjustedStrategyPerformance } from '../../domain/src/strategy-flow-adjustment.ts';
 import {
@@ -20,7 +22,7 @@ import type { ArenaRun, ArenaRow } from '../../contracts/src/strategy-arena.ts';
 import { arenaPerformance } from '../../domain/src/strategy-arena.ts';
 import { sourceTime } from '../../domain/src/value-account.ts';
 import { TradingError } from '../../domain/src/trading-error.ts';
-export interface ArenaContext {
+export interface ArenaContext extends SavedPaperContext {
   authority: string;
   signal?: AbortSignal;
 }
@@ -229,6 +231,11 @@ export function createStrategyArena(
     },
     detail(raw: unknown, context: ArenaContext) {
       const input = ArenaDetailSchema.parse(raw);
+      if (
+        input.paperCheck &&
+        !(['broker', 'compute', 'portfolio'] as const).every((s) => input.allowedScopes.includes(s))
+      )
+        throw new TradingError('SCOPE_DENIED', '请先允许只读账户、私人研究和计算。', 403);
       access(input.allowedScopes, context);
       const run = visible(input.allowedScopes).find(
         (r) => r.strategyId === input.strategyId && r.runId === input.runId,
@@ -269,7 +276,7 @@ export function createStrategyArena(
         for (const t of trades) observedSymbols.add(t.symbol);
       }
       context.signal?.throwIfAborted();
-      return ArenaDetailResultSchema.parse({
+      const detail = ArenaDetailResultSchema.parse({
         range: input.range ?? availableRange,
         availableRange,
         strategyCreatedAt,
@@ -307,6 +314,17 @@ export function createStrategyArena(
             }
           : {}),
       });
+      if (!input.paperCheck) return detail;
+      return {
+        ...detail,
+        paperCheck: compareSavedPaper(
+          detail,
+          input.paperCheck,
+          input.allowedScopes,
+          context,
+          repo.now(),
+        ),
+      };
     },
     follow(raw: unknown, context: ArenaContext) {
       const input = ArenaFollowSchema.parse(raw);

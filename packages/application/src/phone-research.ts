@@ -54,6 +54,7 @@ interface Current {
   cursor: number;
   tools: Map<string, PhoneTurn['tools'][number]>;
   completedRevision?: number;
+  restartAfter?: string;
 }
 function project(turn: Current, event: ChatStreamEvent): void {
   if (
@@ -138,6 +139,7 @@ export class PhoneResearch {
   private active: Current | null = null;
   private readonly seen = new Set<string>();
   private busy = false;
+  private startUnconfirmed = false;
   private pending: Promise<PhoneTurn> | null = null;
   private allowance: number;
   constructor(ports: PhoneResearchPorts, limit: number) {
@@ -157,13 +159,25 @@ export class PhoneResearch {
   ): Promise<PhoneTurn> {
     context.signal.throwIfAborted();
     if (this.busy) throw new TradingError('MOBILE_BUSY', '请稍后查询本轮结果。', 409);
+    if (this.startUnconfirmed) fail('MOBILE_TURN_UNKNOWN');
     if (this.active?.view.requestId === input.requestId) {
-      if (this.active.view.question !== input.message) fail('MOBILE_CONFLICT');
+      if (
+        this.active.view.question !== input.message ||
+        this.active.restartAfter !== input.restartAfter
+      )
+        fail('MOBILE_CONFLICT');
       return this.read(input.requestId, context);
     }
     if (this.seen.has(input.requestId) || this.allowance < 1 || this.pending)
       fail('MOBILE_CONFLICT');
-    if (this.active && this.active.view.state !== 'COMPLETED') fail('MOBILE_NOT_COMPLETE');
+    // A failed or cancelled turn can alter the chat revision. A new user question
+    // must refer to that terminal request. Do not reuse its context or quota.
+    const previous = this.active?.view;
+    if (previous?.state === 'FAILED' || previous?.state === 'CANCELLED') {
+      if (input.restartAfter !== previous.requestId) fail('MOBILE_NOT_COMPLETE');
+      this.chat = null;
+    } else if (input.restartAfter !== undefined || (previous && previous.state !== 'COMPLETED'))
+      fail('MOBILE_NOT_COMPLETE');
     this.busy = true;
     this.seen.add(input.requestId);
     this.allowance--;
@@ -172,7 +186,12 @@ export class PhoneResearch {
         const chat = ChatSchema.parse(
           await this.ports.create({ title: '手机研究 · Mobile' }, context),
         );
-        if (chat.messages.length || (chat.boundAccountId ?? null) !== selection.accountId)
+        if (
+          chat.messages.length ||
+          chat.status !== 'IDLE' ||
+          chat.id === this.active?.chatId ||
+          (chat.boundAccountId ?? null) !== selection.accountId
+        )
           fail('MOBILE_CHAT_SCOPE');
         this.chat = { id: chat.id, revision: chat.revision };
       }
@@ -185,6 +204,8 @@ export class PhoneResearch {
         attachments: [],
         requestId: input.requestId,
       });
+      // A missing acknowledgement cannot authorize a second start on this grant.
+      this.startUnconfirmed = true;
       const next = ChatJobMetadataSchema.parse(
         await this.ports.start(this.chat.id, command, context),
       );
@@ -200,7 +221,15 @@ export class PhoneResearch {
         warnings: [],
         sources: [],
       };
-      this.active = { chatId: this.chat.id, id: next.turnId, cursor: 0, view, tools: new Map() };
+      this.active = {
+        chatId: this.chat.id,
+        id: next.turnId,
+        cursor: 0,
+        view,
+        tools: new Map(),
+        restartAfter: input.restartAfter,
+      };
+      this.startUnconfirmed = false;
       context.signal.throwIfAborted();
       return PhoneTurnSchema.parse(view);
     } finally {
@@ -238,6 +267,11 @@ export class PhoneResearch {
     if (next.view.state === 'COMPLETED') {
       if (!next.completedRevision || !this.chat) return fail('MOBILE_COMPLETION');
       this.chat.revision = next.completedRevision;
+    }
+    if (next.view.state === 'FAILED' || next.view.state === 'CANCELLED') {
+      next.view.tools = next.view.tools.map((item) =>
+        item.state === 'STARTED' ? { ...item, state: 'FAILED' } : item,
+      );
     }
     const output = PhoneTurnSchema.parse(next.view);
     this.active = next;

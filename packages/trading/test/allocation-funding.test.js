@@ -303,3 +303,31 @@ test('funding checks the age of every position again after a review and before u
   await assert.rejects(f.confirm(card), { code: 'ALLOCATION_REVIEW_REQUIRED' });
   assert.equal(f.calls.submit, 0);
 });
+
+test('a newer cash or funds field cannot conceal a conflicting time, or conflicting working-order aliases', async (t) => {
+  const f = setup(t);
+  await f.prepare();
+  let n = 0;
+  for (const [patch, reason] of [
+    [(x) => (x.cash[0].cashAsOf = '2025-01-01T00:00:00Z'), 'TIME'],
+    [(x) => (x.summary.availablefunds.valuedAt = '2025-01-01T00:00:00Z'), 'TIME'],
+    [
+      (x) => (x.fundTimes = { availablefunds: new Date(Date.parse(instant) - 1000).toISOString() }),
+      'TIME',
+    ],
+    [(x) => (x.orders[0].quantity = '400'), 'OPEN_ORDERS'],
+    [(x) => (x.orders[0].order_id = 'another'), 'OPEN_ORDERS'],
+    [(x) => (x.orders[1].remaining = '0'), 'OPEN_ORDERS'],
+    [(x) => (x.orders[2].filled = '1'), 'OPEN_ORDERS'],
+  ]) {
+    const s = fundingSnapshot();
+    patch(s.data);
+    f.save(s, 'aliases-' + ++n);
+    const result = f.inspect();
+    assert.equal(result.status, 'BLOCKED', String(patch));
+    assert.ok(result.issues.includes(reason));
+    assert.throws(() => f.bind(result), { code: 'ALLOCATION_REVIEW_REQUIRED' });
+  }
+  assert.equal(f.store.list('strategyAllocationReview').length, 0);
+  assert.equal(f.calls.submit, 0);
+});
