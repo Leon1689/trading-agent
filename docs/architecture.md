@@ -1,5 +1,9 @@
 # trading agent architecture
 
+## v239 · iPhone alerts
+
+The optional private listener receives a narrow alert exchange with just two operations. The first resolves a desktop invitation on the authenticated private origin. The second accepts one sealed subscription from the same temporary connection. The desktop retains the original five-minute lease, owns enrollment and checks every send separately. The static public client has no relay. QR and user-initiated transfer work locally. See [device evidence](validation/iphone-pairing.md).
+
 ## v235 · User-triggered comparisons
 
 [Strategy comparisons](strategy-records.md) read scoped local snapshots through a narrow application port. Conditional and combination studies look up one instrument and side at a time through the existing market task. The study repository has no broker write port. A mismatch discards the group. Both paths retain independent execution approval. Desktop, public mobile and private mobile keep distinct authority boundaries. See [verification limits](validation/remaining-verification.md).

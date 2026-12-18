@@ -1,5 +1,6 @@
 import type { Hono, Context } from 'hono';
 import {
+  type ApplePairing,
   AppleSendSchema,
   EnrollPhoneSchema,
 } from '../../../../packages/contracts/src/phone-push.ts';
@@ -28,15 +29,19 @@ export function registerPhoneAlerts(
   app: Hono<ApiEnv>,
   api: PhoneAlertPort | undefined,
   bytes: number,
+  direct = false,
 ): void {
+  function display(view: ApplePairing): ApplePairing {
+    return direct && view.state === 'WAITING' ? { ...view, direct: true } : view;
+  }
   const port = (): PhoneAlertPort => {
     if (!api) throw new ApiFailure('PUSH_UNAVAILABLE', '本次未启用手机提醒。', 409);
     return api;
   };
-  app.get('/api/human/iphone-alerts', (c) => success(c, port().state(c.get('human'))));
+  app.get('/api/human/iphone-alerts', (c) => success(c, display(port().state(c.get('human')))));
   app.post('/api/human/iphone-alerts/invite', async (c) => {
     await readJson(c, EmptyBodySchema, bytes);
-    return success(c, port().invite(owner(c)));
+    return success(c, display(port().invite(owner(c))));
   });
   app.post('/api/human/iphone-alerts/enroll', async (c) => {
     const input = await readJson(c, EnrollPhoneSchema, Math.min(8192, bytes));

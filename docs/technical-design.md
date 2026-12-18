@@ -1,5 +1,11 @@
 # trading agent technical design
 
+## v239 · Short references for encrypted pairing
+
+The [desktop and phone](validation/iphone-pairing.md) calculate a 12-digit reference over the complete invitation or ciphertext using the same domain-separated SHA-256 input. The first six digest bytes map to separate decimal ranges for the two directions. These numbers identify pending packets. They never replace the ECDH exchange, HKDF, authenticated encryption or manual review.
+
+The private listener checks the configured origin and identity. A separate random 256-bit HttpOnly, Secure, SameSite=Strict cookie binds the second handoff to the first. Lookup admits at most 12 attempts in a minute. A consumed invitation cannot be claimed again. Three wrong receipt attempts invalidate it. The process drops temporary state on cancellation, expiry or a session change. The public client has no network path for pairing. Its camera starts after a click and the [QR library](https://github.com/paulmillr/qr) decodes frames locally. Builders carry its MIT notice.
+
 ## v235 · Evidence and invalidation
 
 A bound strategy detail request checks the account and selection revision before and after the read. Its application service receives only the saved-list and saved-by-ID methods. The domain compares unique observations using exact decimal units and never guesses an option series from the underlying. The shared protection check indexes recent executions by broker and client references, rejects conflicting aliases and checks funds timestamps before considering any earlier action accounted for.

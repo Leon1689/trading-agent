@@ -3,6 +3,7 @@ import { generateRequestDetails, generateVAPIDKeys } from 'web-push';
 import {
   ApplePairingSchema,
   EnrollPhoneSchema,
+  EncryptedReplySchema,
   PhoneSubscriptionSchema,
   appleAlert,
   type ApplePairing,
@@ -22,7 +23,9 @@ interface Session {
   cancel: AbortController;
   release(): void;
 }
-type Pending = Session & { state: 'WAITING'; receiver: ECDH; invite: string; vapid: Vapid };
+import { alertCode, createAlertExchange, mistake, type PendingTransfer } from './phone-exchange.ts';
+type Pending = Session &
+  PendingTransfer & { state: 'WAITING'; receiver: ECDH; invite: string; vapid: Vapid };
 type Active = Session & { state: 'PAIRED'; service: NotificationPushService };
 type Link = Pending | Active;
 import type { AppleOwner, PhoneAlertPort } from '../../application/src/phone-alerts.ts';
@@ -40,9 +43,9 @@ function fromPart(value: string, size?: number): Buffer {
     stop();
   return bytes;
 }
-function decode(p: Pending, input: unknown): PhoneSubscription {
+function decode(p: Pending, input: string): PhoneSubscription {
   try {
-    const { reply } = EnrollPhoneSchema.parse(input);
+    const { reply } = EncryptedReplySchema.parse({ reply: input });
     const [, salt, point, nonce, body] = reply.split('.');
     if (salt !== p.invite.split('.')[1] || !point || !salt || !nonce || !body) stop();
     const publicKey = fromPart(point, 65);
@@ -154,6 +157,12 @@ export function createApplePush(
     return active.service;
   }
   return {
+    exchange: createAlertExchange(
+      now,
+      () => Array.from(sessions.values()).filter((s): s is Pending => s.state === 'WAITING'),
+      decode,
+      stop,
+    ),
     state,
     invite(owner) {
       const previous = live(owner);
@@ -180,7 +189,21 @@ export function createApplePush(
     enroll(input, owner) {
       const p = live(owner);
       if (p?.state !== 'WAITING') stop();
-      const sub = decode(p, input);
+      const data = EnrollPhoneSchema.safeParse(input);
+      if (!data.success) stop();
+      let packet: string;
+      if ('code' in data.data) {
+        if (!p.connection || !p.receipt) stop();
+        if (alertCode(p.receipt) !== data.data.code) {
+          mistake(p);
+          stop();
+        }
+        packet = p.receipt;
+      } else {
+        if (p.connection) stop();
+        packet = data.data.reply;
+      }
+      const sub = decode(p, packet);
       const vapid = p.vapid;
       p.release();
       const active = lease(owner, now() + 8 * 3600000);

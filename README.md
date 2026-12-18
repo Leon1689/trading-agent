@@ -10,6 +10,8 @@
 
 [公开手机版](https://leon1689.github.io/trading-agent/) 提供输入、朗读和提醒配对。点「示例对话」可查看固定的期权成本试算。点击输入框旁的麦克风，说完自动填字。连接自己电脑上的 DeepSeek、研究工具和持股成本，请另用[私人手机入口](docs/private-mobile.md)。手机不能确认交易。
 
+**2026-12-18 · 设计 v239**。[手机提醒配对](docs/validation/iphone-pairing.md)的电脑码和手机回执码各 12 位。私人版可直接输入，公开版扫码或复制配对数据。收件箱的「在 iPhone 上打开」可找回安装入口。
+
 **2026-12-18 · 设计 v238**。[原单历史核对](docs/validation/ibkr-history.md)区分服务错误、缺少明细和空记录。失败时显示下次可手动复查的时间。
 
 **2026-12-18 · 设计 v237**。在[条件与多腿演练](docs/validation/conditional-capability-and-leg-review.md)中分开核对触发参考和交易合约，显示互斥和整体成交的具体限制。

@@ -1,5 +1,11 @@
 # 任务工具与兼容操作目录
 
+## 2026-12-18 · v239 · [双向短码](validation/iphone-pairing.md)
+
+启用私人手机服务时，`POST /phone/alerts/invite` 接收 12 位电脑码，返回本次邀请与到期时间，设置独立的临时 HttpOnly Cookie。`POST /phone/alerts/receipt` 仅接收同一临时连接的加密回执，经校验返回 12 位手机码与期限，随即清除临时 Cookie。它们不提供绑定、推送、账户或订单操作。浏览器的研究会话和通知交接使用不同 Cookie。
+
+桌面 `POST /api/human/iphone-alerts/enroll` 要求本人核对。私网模式使用已暂存回执对应的 `code`，本地传输模式使用 `reply`。两个字段只能选一个，确认字段仍为必填。配对与单条发送的审核各自独立。
+
 ## 2026-12-18 · v235 · 研究与回执
 
 - `POST /api/strategy-research/detail` 可附 `paperCheck`，仅含 `accountId` 和 `selectionRevision`。本人须已选择匹配的模拟账户并具有 broker、portfolio、compute 以及固定策略所需权限。响应的同名字段包含快照版本、接收时刻、五类计数及最多 20 个导入记录内的差异。未请求时双方均无此字段。只使用已保存的快照。

@@ -11,6 +11,11 @@ import { LanguageProvider, useI18n } from '../shared/i18n.tsx';
 import { PhoneBar, useShell } from './shell.tsx';
 import { PhoneChat, type ConversationMemory, type ConversationProps } from './PhoneChat.tsx';
 import { PhoneCosts } from './PhoneCosts.tsx';
+import {
+  ClaimedInviteSchema,
+  ReceivedCodeSchema,
+} from '../../../../packages/contracts/src/phone-push.ts';
+import type { AlertHandoff } from './MobilePush.tsx';
 import { phonePost } from './client.ts';
 import '../shared/taste.css';
 import './mobile.css';
@@ -19,6 +24,11 @@ import { AgentMark } from '../shared/AgentMark.tsx';
 import '../features/positions/stock-cost.css';
 import './private.css';
 
+const alertHandoff: AlertHandoff = {
+  claim: (code, signal) => phonePost('/phone/alerts/invite', { code }, ClaimedInviteSchema, signal),
+  deposit: (reply, signal) =>
+    phonePost('/phone/alerts/receipt', { reply }, ReceivedCodeSchema, signal),
+};
 function Linked({
   amounts,
   access,
@@ -209,7 +219,13 @@ function Home({ lang, change }: { lang: Language; change: (value: Language) => v
   }, [refresh]);
   return (
     <>
-      <PhoneBar lang={lang} change={change} shell={shell} onOverlay={setOverlay}>
+      <PhoneBar
+        exchange={alertHandoff}
+        lang={lang}
+        change={change}
+        shell={shell}
+        onOverlay={setOverlay}
+      >
         {session?.state === 'LINKED' && (
           <>
             <p>

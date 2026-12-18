@@ -659,3 +659,74 @@ test('a lost start acknowledgement never permits the phone to replay a question 
   assert.equal(app.status('phone').remaining, 1);
   assert.equal(starts, 1);
 });
+
+test('private receipt transport is opt-in and never confers mobile research, trading or send permissions', async (t) => {
+  const { app } = sampleService();
+  t.after(() => app.close());
+  const invite = 'ta1.' + 'A'.repeat(22) + '.' + 'B'.repeat(87) + '.' + 'C'.repeat(87);
+  const reply =
+    'ta2.' + 'A'.repeat(22) + '.' + 'D'.repeat(87) + '.' + 'E'.repeat(16) + '.' + 'F'.repeat(180);
+  const code = '001122334455';
+  const receipt = '887766554433';
+  const expiresAt = new Date(Date.now() + 300000).toISOString();
+  const begin = '/phone/alerts/invite';
+  const submit = '/phone/alerts/receipt';
+  let peerId;
+  let claims = 0;
+  let replies = 0;
+  const transfer = {
+    claim(value, peer) {
+      assert.equal(value, code);
+      assert.match(peer, /^[a-f0-9]{64}$/);
+      peerId = peer;
+      claims++;
+      return { invite, expiresAt };
+    },
+    deposit(value, peer) {
+      assert.equal(peer, peerId);
+      assert.equal(value, reply);
+      replies++;
+      return { code: receipt, expiresAt };
+    },
+  };
+  const offline = harness(createPhoneApp(settings, app, transportAssets));
+  await offline(begin, { code }, {}, 404);
+  const api = createPhoneApp(settings, app, transportAssets, transfer);
+  const owner = harness(api);
+  for (const header of [
+    { origin: 'https://elsewhere.invalid' },
+    { 'tailscale-user-login': 'other' },
+    { 'x-trading-mobile': '' },
+    { 'sec-fetch-site': 'cross-site' },
+  ]) {
+    await owner(begin, { code }, header, 403);
+    await owner(submit, { reply }, header, 403);
+  }
+  for (const data of [
+    { code: receipt },
+    { code: '000000' },
+    { code: 1234 },
+    { code, actor: 'human' },
+    { code, reply },
+  ])
+    await owner(begin, data, {}, 400);
+  assert.equal(claims, 0);
+  assert.deepEqual(await owner(begin, { code }), { invite, expiresAt });
+  assert.equal(claims, 1);
+  await harness(api)(submit, { reply }, {}, 403);
+  await owner(submit, { reply, consent: 'MY_PERSONAL_IPHONE' }, {}, 400);
+  await owner(submit, { reply: 'https://example.invalid' }, {}, 400);
+  assert.equal(replies, 0);
+  assert.deepEqual(await owner(submit, { reply }), { code: receipt, expiresAt });
+  assert.equal(replies, 1);
+  await owner(submit, { reply }, {}, 403);
+  assert.equal((await owner('/phone/state')).state, 'UNPAIRED');
+  await owner('/phone/ask', message, {}, 403);
+  for (const path of [
+    '/phone/alerts/enroll',
+    '/phone/alerts/send',
+    '/api/human/iphone-alerts/enroll',
+    '/phone/orders',
+  ])
+    await owner(path, { code: receipt }, {}, 404);
+});

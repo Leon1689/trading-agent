@@ -81,7 +81,12 @@ export function createTradingApi(options: {
   });
   if (ports.wheelRolls) registerWheelRollRoutes(app, ports.wheelRolls, sessions.requestBytes);
   sessions.registerSession(app);
-  registerPhoneAlerts(app, ports.phoneAlerts, sessions.requestBytes);
+  registerPhoneAlerts(
+    app,
+    ports.phoneAlerts,
+    sessions.requestBytes,
+    Boolean(ports.phone && ports.phoneAlerts?.exchange),
+  );
   registerPhoneLink(app, ports.phone, sessions.requestBytes);
   app.get('/api/bootstrap', async (context) =>
     success(context, await ports.bootstrap(context.get('human'))),

@@ -1,3 +1,4 @@
+import { shortCode } from '../apps/web/src/shared/phone-code.ts';
 import test from 'node:test';
 import { startAlertDemo } from './phone-alert-demo.mjs';
 import { createECDH, randomBytes } from 'node:crypto';
@@ -7,7 +8,8 @@ import { mkdirSync, existsSync, mkdtempSync, rmSync, readFileSync } from 'node:f
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:http';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
+import { testPhoneOrigin } from './phone-test-tls.mjs';
 import { freePort, privateHop, login, origin } from './phone-fixture.mjs';
 import { startTradingServer } from '../apps/api/server.js';
 import { makeStudy, openBook, userQuestion, button, width } from './study-fixture.mjs';
@@ -15,11 +17,14 @@ import { makeStudy, openBook, userQuestion, button, width } from './study-fixtur
 async function browser(t, root) {
   const executablePath =
     process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
-  const b = await chromium.launch({
-    executablePath,
-    channel: executablePath ? undefined : 'chrome',
-    env: { HOME: root, TMPDIR: root, PATH: process.env.PATH },
-  });
+  const b =
+    process.env.TRADING_TEST_WEBKIT === '1'
+      ? await webkit.launch({ env: { HOME: root, TMPDIR: root, PATH: process.env.PATH } })
+      : await chromium.launch({
+          executablePath,
+          channel: executablePath ? undefined : 'chrome',
+          env: { HOME: root, TMPDIR: root, PATH: process.env.PATH },
+        });
   t.after(() => b.close());
   return b;
 }
@@ -492,7 +497,7 @@ test(
     assert.equal(await button(page, '核对 iPhone 提醒').count(), 0);
     await capture(page, 'alert-demo');
     await button(page, '生成提醒配对码').click();
-    const code = await page.getByLabel('电脑配对码', { exact: true }).inputValue();
+    const code = await copyPair(page, '电脑配对码', '复制配对数据');
     const fixture = {
       endpoint: 'https://web.push.apple.com/' + randomBytes(18).toString('base64url'),
       keys: {
@@ -505,7 +510,7 @@ test(
       options: { applicationServerKey: parseInvite(code).vapid.buffer },
       toJSON: () => fixture,
     });
-    await page.getByLabel('从 iPhone 粘贴加密回执').fill(sealed);
+    await pastePair(page, '手机回执码', sealed);
     assert.equal(await button(page, '绑定这部 iPhone').isDisabled(), true);
     await page.getByLabel('我已核对这是我本人手机的回执').check();
     await button(page, '绑定这部 iPhone').click();
@@ -524,6 +529,59 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+async function copyPair(page, label, action) {
+  await page.evaluate(() => {
+    window.fixtureTransfer = null;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value) => {
+          window.fixtureTransfer = value;
+        },
+      },
+    });
+  });
+  const result = page.getByLabel(label, { exact: true });
+  await result.waitFor();
+  const number = await result.textContent();
+  assert.match(number, /^\d{4} \d{4} \d{4}$/);
+  await button(page, action).click();
+  const packet = await page.evaluate(() => window.fixtureTransfer);
+  assert.equal(typeof packet, 'string');
+  assert.equal(number.replaceAll(' ', ''), await shortCode(packet));
+  assert.equal(
+    await page.evaluate(
+      (value) =>
+        document.body.innerText.includes(value) ||
+        Array.from(document.querySelectorAll('input,textarea')).some((el) =>
+          el.value.includes(value),
+        ),
+      packet,
+    ),
+    false,
+  );
+  return packet;
+}
+async function pastePair(page, label, packet) {
+  const input = page.getByRole('textbox', { name: label, exact: true });
+  await input.evaluate((elem, value) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', value);
+    elem.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+    );
+  }, packet);
+  const code = await shortCode(packet);
+  await page.waitForFunction(
+    ({ label, code }) =>
+      Array.from(document.querySelectorAll('input')).some(
+        (e) => e.getAttribute('aria-label') === label && e.value === code,
+      ),
+    { label, code },
+  );
+  assert.equal(await input.inputValue(), code);
+}
 
 async function simulatedPush(page) {
   await page.addInitScript(() => {
@@ -637,14 +695,17 @@ test(
     await button(page.getByRole('navigation'), '收件箱').click();
     await page.getByText('手机提醒 · iPhone', { exact: true }).click();
     await button(page, '生成提醒配对码').click();
-    const code = await page.getByLabel('电脑配对码', { exact: true }).inputValue();
+    const code = await copyPair(page, '电脑配对码', '复制配对数据');
     await button(phone, '手机提醒').click();
     const input = phone.getByLabel('电脑配对码', { exact: true });
-    const subscribe = button(phone, '允许通知并生成加密回执');
+    const subscribe = button(phone, '允许通知并生成回执');
     await input.fill('not-an-invite');
-    await subscribe.click();
+    assert.equal(await subscribe.isDisabled(), true);
     assert.equal(await phone.evaluate(() => window.alertFixture.grants), 0);
-    await input.fill(code);
+    await input.fill(await shortCode(code));
+    assert.equal(await subscribe.isDisabled(), true);
+    await phone.getByText('请扫码或粘贴配对数据。').waitFor();
+    await pastePair(phone, '电脑配对码', code);
     await subscribe.click();
     await phone.getByText(/系统未允许通知/).waitFor();
     assert.equal(await phone.evaluate(() => window.alertFixture.subscribeCalls), 0);
@@ -652,12 +713,12 @@ test(
       window.alertFixture.allowed = true;
     });
     await subscribe.click();
-    const receipt = phone.getByRole('textbox', { name: '加密回执', exact: true });
-    const sealed = await receipt.inputValue();
+    const receipt = phone.getByLabel('手机回执码', { exact: true });
+    const sealed = await copyPair(phone, '手机回执码', '复制回执数据');
     assert.match(sealed, /^ta2\./);
     assert.doesNotMatch(sealed, /web\.push|endpoint|private/);
     assert.equal(await phone.evaluate(() => window.alertFixture.subscribeCalls), 1);
-    await page.getByLabel('从 iPhone 粘贴加密回执').fill(sealed);
+    await pastePair(page, '手机回执码', sealed);
     assert.equal(await button(page, '绑定这部 iPhone').isDisabled(), true);
     await page.getByLabel('我已核对这是我本人手机的回执').check();
     await button(page, '绑定这部 iPhone').click();
@@ -673,7 +734,7 @@ test(
     await button(page, '查看投递记录').first().click();
     assert.equal(external.length, 1);
     await phone.clock.fastForward(300001);
-    await phone.getByText('请重新复制电脑配对码。').waitFor();
+    await phone.getByText('配对已过期，请重新生成。').waitFor();
     assert.equal(await receipt.count(), 0, 'no locally expired reply');
     await phone.evaluate(() => {
       window.alertFixture.delayed = true;
@@ -699,5 +760,426 @@ test(
     await button(page, '生成提醒配对码').waitFor();
     assert.ok(seen.every(([method, file]) => method === 'GET' && !file.includes('api')));
     assert.equal(external.length, 1);
+  },
+);
+
+test(
+  'the public iPhone entry stays separate from private pairing, alerts and account data',
+  { timeout: 60000 },
+  async (t) => {
+    const root = fresh(t);
+    const demo = await startAlertDemo();
+    t.after(() => demo.close());
+    const local = new URL(demo.url);
+    const b = await browser(t, root);
+    const page = await b.newPage({ locale: 'zh-CN', viewport: { width: 1280, height: 860 } });
+    page.setDefaultTimeout(6500);
+    const unexpected = [];
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.name));
+    await page.context().route('**/*', (route) => {
+      const u = new URL(route.request().url());
+      if (
+        u.origin !== local.origin ||
+        /\/iphone-alerts\/(invite|enroll|disconnect)$|\/send$/.test(u.pathname)
+      ) {
+        unexpected.push('Unexpected entry effect');
+        return route.abort();
+      }
+      return route.continue();
+    });
+    await page.goto(local.href).catch(() => {
+      throw Error('Isolated workbench did not open');
+    });
+    await button(page.getByRole('navigation'), '收件箱').click();
+    const section = page.getByText('手机提醒 · iPhone', { exact: true });
+    await section.click();
+    const toggle = button(page, '在 iPhone 上打开');
+    await toggle.waitFor();
+    const symbol = page.getByRole('img', { name: '公开手机版二维码' });
+    assert.equal(await symbol.count(), 0);
+    await toggle.focus();
+    await toggle.press('Enter');
+    await symbol.waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    await page.getByText(/添加到主屏幕/).waitFor();
+    const address = 'https://leon1689.github.io/trading-agent/';
+    const link = page.getByRole('link', { name: address, exact: true });
+    assert.equal(await link.getAttribute('href'), address);
+    assert.match(await link.getAttribute('rel'), /noreferrer/);
+    assert.equal(await page.getByLabel('电脑配对码', { exact: true }).count(), 0);
+    assert.equal(await button(page, '仅发送这一次').count(), 0);
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 850 });
+      const box = await symbol.boundingBox();
+      assert.ok(
+        box &&
+          box.width === box.height &&
+          box.width >= 140 &&
+          box.x >= 0 &&
+          box.x + box.width <= width,
+      );
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        true,
+      );
+      if (process.env.TRADING_TEST_REPORTS === '1') {
+        const dir = join(tmpdir(), 'phone-reports');
+        mkdirSync(dir, { recursive: true });
+        await symbol.screenshot({ path: join(dir, 'qr-' + width + '.png') });
+        await page
+          .locator('.phone-install')
+          .screenshot({ path: join(dir, 'entry-' + width + '.png') });
+      }
+    }
+    await toggle.click();
+    assert.equal(await symbol.count(), 0);
+    await toggle.click();
+    await symbol.waitFor();
+    await section.click();
+    await toggle.waitFor({ state: 'detached' });
+    await section.click();
+    await toggle.waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await symbol.count(), 0);
+    await button(page, '生成提醒配对码').waitFor();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+  },
+);
+
+test(
+  'two typed 12-digit codes pair an alert over the private listener without granting research or sending',
+  { timeout: 60000 },
+  async (t) => {
+    const root = fresh(t);
+    const port = await freePort();
+    const server = await startTradingServer({
+      home: join(root, 'desk'),
+      config: {
+        pi: { enabled: false },
+        providers: {},
+        scheduler: { enabled: false },
+        execution: { mode: 'READ_ONLY' },
+      },
+      port: 0,
+      mobile: { origin, login, port },
+    });
+    t.after(() => server.close());
+    const b = await browser(t, root);
+    const desk = await b.newPage({ locale: 'zh-CN', viewport: { width: 1360, height: 890 } });
+    const loopback =
+      process.env.TRADING_TEST_WEBKIT === '1' || process.env.TRADING_TEST_HTTPS === '1';
+    const phone = await b.newPage({
+      ignoreHTTPSErrors: loopback,
+      serviceWorkers: 'block',
+      locale: 'zh-CN',
+      viewport: { width: 390, height: 844 },
+    });
+    const unexpected = [];
+    const sent = [];
+    const errors = [];
+    for (const page of [desk, phone]) {
+      page.setDefaultTimeout(8500);
+      page.on('pageerror', (e) => errors.push(e.name));
+    }
+    const base = new URL(server.url).origin;
+    await desk.context().route('**/*', (r) => {
+      const req = r.request();
+      const u = new URL(req.url());
+      if (u.origin !== base || u.pathname.endsWith('/send')) {
+        unexpected.push('external or send');
+        return r.abort();
+      }
+      if (u.pathname.endsWith('/iphone-alerts/enroll')) {
+        const { code, consent, reply } = req.postDataJSON();
+        sent.push(/^[5-9]\d{11}$/.test(code) && !reply && consent === 'MY_PERSONAL_IPHONE');
+      }
+      return r.continue();
+    });
+    const allowed = ['/phone/state', '/phone/alerts/invite', '/phone/alerts/receipt'];
+    const posts = [];
+    const address = loopback
+      ? await testPhoneOrigin(t, root, port, allowed, posts, unexpected)
+      : origin;
+    await phone.context().route('**/*', async (r) => {
+      const req = r.request();
+      const url = new URL(req.url());
+      if (url.origin !== address || (req.method() === 'POST' && !allowed.includes(url.pathname))) {
+        unexpected.push('unexpected phone call');
+        return r.abort();
+      }
+      if (loopback) return r.continue();
+      if (req.method() === 'POST') posts.push(url.pathname);
+      const headers = await req.allHeaders();
+      const keep = {};
+      for (const key of ['cookie', 'origin', 'sec-fetch-site', 'x-trading-mobile', 'content-type'])
+        if (headers[key]) keep[key] = headers[key];
+      const result = await privateHop(port, url.pathname, {
+        headers: keep,
+        body: req.postDataBuffer(),
+        method: req.method(),
+      });
+      const out = {};
+      for (const [k, v] of Object.entries(result.headers))
+        if (!['transfer-encoding', 'content-length', 'connection', 'keep-alive'].includes(k))
+          out[k] = Array.isArray(v) ? v[0] : v;
+      await r.fulfill({ status: result.status, headers: out, body: result.body });
+    });
+    await simulatedPush(phone);
+    await phone.addInitScript(() => {
+      const fake = Object.create(ServiceWorkerRegistration.prototype);
+      Object.defineProperties(fake, {
+        scope: { value: location.origin + '/' },
+        active: { value: { scriptURL: location.origin + '/mobile-worker.js' } },
+      });
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: { register: async () => fake, ready: Promise.resolve(fake) },
+      });
+    });
+    for (const page of [desk, phone])
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+          value: {
+            writeText: async (value) => {
+              window.codeFixture = value;
+            },
+          },
+          configurable: true,
+        });
+      });
+    await desk.goto(server.url).catch(() => {
+      throw Error('Synthetic desk unavailable');
+    });
+    await phone.goto(address + '/');
+    await button(desk.getByRole('navigation'), '收件箱').click();
+    await desk.getByText('手机提醒 · iPhone', { exact: true }).click();
+    await button(desk, '生成提醒配对码').click();
+    const fromDesk = desk.getByLabel('电脑配对码', { exact: true });
+    await fromDesk.waitFor();
+    const digits = await fromDesk.innerText();
+    await button(desk, '复制短码').click();
+    assert.equal(await desk.evaluate(() => window.codeFixture), digits.replaceAll(' ', ''));
+    assert.match(digits, /^[0-4]\d{3} \d{4} \d{4}$/);
+    await button(phone, '手机提醒').click();
+    const input = phone.getByRole('textbox', { name: '电脑配对码' });
+    const check = button(phone, '核对电脑码');
+    await input.fill('9847 6352 8912');
+    assert.equal(await check.isDisabled(), true);
+    await input.fill(digits);
+    await check.click();
+    await button(phone, '允许通知并生成回执').waitFor();
+    assert.equal(await phone.evaluate(() => window.alertFixture.grants), 0);
+    await phone.evaluate(() => {
+      const fixture = window.alertFixture;
+      fixture.allowed = true;
+      fixture.subscription = {
+        options: { applicationServerKey: new ArrayBuffer(65) },
+        unsubscribe: async () => {
+          fixture.remove++;
+          fixture.subscription = null;
+          return true;
+        },
+      };
+    });
+    await button(phone, '允许通知并生成回执').click();
+    await phone.getByText('手机保留了另一组配对，请先解除旧配对。').waitFor();
+    assert.equal(await phone.evaluate(() => window.alertFixture.remove), 0);
+    await button(phone, '解除手机配对').click();
+    await phone.getByText('已取消本机订阅。').waitFor();
+    assert.equal(await phone.evaluate(() => window.alertFixture.remove), 1);
+    await button(phone, '允许通知并生成回执').click();
+    const fromPhone = phone.getByLabel('手机回执码', { exact: true });
+    await fromPhone.waitFor();
+    const received = await fromPhone.innerText();
+    await button(phone, '复制短码').click();
+    assert.equal(await phone.evaluate(() => window.codeFixture), received.replaceAll(' ', ''));
+    assert.match(received, /^[5-9]\d{3} \d{4} \d{4}$/);
+    assert.equal(await phone.evaluate(() => window.alertFixture.subscribeCalls), 1);
+    assert.deepEqual(
+      posts.filter((p) => p !== '/phone/state'),
+      allowed.slice(1),
+    );
+    assert.equal(await phone.getByRole('textbox', { name: '加密回执' }).count(), 0);
+    const field = desk.getByRole('textbox', { name: '手机回执码' });
+    const approve = desk.getByLabel('我已核对这是我本人手机的回执');
+    await field.fill(received);
+    await approve.check();
+    await field.fill(digits);
+    assert.equal(await approve.isChecked(), false);
+    assert.equal(await approve.isDisabled(), true);
+    await field.fill(received.replaceAll(' ', ''));
+    const enroll = button(desk, '绑定这部 iPhone');
+    assert.equal(await enroll.isDisabled(), true);
+    assert.deepEqual(sent, []);
+    if (process.env.TRADING_TEST_REPORTS === '1') {
+      const dir = join(tmpdir(), 'phone-reports');
+      mkdirSync(dir, { recursive: true });
+      await phone.getByRole('dialog').screenshot({ path: join(dir, 'mobile-receipt.png') });
+      await desk
+        .locator('details.mobile-access[open]')
+        .first()
+        .screenshot({ path: join(dir, 'desk-code.png') });
+    }
+    await approve.check();
+    await enroll.click();
+    await desk.getByText('手机提醒已配对，请在未读通知下逐条核对。').waitFor();
+    assert.deepEqual(sent, [true]);
+    await button(phone, '关闭').click();
+    await button(phone, '申请连接我的工作台').waitFor();
+    await button(desk, '解除提醒配对').click();
+    await button(desk, '生成提醒配对码').waitFor();
+    assert.deepEqual(unexpected, []);
+    assert.deepEqual(errors, []);
+  },
+);
+
+async function fakeCamera(page) {
+  await page.addInitScript(() => {
+    const camera = { starts: 0, ended: 0, hadAudio: false, late: false, image: null, deny: false };
+    window.testScanner = camera;
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: async (opts) => {
+          camera.starts++;
+          if (opts.audio !== false) camera.hadAudio = true;
+          if (camera.deny) throw Error('denied');
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          canvas.width = 720;
+          canvas.height = 720;
+          const stream = canvas.captureStream(12);
+          const [track] = stream.getVideoTracks();
+          const tick = setInterval(() => {
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, 720, 720);
+            if (camera.image) ctx.drawImage(camera.image, 20, 20, 680, 680);
+          }, 50);
+          const end = track.stop.bind(track);
+          track.stop = () => {
+            camera.ended++;
+            clearInterval(tick);
+            end();
+          };
+          if (camera.late)
+            await new Promise((resolve) => {
+              camera.release = resolve;
+            });
+          return stream;
+        },
+      },
+    });
+  });
+}
+async function feedSymbol(page, svg) {
+  const bytes = await svg.screenshot();
+  await page.evaluate(async (data) => {
+    window.testScanner.image = await createImageBitmap(
+      new Blob([Uint8Array.from(data)], { type: 'image/png' }),
+    );
+  }, Array.from(bytes));
+}
+test(
+  'public encrypted QR exchange decodes both rendered symbols, keeps all data local and stops every camera track',
+  { timeout: 60000 },
+  async (t) => {
+    const root = fresh(t);
+    const demo = await startAlertDemo();
+    t.after(() => demo.close());
+    const b = await browser(t, root);
+    const { target, seen } = await startPublic(t);
+    const errors = [];
+    const [desk, phone] = await Promise.all(
+      [1280, 320].map((width) =>
+        b.newPage({ locale: 'zh-CN', viewport: { width, height: 840 }, deviceScaleFactor: 2 }),
+      ),
+    );
+    for (const [p, url] of [
+      [desk, demo.url],
+      [phone, target],
+    ]) {
+      p.setDefaultTimeout(10000);
+      p.on('pageerror', (e) => errors.push(e.name));
+      await fakeCamera(p);
+      if (p === phone) await simulatedPush(p);
+      await p.context().route('**/*', (r) => {
+        const u = new URL(r.request().url());
+        if (
+          u.origin !== new URL(url).origin ||
+          u.pathname.endsWith('/send') ||
+          u.pathname.endsWith('/enroll')
+        ) {
+          errors.push('forbidden transfer');
+          return r.abort();
+        }
+        return r.continue();
+      });
+      await p.goto(url).catch(() => {
+        throw Error('Cannot open local test');
+      });
+    }
+    await button(desk.getByRole('navigation'), '收件箱').click();
+    await desk.getByText('手机提醒 · iPhone', { exact: true }).click();
+    await button(desk, '生成提醒配对码').click();
+    await button(desk, '显示二维码').click();
+    await button(phone, '手机提醒').click();
+    await button(phone, '扫码').waitFor();
+    assert.equal(await phone.evaluate(() => window.testScanner.starts), 0);
+    await phone.evaluate(() => {
+      window.testScanner.deny = true;
+    });
+    await button(phone, '扫码').click();
+    await phone.getByText('未能扫码。请重试或粘贴。').waitFor();
+    await phone.evaluate(() => {
+      window.testScanner.deny = false;
+      window.testScanner.late = true;
+    });
+    await button(phone, '扫码').click();
+    await phone.waitForFunction(() => !!window.testScanner.release);
+    await button(phone, '停止扫码').click();
+    await phone.evaluate(() => {
+      window.testScanner.release();
+      window.testScanner.late = false;
+    });
+    await phone.waitForFunction(() => window.testScanner.ended === 1);
+    await feedSymbol(phone, desk.getByRole('img', { name: '电脑配对二维码' }));
+    await button(phone, '扫码').click();
+    await phone.getByText('请核对两边显示的数字。').waitFor();
+    const input = phone.getByRole('textbox', { name: '电脑配对码' });
+    assert.equal(
+      await input.inputValue(),
+      (await desk.getByLabel('电脑配对码').innerText()).replaceAll(' ', ''),
+    );
+    assert.equal(await phone.evaluate(() => window.testScanner.ended), 2);
+    assert.equal(await phone.evaluate(() => window.alertFixture.grants), 0);
+    await phone.evaluate(() => {
+      window.alertFixture.allowed = true;
+    });
+    await button(phone, '允许通知并生成回执').click();
+    await button(phone, '显示二维码').click();
+    await feedSymbol(desk, phone.getByRole('img', { name: '手机回执二维码' }));
+    await width(phone);
+    await button(desk, '扫码').click();
+    await desk.getByText('请核对两边显示的数字。').waitFor();
+    assert.equal(
+      await desk.getByRole('textbox', { name: '手机回执码' }).inputValue(),
+      (await phone.getByLabel('手机回执码').innerText()).replaceAll(' ', ''),
+    );
+    assert.equal(await button(desk, '绑定这部 iPhone').isDisabled(), true);
+    assert.equal(await desk.evaluate(() => window.testScanner.ended), 1);
+    await desk.evaluate(() => {
+      window.testScanner.image = null;
+    });
+    await button(desk, '扫码').click();
+    await desk.waitForFunction(() => document.querySelector('video')?.srcObject);
+    assert.equal(await desk.getByLabel('我已核对这是我本人手机的回执').isDisabled(), true);
+    await desk.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await desk.waitForFunction(() => window.testScanner.ended === 2);
+    for (const p of [desk, phone])
+      assert.equal(await p.evaluate(() => window.testScanner.hadAudio), false);
+    assert.ok(seen.every(([method, file]) => method === 'GET' && !file.includes('api')));
+    assert.deepEqual(errors, []);
   },
 );

@@ -81,6 +81,8 @@ export const LAYERS = Object.freeze([
     external: [
       'react',
       'react/jsx-runtime',
+      'qr',
+      'qr/decode.js',
       'react-dom/client',
       'react-router-dom',
       '@tanstack/react-query',

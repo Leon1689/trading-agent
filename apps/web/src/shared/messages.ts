@@ -111,10 +111,6 @@ export const messages = {
     en: 'The leg reports do not verify native conditions, OCO or combination support. No splitting or trading is authorized.',
     'zh-TW': '單腿記錄不證明條件觸發、OCO 或組合相容。未拆單，未授權交易。',
   },
-  '请重新复制电脑配对码。': {
-    en: 'Copy the pairing code from your computer again.',
-    'zh-TW': '請重新複製電腦配對碼。',
-  },
   快照未见: { en: 'Absent from snapshot', 'zh-TW': '快照未見' },
   编号冲突: { en: 'Ambiguous ID', 'zh-TW': '編號衝突' },
   证据不足: { en: 'Insufficient evidence', 'zh-TW': '證據不足' },
@@ -240,8 +236,6 @@ export const messages = {
     en: 'Apple notifications are unavailable.',
     'zh-TW': '暫時無法訂閱 Apple 通知。',
   },
-  '请在电脑确认配对。': { en: 'Confirm pairing on your computer.', 'zh-TW': '請在電腦確認配對。' },
-  已复制回执: { en: 'Receipt copied', 'zh-TW': '已複製回執' },
   发送: { en: 'Send', 'zh-TW': '傳送' },
   提问次数已用完: { en: 'Question limit reached', 'zh-TW': '提問次數已用完' },
   '问题超过8000字符，请缩短。': {
@@ -259,20 +253,89 @@ export const messages = {
     en: 'Alerts require separate permission and use a fixed message. Pairing does not send an alert or enable remote access.',
     'zh-TW': '手機提醒須另外授權，只傳送一般文字。配對不會傳送提醒或開啟遠端存取。',
   },
+  '在 iPhone 上打开': { en: 'Open on iPhone', 'zh-TW': '在 iPhone 上開啟' },
+  公开手机版二维码: { en: 'QR code for the public mobile app', 'zh-TW': '公開手機版行動條碼' },
+  '用相机扫码，在 Safari 点「共享」→「添加到主屏幕」。': {
+    en: 'Scan with Camera. In Safari, tap Share → Add to Home Screen.',
+    'zh-TW': '用相機掃碼，在 Safari 點「分享」→「加入主畫面」。',
+  },
+  '已添加？在主屏幕下滑，搜索 trading。': {
+    en: 'Already installed? Swipe down on the Home Screen and search for trading.',
+    'zh-TW': '已加入？在主畫面下滑，搜尋 trading。',
+  },
+  手机回执码: { en: 'iPhone receipt code', 'zh-TW': '手機回執碼' },
+  显示二维码: { en: 'Show QR code', 'zh-TW': '顯示行動條碼' },
+  收起二维码: { en: 'Hide QR code', 'zh-TW': '收起行動條碼' },
+  复制配对数据: { en: 'Copy pairing data', 'zh-TW': '複製配對資料' },
+  复制回执数据: { en: 'Copy encrypted reply', 'zh-TW': '複製回執資料' },
+  复制短码: { en: 'Copy code', 'zh-TW': '複製短碼' },
+  电脑配对二维码: { en: 'Desktop pairing QR code', 'zh-TW': '電腦配對行動條碼' },
+  手机回执二维码: { en: 'iPhone receipt QR code', 'zh-TW': '手機回執行動條碼' },
+  '复制失败，请改用扫码或核对短码。': {
+    en: 'Copy failed. Try scanning or check the code.',
+    'zh-TW': '複製失敗，請改用掃碼或核對短碼。',
+  },
+  '无法生成短码，请重试。': {
+    en: 'Could not create a code. Try again.',
+    'zh-TW': '無法產生短碼，請重試。',
+  },
+  '请改用复制。': { en: 'Use Copy instead.', 'zh-TW': '請改用複製。' },
+  扫码取景框: { en: 'Camera preview', 'zh-TW': '掃碼取景框' },
+  停止扫码: { en: 'Stop scanning', 'zh-TW': '停止掃碼' },
+  扫码: { en: 'Scan QR code', 'zh-TW': '掃碼' },
+  '未能扫码。请重试或粘贴。': {
+    en: 'Scan unavailable. Try again or paste.',
+    'zh-TW': '未能掃碼。請重試或貼上。',
+  },
+  '输入 12 位数字': { en: 'Enter 12 digits', 'zh-TW': '輸入 12 位數字' },
+  扫码或粘贴: { en: 'Scan or paste', 'zh-TW': '掃碼或貼上' },
+  '请检查代码和配对方向。': {
+    en: 'Check which device the code came from.',
+    'zh-TW': '請檢查代碼和配對方向。',
+  },
+  '请扫码或粘贴回执数据。': {
+    en: 'Scan or paste the encrypted reply.',
+    'zh-TW': '請掃碼或貼上回執資料。',
+  },
+  '请扫码或粘贴配对数据。': {
+    en: 'Scan or paste the pairing data.',
+    'zh-TW': '請掃碼或貼上配對資料。',
+  },
+  '请核对两边显示的数字。': {
+    en: 'Check that the numbers on both devices match.',
+    'zh-TW': '請核對兩邊顯示的數字。',
+  },
+  '私人手机可输入短码。公开版请扫码或复制。': {
+    en: 'Enter the short code in the private app. For the public app, scan or copy.',
+    'zh-TW': '私人手機可輸入短碼。公開版請掃碼或複製。',
+  },
+  '在手机铃铛内扫码或粘贴，再核对数字。': {
+    en: 'Tap the bell on your phone, scan or paste, then check the digits.',
+    'zh-TW': '在手機鈴鐺內掃碼或貼上，再核對數字。',
+  },
+  '配对已过期，请重新生成。': {
+    en: 'Pairing expired. Start again.',
+    'zh-TW': '配對已過期，請重新產生。',
+  },
+  '电脑码不匹配或已过期，请重新核对。': {
+    en: 'Check the desktop code. It may have expired.',
+    'zh-TW': '電腦碼不符或已過期，請重新核對。',
+  },
+  '请在电脑输入手机回执码。': {
+    en: 'Enter this receipt code on the desktop.',
+    'zh-TW': '請在電腦輸入手機回執碼。',
+  },
+  '请用电脑扫码或粘贴回执数据。': {
+    en: 'Scan with your computer or paste the encrypted reply there.',
+    'zh-TW': '請用電腦掃碼或貼上回執資料。',
+  },
+  '回执传输未确认，请在电脑重新配对。': {
+    en: 'Transfer unconfirmed. Restart pairing on the desktop.',
+    'zh-TW': '回執傳輸未確認，請在電腦重新配對。',
+  },
+  核对电脑码: { en: 'Check desktop code', 'zh-TW': '核對電腦碼' },
+  允许通知并生成回执: { en: 'Allow notifications and get code', 'zh-TW': '允許通知並產生回執' },
   生成提醒配对码: { en: 'Create an alert pairing code', 'zh-TW': '產生提醒配對碼' },
-  复制提醒配对码: { en: 'Copy alert pairing code', 'zh-TW': '複製提醒配對碼' },
-  '配对码已复制。点手机右上角铃铛后粘贴。': {
-    en: 'Code copied. Tap the bell on your phone and paste it.',
-    'zh-TW': '配對碼已複製。點手機右上角鈴鐺後貼上。',
-  },
-  '可手动复制配对码，再在本人的手机上粘贴。': {
-    en: 'Copy the code manually and paste it on your own phone.',
-    'zh-TW': '可手動複製配對碼，再貼到自己的手機。',
-  },
-  '从 iPhone 粘贴加密回执': {
-    en: 'Paste encrypted reply from iPhone',
-    'zh-TW': '從 iPhone 貼上加密回覆',
-  },
   我已核对这是我本人手机的回执: {
     en: 'I have verified the reply came from my own phone',
     'zh-TW': '我已確認這是我本人手機的回覆',
@@ -413,10 +476,6 @@ export const messages = {
     'zh-TW': '請用 iOS 16.4 或更新版本，從主畫面開啟本頁。',
   },
   电脑配对码: { en: 'Desktop pairing code', 'zh-TW': '電腦配對碼' },
-  允许通知并生成加密回执: {
-    en: 'Allow notifications and create encrypted reply',
-    'zh-TW': '允許通知並產生加密回覆',
-  },
   '配对码无效，请从本机收件箱重新复制。': {
     en: 'Copy a valid code from your local inbox.',
     'zh-TW': '配對碼無效，請從本機收件匣重新複製。',
@@ -428,12 +487,6 @@ export const messages = {
   '手机保留了另一组配对，请先解除旧配对。': {
     en: 'Remove the previous pairing before switching computers.',
     'zh-TW': '手機保留了另一組配對，請先解除舊配對。',
-  },
-  加密回执: { en: 'Encrypted reply', 'zh-TW': '加密回覆' },
-  复制回执到电脑: { en: 'Copy reply for desktop', 'zh-TW': '複製回覆至電腦' },
-  '请长按回执手动复制。': {
-    en: 'Press and hold the reply to copy it.',
-    'zh-TW': '請長按回覆手動複製。',
   },
   解除手机配对: { en: 'Unpair this phone', 'zh-TW': '解除手機配對' },
   '已取消本机订阅。': { en: 'This device has been unsubscribed.', 'zh-TW': '已取消本機訂閱。' },

@@ -1,0 +1,32 @@
+.phone-install {
+  margin-block: 0.5rem;
+  min-width: 0;
+}
+.phone-install-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  color: var(--taste-ink);
+  max-width: 42rem;
+  margin-block: 0.5rem 1rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+.phone-install-body svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.phone-install-body > div {
+  flex: 1 1 17rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.phone-install-body p {
+  margin-block: 0 0.4rem;
+}
+.phone-install-body a {
+  color: var(--taste-action);
+  text-underline-offset: 0.18em;
+}

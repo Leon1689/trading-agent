@@ -10,6 +10,8 @@ With Node.js 26, run `npm ci --ignore-scripts`, `npm run hub -- --check`, then `
 
 The [public phone app](https://leon1689.github.io/trading-agent/) provides one-tap dictation into the question field, read-aloud and optional notification pairing. Chat, tools and position costs require your own [private desktop connection](docs/private-mobile.md). The phone cannot approve trades.
 
+**2026-12-18 · v239** adds [two 12-digit pairing codes](docs/validation/iphone-pairing.md). Enter the codes on the private connection, or use the public app to scan or copy encrypted data. Each alert still requires its own desktop review.
+
 **2026-12-18 · v238** distinguishes service errors, missing rows and empty results in [activity checks](docs/validation/ibkr-history.md). The inbox shows when you can check again. Orders remain protected.
 
 **2026-12-18 · v237** checks the [reference stock and shared underlying](docs/validation/conditional-capability-and-leg-review.md) and explains execution constraints for simulated trigger and combination plans.

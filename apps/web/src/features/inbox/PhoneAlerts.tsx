@@ -1,4 +1,6 @@
+import { ShowPairCode, EnterPairCode, type PairInput } from '../../shared/PairingCode.tsx';
 import { useEffect, useState, useRef, type ReactNode } from 'react';
+import { PhoneInstall } from './PhoneInstall.tsx';
 import { useI18n } from '../../shared/i18n.tsx';
 import type { MessageKey } from '../../shared/messages.ts';
 import type { ApiClient } from '../../shared/api.ts';
@@ -18,7 +20,8 @@ export function PhoneAlerts({
   const [view, setView] = useState<ApplePairing | null>(null);
   const [accept, setAccept] = useState(false);
   const [open, setOpen] = useState(false);
-  const [reply, setReply] = useState('');
+  const [reply, setReply] = useState<PairInput | null>(null);
+  const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const active = useRef<AbortController | null>(null);
@@ -47,7 +50,7 @@ export function PhoneAlerts({
       () => {
         setView(null);
         change(false);
-        setReply('');
+        setReply(null);
         setAccept(false);
         setNotice(null);
       },
@@ -55,14 +58,36 @@ export function PhoneAlerts({
     );
     return () => window.clearTimeout(timer);
   }, [view, change]);
+  useEffect(() => {
+    function clearReceipt(): void {
+      setAccept(false);
+      setReply(null);
+      setRevision((v) => v + 1);
+      setNotice(null);
+    }
+    window.addEventListener('pagehide', clearReceipt);
+    return () => window.removeEventListener('pagehide', clearReceipt);
+  }, []);
   async function action(name: 'invite' | 'enroll' | 'disconnect'): Promise<void> {
     if (active.current || busy) return;
+    if (
+      name === 'enroll' &&
+      (!reply || !accept || !view?.expiresAt || Date.parse(view.expiresAt) <= Date.now())
+    )
+      return;
     const ctl = new AbortController();
     active.current = ctl;
     setNotice(null);
     setBusy(true);
-    const input = name === 'enroll' ? { reply: reply.trim(), consent: 'MY_PERSONAL_IPHONE' } : {};
-    setReply('');
+    const input =
+      name === 'enroll' && reply
+        ? {
+            ...(reply.packet ? { reply: reply.packet } : { code: reply.code }),
+            consent: 'MY_PERSONAL_IPHONE',
+          }
+        : {};
+    setRevision((v) => v + 1);
+    setReply(null);
     setAccept(false);
     try {
       const v = await client.write(
@@ -88,7 +113,7 @@ export function PhoneAlerts({
       className="mobile-access"
       onToggle={(e) => {
         setOpen(e.currentTarget.open);
-        setReply('');
+        setReply(null);
         setAccept(false);
         setNotice(null);
       }}
@@ -97,49 +122,38 @@ export function PhoneAlerts({
       {open && (
         <>
           <p>{t('手机提醒独立授权，只发送通用文字。配对本身不会发送提醒，也不会打开远程访问。')}</p>
+          {view?.state !== 'PAIRED' && !view?.invite && <PhoneInstall />}
           {view?.state === 'PAIRED' ? (
             <p role="status">{t('手机提醒已配对，请在未读通知下逐条核对。')}</p>
           ) : view?.invite ? (
             <>
-              <label>
-                {t('电脑配对码')}
-                <input
-                  type="text"
-                  value={view.invite}
-                  readOnly
-                  onFocus={(e) => e.currentTarget.select()}
-                />
-              </label>
-              <button
-                type="button"
+              <ShowPairCode
+                desk
+                direct={view.direct}
+                packet={view.invite}
+                copyAllowed={() => !!view.expiresAt && Date.parse(view.expiresAt) > Date.now()}
+              />
+              <p className="fine-print">
+                {view.direct
+                  ? t('私人手机可输入短码。公开版请扫码或复制。')
+                  : t('在手机铃铛内扫码或粘贴，再核对数字。')}
+              </p>
+              <EnterPairCode
+                key={revision}
+                desk
+                direct={!!view.direct}
+                expectedInvite={view.invite}
                 disabled={busy}
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(view.invite!);
-                    setNotice('配对码已复制。点手机右上角铃铛后粘贴。');
-                  } catch {
-                    setNotice('可手动复制配对码，再在本人的手机上粘贴。');
-                  }
+                change={(value) => {
+                  setReply(value);
+                  setAccept(false);
+                  setNotice(null);
                 }}
-              >
-                {t('复制提醒配对码')}
-              </button>
-              <label>
-                {t('从 iPhone 粘贴加密回执')}
-                <textarea
-                  autoComplete="off"
-                  spellCheck={false}
-                  maxLength={4400}
-                  value={reply}
-                  onChange={(e) => {
-                    setReply(e.target.value);
-                    setAccept(false);
-                  }}
-                />
-              </label>
+              />
               <label className="check">
                 <input
                   type="checkbox"
+                  disabled={!reply || busy}
                   checked={accept}
                   onChange={(e) => setAccept(e.target.checked)}
                 />
@@ -147,7 +161,7 @@ export function PhoneAlerts({
               </label>
               <button
                 type="button"
-                disabled={!accept || !reply.trim() || busy}
+                disabled={!accept || !reply || busy}
                 onClick={() => void action('enroll')}
               >
                 {t('绑定这部 iPhone')}

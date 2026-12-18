@@ -1,3 +1,4 @@
+import { invitationPattern, receiptPattern, deskDigits, phoneDigits } from './phone-code.ts';
 import { z } from 'zod';
 import { PushPermitSchema } from './notification-push.ts';
 export const appleAlert = '有一条新提醒，请打开电脑上的收件箱查看。';
@@ -9,24 +10,30 @@ export const ApplePairingSchema = z
   .strictObject({
     state: z.enum(['OFF', 'WAITING', 'PAIRED']),
     expiresAt: z.iso.datetime().nullable(),
-    invite: z
-      .string()
-      .regex(/^ta1\.[\w-]{22}\.[\w-]{87}\.[\w-]{87}$/)
-      .nullable(),
+    invite: z.string().regex(invitationPattern).nullable(),
+    direct: z.literal(true).optional(),
   })
   .refine(
     (v) =>
+      (!v.direct || v.state === 'WAITING') &&
       (v.state === 'WAITING') === (v.invite !== null) &&
       (v.state === 'OFF') === (v.expiresAt === null),
   );
 export type ApplePairing = z.infer<typeof ApplePairingSchema>;
-export const EnrollPhoneSchema = z.strictObject({
-  reply: z
-    .string()
-    .trim()
-    .regex(/^ta2\.[\w-]{22}\.[\w-]{87}\.[\w-]{16}\.[\w-]{160,4000}$/),
-  consent: z.literal('MY_PERSONAL_IPHONE'),
+export const ClaimCodeSchema = z.strictObject({ code: z.string().regex(deskDigits) });
+export const ClaimedInviteSchema = z.strictObject({
+  invite: z.string().regex(invitationPattern),
+  expiresAt: z.iso.datetime(),
 });
+export const EncryptedReplySchema = z.strictObject({ reply: z.string().regex(receiptPattern) });
+export const ReceivedCodeSchema = z.strictObject({
+  code: z.string().regex(phoneDigits),
+  expiresAt: z.iso.datetime(),
+});
+export const EnrollPhoneSchema = z.union([
+  EncryptedReplySchema.extend({ consent: z.literal('MY_PERSONAL_IPHONE') }),
+  z.strictObject({ code: z.string().regex(phoneDigits), consent: z.literal('MY_PERSONAL_IPHONE') }),
+]);
 export const PhoneSubscriptionSchema = z.strictObject({
   endpoint: z.string().regex(/^https:\/\/web\.push\.apple\.com\/[A-Za-z0-9_-]{16,2048}$/),
   p256dh: z.string().regex(/^[\w-]{87}$/),

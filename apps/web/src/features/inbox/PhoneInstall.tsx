@@ -1,0 +1,39 @@
+import { PhoneQr } from '../../shared/PhoneQr.tsx';
+import { useState, type ReactNode } from 'react';
+import { useI18n } from '../../shared/i18n.tsx';
+import './phone-install.css';
+
+const publicURL = 'https://leon1689.github.io/trading-agent/';
+export function PhoneInstall(): ReactNode {
+  const t = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="phone-install">
+      <button
+        type="button"
+        className="plain"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {t('在 iPhone 上打开')}
+      </button>
+      {open && (
+        <div className="phone-install-body">
+          <PhoneQr value={publicURL} label={t('公开手机版二维码')} side={222} />
+          <div>
+            <p>{t('用相机扫码，在 Safari 点「共享」→「添加到主屏幕」。')}</p>
+            <p>{t('已添加？在主屏幕下滑，搜索 trading。')}</p>
+            <a
+              href={publicURL}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+            >
+              {publicURL}
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

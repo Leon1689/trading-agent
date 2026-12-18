@@ -841,12 +841,12 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 收件箱 › 通知投递与隐私、手机提醒、未读筛选和逐条发送确认
 
-未读筛选、标读、保留和隐私。Mac 桌面、Pushover 和 iPhone 分别授权，手机须配对并在电脑按通知逐次确认。队列受理与真机收到分开。
+电脑和手机各 12 位。私人入口可手输，公开版用本地扫码或主动复制。绑定与每条通知仍需独立核对。保留筛选、标读、保留和隐私，区分受理与送达。
 
-- 界面组件　[`NotificationCenter`](../apps/web/src/features/inbox/NotificationCenter.tsx)、[`NotificationRetention`](../apps/web/src/features/inbox/NotificationRetention.tsx)、[`NotificationDelivery`](../apps/web/src/features/inbox/NotificationDelivery.tsx)、[`RemoteNotification`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`RemotePushStatus`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`PhoneAlerts`](../apps/web/src/features/inbox/PhoneAlerts.tsx)
+- 界面组件　[`NotificationCenter`](../apps/web/src/features/inbox/NotificationCenter.tsx)、[`NotificationRetention`](../apps/web/src/features/inbox/NotificationRetention.tsx)、[`NotificationDelivery`](../apps/web/src/features/inbox/NotificationDelivery.tsx)、[`RemoteNotification`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`RemotePushStatus`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`PhoneAlerts`](../apps/web/src/features/inbox/PhoneAlerts.tsx)、[`ShowPairCode`](../apps/web/src/shared/PairingCode.tsx)、[`EnterPairCode`](../apps/web/src/shared/PairingCode.tsx)、[`ScanCode`](../apps/web/src/shared/PhoneQr.tsx)
 - 应用服务　[`list`](../packages/application/src/notification-retention.ts)、[`markRead`](../packages/application/src/personal-workspace.ts)、[`preview`](../packages/application/src/notification-push.ts)、[`deliver`](../packages/application/src/notification-push.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`GET /api/inbox/notices`、`POST /api/inbox/:id/read`、`GET /api/inbox/retention`、`PATCH /api/inbox/retention`、`POST /api/inbox/retention/archive`、`POST /api/inbox/notices/:id/restore`、`GET /api/inbox/push`、`POST /api/human/notification-push/preview`、`POST /api/human/notification-push/send`、`GET /api/inbox/notifications`、`GET /api/human/iphone-alerts`、`POST /api/human/iphone-alerts/invite`、`POST /api/human/iphone-alerts/enroll`、`POST /api/human/iphone-alerts/disconnect`、`POST /api/human/iphone-alerts/preview`、`POST /api/human/iphone-alerts/send`
-- 原验收条件　通知有未读、标读、过滤、保留周期与隐私控制；本地/桌面/远端投递能力及失败状态明确。
+- 原验收条件　通知有未读、标读、过滤、保留周期与隐私控制；本地/桌面/远端投递能力及失败状态明确。电脑提醒配对码和手机回执码分别不超过 15 个字符，完整加密数据由程序传递。
 - 关联行为测试
   - [eligibility uses exact last-change cutoff, preserves unread/future/archived notices and ignores untrusted creation dates](../packages/trading/test/notification-retention.test.js)
   - [desktop feed exposes only notification identity/read state and never orders or private text](../apps/api/test/composition.test.js)
@@ -876,6 +876,10 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [desktop callbacks from released handles or revoked permissions cannot open a private view](../apps/web/test/desktop-delivery.test.js)
   - [desktop events during platform construction cannot report more shows than attempts](../apps/web/test/desktop-delivery.test.js)
   - [one encrypted Web Push uses only the enrolled Apple endpoint and an active per-notice desktop confirmation](../packages/trading/test/iphone-alerts.test.js)
+  - [private alert pairing accepts two 12-digit codes only with the original encrypted receipt and desktop consent](../packages/trading/test/iphone-alerts.test.js)
+  - [pending phone codes fail closed on clock expiry, cancellation, repeated errors or a different invitation](../packages/trading/test/iphone-alerts.test.js)
+  - [private alert lookups limit guessing and never grant a research or trading session](../packages/trading/test/iphone-alerts.test.js)
+  - [private receipt transport is opt-in and never confers mobile research, trading or send permissions](../apps/api/test/private-mobile.test.js)
 
 ## F32
 
@@ -1322,11 +1326,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **手机应用与语音**　D/E
 
-对话 › 问题框旁的麦克风与消息朗读，设置 › 移动访问
+对话 › 问题框旁的麦克风与消息朗读，设置 › 移动访问，收件箱 › 手机提醒 › 在 iPhone 上打开
 
 在对话输入框旁点麦克风，停止讲话后最终文字自动进入同一个问题框，由本人发送。朗读单独发起。系统权限及设备可用性依赖当前浏览器。
 
-- 界面组件　[`VoiceInput`](../apps/web/src/features/voice/VoiceInput.tsx)、[`ReadAloud`](../apps/web/src/features/voice/ReadAloud.tsx)、[`PwaAccess`](../apps/web/src/app/PwaAccess.tsx)
+- 界面组件　[`VoiceInput`](../apps/web/src/features/voice/VoiceInput.tsx)、[`ReadAloud`](../apps/web/src/features/voice/ReadAloud.tsx)、[`PwaAccess`](../apps/web/src/app/PwaAccess.tsx)、[`PhoneInstall`](../apps/web/src/features/inbox/PhoneInstall.tsx)、[`PhoneQr`](../apps/web/src/shared/PhoneQr.tsx)
 - 应用服务　[`start`](../packages/application/src/chat-jobs.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/chats/:id/turns`
 - 原验收条件　提供移动端自适应与 PWA 访问、语音输入和朗读。点击问题框旁的麦克风直接开始，应用不重复询问，仅遵循系统授权。说完自动将最终文字填入同一可编辑输入框，保留已有文字，无独立核对或加入草稿步骤。用户主动发送，语音不能直接审批。无需商业原生应用上架。听写状态在原问题框内显示。取消或拒绝麦克风权限时保留输入，键盘出现时保留问题框与主要操作。

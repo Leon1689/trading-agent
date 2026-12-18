@@ -2,6 +2,8 @@ import type { z } from 'zod';
 import { decodeWireJson } from '../../../../packages/contracts/src/wire-json.ts';
 export async function phonePost<T>(
   route:
+    | '/phone/alerts/invite'
+    | '/phone/alerts/receipt'
     | '/phone/state'
     | '/phone/request'
     | '/phone/disconnect'

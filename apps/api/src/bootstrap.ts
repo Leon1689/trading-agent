@@ -175,7 +175,12 @@ export async function startApiServer(input: {
       phone = phoneService(remote, { chats, jobs: chatJobs, stocks: stockCosts, model, ledger });
       const service = phone;
       shutdown.signal.addEventListener('abort', () => service.close(), { once: true });
-      const api = createPhoneApp(remote, service, await snapshotWebAssets(root));
+      const api = createPhoneApp(
+        remote,
+        service,
+        await snapshotWebAssets(root),
+        input.ports.phoneAlerts?.exchange,
+      );
       const mobileFetch: typeof api.fetch = (...args) => {
         const response = Promise.resolve(api.fetch(...args));
         active.add(response);

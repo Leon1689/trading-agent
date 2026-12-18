@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import type { ProxyOptions } from 'vite';
 import { fileURLToPath } from 'node:url';
@@ -38,5 +39,21 @@ export default defineConfig({
     proxy: { '/api': proxy, '/auth': proxy },
   },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
+  plugins: [
+    {
+      name: 'qr-license',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          const license = readFileSync(
+            new URL('../../node_modules/qr/LICENSE-MIT', import.meta.url),
+            'utf8',
+          );
+          return html + '\n<!-- qr 0.7.2\n' + license + '\n-->\n';
+        },
+      },
+    },
+  ],
   build: { outDir: 'dist', emptyOutDir: true },
 });

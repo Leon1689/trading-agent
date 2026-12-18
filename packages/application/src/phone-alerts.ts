@@ -5,7 +5,12 @@ export interface AppleOwner extends PushHuman {
   expiresAt: number;
   revoked: AbortSignal;
 }
+export interface PhoneAlertExchange {
+  claim(code: string, peer: string): { invite: string; expiresAt: string };
+  deposit(reply: string, peer: string): { code: string; expiresAt: string };
+}
 export interface PhoneAlertPort {
+  readonly exchange: PhoneAlertExchange;
   state(user: PushHuman): ApplePairing;
   invite(owner: AppleOwner): ApplePairing;
   enroll(input: unknown, owner: AppleOwner): ApplePairing;

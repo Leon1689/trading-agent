@@ -5,6 +5,7 @@ import { fixture, notice, content, consent } from './notification-push-fixture.j
 import { createApplePush } from '../../infrastructure/src/phone-push.ts';
 import { parseInvite, sealSubscription, sameSender } from '../../../apps/web/src/mobile/pairing.ts';
 
+import { shortCode } from '../../../apps/web/src/shared/phone-code.ts';
 const approved = 'SEND_ONE_GENERIC_NOTICE_TO_MY_IPHONE';
 function subscription(code, endpoint) {
   const device = createECDH('prime256v1');
@@ -143,4 +144,87 @@ test('Apple rejection, expired subscription and unknown response never trigger a
     assert.equal(f.calls.length, 1);
     assert.equal(f.preview().result.status, want);
   }
+});
+
+test('private alert pairing accepts two 12-digit codes only with the original encrypted receipt and desktop consent', async (t) => {
+  const { apple, user, calls } = setup(t);
+  const { invite, expiresAt } = apple.invite(user);
+  const code = await shortCode(invite);
+  const peer = randomBytes(32).toString('hex');
+  assert.match(code, /^[0-4]\d{11}$/);
+  const bridge = apple.exchange;
+  const claim = bridge.claim(code, peer);
+  assert.deepEqual(claim, { invite, expiresAt });
+  assert.throws(() => bridge.claim(code, randomBytes(32).toString('hex')));
+  assert.throws(() => bridge.claim(code, peer));
+  const reply = await sealSubscription(invite, subscription(invite));
+  const receipt = await shortCode(reply);
+  assert.match(receipt, /^[5-9]\d{11}$/);
+  const input = { code: receipt, consent: 'MY_PERSONAL_IPHONE' };
+  assert.throws(() => apple.enroll(input, user));
+  assert.throws(() => bridge.deposit(reply, randomBytes(32).toString('hex')));
+  const edited = reply.slice(0, -4) + (reply.at(-4) === 'G' ? 'X' : 'G') + reply.slice(-3);
+  assert.throws(() => bridge.deposit(edited, peer));
+  assert.deepEqual(bridge.deposit(reply, peer), { code: receipt, expiresAt });
+  assert.throws(() => bridge.deposit(reply, peer));
+  assert.throws(() => apple.enroll({ reply, consent: input.consent }, user));
+  assert.throws(() => apple.enroll({ code: receipt }, user));
+  assert.throws(() => apple.enroll(input, { ...user, humanSessionId: 'other' }));
+  assert.equal(apple.state(user).state, 'WAITING');
+  assert.throws(() => apple.preview(notice, user));
+  assert.equal(apple.enroll(input, user).state, 'PAIRED');
+  assert.throws(() => apple.enroll(input, user));
+  assert.throws(() => bridge.claim(code, peer));
+  assert.equal(calls.length, 0);
+  assert.equal(apple.preview(notice, user).status, 'READY');
+  assert.equal(calls.length, 0);
+});
+test('pending phone codes fail closed on clock expiry, cancellation, repeated errors or a different invitation', async (t) => {
+  for (const mode of ['time', 'cancel', 'logout', 'errors', 'mismatch']) {
+    const { apple, user, client, advance, calls } = setup(t);
+    const peer = randomBytes(32).toString('hex');
+    const { invite } = apple.invite(user);
+    const code = await shortCode(invite);
+    const { claim, deposit } = apple.exchange;
+    claim(code, peer);
+    const reply = await sealSubscription(invite, subscription(invite));
+    const receipt = await shortCode(reply);
+    const input = { code: receipt, consent: 'MY_PERSONAL_IPHONE' };
+    if (mode === 'mismatch') {
+      const second = { ...user, humanSessionId: 'second' };
+      const other = apple.invite(second).invite;
+      assert.throws(() => deposit(reply.replace(invite.split('.')[1], other.split('.')[1]), peer));
+      const unrelated = await sealSubscription(other, subscription(other));
+      assert.throws(() => deposit(unrelated, peer));
+      assert.throws(() => apple.enroll(input, second));
+      apple.revoke(second);
+    }
+    deposit(reply, peer);
+    if (mode === 'time') advance(300000);
+    if (mode === 'cancel' || mode === 'mismatch') apple.revoke(user);
+    if (mode === 'logout') client.abort();
+    if (mode === 'errors') {
+      const wrong = receipt.slice(0, -1) + (receipt.endsWith('9') ? '0' : '9');
+      for (let i = 0; i < 3; i++)
+        assert.throws(() => apple.enroll({ ...input, code: wrong }, user));
+    }
+    assert.equal(apple.state(user).state, 'OFF');
+    assert.throws(() => apple.enroll(input, user));
+    assert.throws(() => deposit(reply, peer));
+    assert.equal(calls.length, 0);
+  }
+});
+test('private alert lookups limit guessing and never grant a research or trading session', async (t) => {
+  const { apple, user, advance, calls } = setup(t);
+  const { invite } = apple.invite(user);
+  const actual = await shortCode(invite);
+  const wrong = actual.slice(0, -1) + (actual.endsWith('8') ? '7' : '8');
+  const peer = randomBytes(32).toString('hex');
+  for (let i = 0; i < 12; i++) assert.throws(() => apple.exchange.claim(wrong, peer));
+  assert.throws(() => apple.exchange.claim(actual, peer));
+  advance(60001);
+  const info = apple.exchange.claim(actual, peer);
+  assert.deepEqual(Object.keys(info).sort(), ['expiresAt', 'invite']);
+  assert.equal(apple.state(user).state, 'WAITING');
+  assert.equal(calls.length, 0);
 });

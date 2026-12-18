@@ -11,6 +11,13 @@ import {
   RemoteSettingsSchema,
   type RemoteSettings,
 } from '../../../packages/contracts/src/private-mobile.ts';
+import type { PhoneAlertExchange } from '../../../packages/application/src/phone-alerts.ts';
+import {
+  ClaimCodeSchema,
+  ClaimedInviteSchema,
+  EncryptedReplySchema,
+  ReceivedCodeSchema,
+} from '../../../packages/contracts/src/phone-push.ts';
 import type { TradingApiPorts } from './ports.ts';
 
 export const phoneAssets = [
@@ -54,24 +61,25 @@ async function parse<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
     reader.releaseLock();
   }
 }
-function peer(c: Context): string | undefined {
+const transferCookie = '__Host-tradingAlert';
+function peer(c: Context, name = cookie): string | undefined {
   const parts = (c.req.header('cookie') ?? '')
     .split(';')
     .map((v) => v.trim())
-    .filter((v) => v.startsWith(cookie + '='));
+    .filter((v) => v.startsWith(name + '='));
   if (!parts.length) return;
-  const token = parts[0]!.slice(cookie.length + 1);
+  const token = parts[0]!.slice(name.length + 1);
   if (parts.length !== 1 || !/^[-\w]{43}$/.test(token)) throw new InputError();
   return digest(token);
 }
-function setCookie(c: Context, token: string): void {
+function setCookie(c: Context, token: string, name = cookie): void {
   c.header(
     'Set-Cookie',
-    cookie +
+    name +
       '=' +
       token +
       '; Path=/; Max-Age=' +
-      (token ? '28800' : '0') +
+      (token ? (name === transferCookie ? '300' : '28800') : '0') +
       '; HttpOnly; Secure; SameSite=Strict',
   );
 }
@@ -101,6 +109,7 @@ export function createPhoneApp(
   raw: RemoteSettings,
   service: PrivateMobileService,
   assets: readonly Asset[],
+  exchange?: PhoneAlertExchange,
 ): Hono {
   const settings = RemoteSettingsSchema.parse(raw);
   const host = new URL(settings.origin).host;
@@ -153,6 +162,24 @@ export function createPhoneApp(
     };
     app.get(route, send);
     if (route === '/index.html') app.get('/', send);
+  }
+  // Only the two hand-off messages cross this boundary. This cookie cannot create a research grant.
+  if (exchange) {
+    app.post('/phone/alerts/invite', async (c) => {
+      const { code } = await parse(c, ClaimCodeSchema);
+      const token = randomBytes(32).toString('base64url');
+      const result = ClaimedInviteSchema.parse(exchange.claim(code, digest(token)));
+      setCookie(c, token, transferCookie);
+      return c.json(result);
+    });
+    app.post('/phone/alerts/receipt', async (c) => {
+      const device = peer(c, transferCookie);
+      if (!device) return failure(403);
+      const { reply } = await parse(c, EncryptedReplySchema);
+      const result = ReceivedCodeSchema.parse(exchange.deposit(reply, device));
+      setCookie(c, '', transferCookie);
+      return c.json(result);
+    });
   }
   app.post('/phone/state', async (c) => {
     await parse(c, PhoneEmptySchema);

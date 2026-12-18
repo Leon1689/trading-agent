@@ -28,6 +28,8 @@ async function generate(privateSite) {
       'mobile/shell.tsx',
       'mobile/Composer.tsx',
       'mobile/MobilePush.tsx',
+      'shared/PairingCode.tsx',
+      'shared/PhoneQr.tsx',
       'features/voice/VoiceInput.tsx',
       'features/voice/ReadAloud.tsx',
       'features/voice/error-copy.ts',
@@ -38,6 +40,10 @@ async function generate(privateSite) {
     Object.entries(messages).filter(([k]) =>
       copies.some((body) => body.includes("'" + k + "'") || body.includes('"' + k + '"')),
     ),
+  );
+  const license = await readFile(
+    new URL('../node_modules/qr/LICENSE-MIT', import.meta.url),
+    'utf8',
   );
   const options = {
     configFile: false,
@@ -86,6 +92,8 @@ async function generate(privateSite) {
     manifest.description = '私人研究对话与持股实际成本';
     await writeFile(file, JSON.stringify(manifest));
   }
+  const script = join(outDir, 'mobile.js');
+  await writeFile(script, '/*! qr 0.7.2\n' + license + '\n*/\n' + (await readFile(script, 'utf8')));
   const digest = createHash('sha256');
   const contents = await Promise.all(publicAssets.map((asset) => readFile(join(outDir, asset))));
   for (const body of contents) digest.update(body);
@@ -130,7 +138,11 @@ async function generate(privateSite) {
     )
   )
     throw new Error('Unexpected desktop content in companion');
-  if (privateSite !== scripts[0].includes('/phone/ask'))
+  if (
+    privateSite !== scripts[0].includes('/phone/ask') ||
+    privateSite !== scripts[0].includes('/phone/alerts/invite') ||
+    privateSite !== scripts[0].includes('/phone/alerts/receipt')
+  )
     throw new Error('Mobile release separation failed');
   console.log(
     privateSite ? 'Private mobile app' : 'Mobile static app',

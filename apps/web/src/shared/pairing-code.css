@@ -1,0 +1,75 @@
+.pair-code,
+.pair-input {
+  margin-block: 0.9rem;
+  min-width: 0;
+  max-width: 26rem;
+  overflow-wrap: anywhere;
+}
+.pair-code {
+  padding: 1rem;
+  background: var(--surface-subtle);
+  border-radius: 18px;
+  border: 1px solid var(--taste-line);
+}
+.pair-code > span {
+  font-size: 0.88rem;
+  color: var(--taste-ink-soft);
+}
+.pair-code output {
+  color: var(--taste-ink);
+  display: block;
+  margin: 0.38rem 0 1rem;
+  font:
+    650 clamp(1.12rem, 5.8vw, 1.7rem)/1.3 ui-monospace,
+    monospace;
+  letter-spacing: 0.015em;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.pair-code svg,
+.pair-input video {
+  display: block;
+  width: 100%;
+  max-width: 21rem;
+  height: auto;
+  margin: 0.8rem auto 0;
+  border-radius: 10px;
+}
+.pair-input video {
+  margin-block: 0 0.5rem;
+  background: var(--taste-ink);
+}
+.pair-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.pair-actions button,
+.pair-input button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.pair-actions button {
+  flex: 1 1 auto;
+}
+.pair-input input[type='text'] {
+  width: 100%;
+  min-width: 0;
+  font:
+    500 1.05rem/1.4 ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.pair-input label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.pair-code p,
+.pair-input p {
+  font-size: 0.9rem;
+  margin-block: 0.45rem 0;
+}
