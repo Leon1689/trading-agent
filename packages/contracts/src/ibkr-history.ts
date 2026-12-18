@@ -13,17 +13,34 @@ export const PaperHistoryRequestSchema = z.strictObject({
   consent: z.literal('READ_SEVEN_DAY_ACTIVITY_FOR_THIS_STOCK'),
 });
 
+export const historyConfirmationFields = ['rc', 'includesRealTime', 'transactions'] as const;
+const missingFields = z
+  .array(z.enum(historyConfirmationFields))
+  .min(1)
+  .max(historyConfirmationFields.length)
+  .refine((keys) => new Set(keys).size === keys.length);
+
 const checked = {
   checkedAt: z.iso.datetime(),
   orderStatusVerified: z.literal(false),
   orderSubmitted: z.literal(false),
 };
 export const PaperHistoryResultSchema = z.discriminatedUnion('state', [
-  z.strictObject({
-    ...checked,
-    state: z.literal('NOT_VERIFIED'),
-    reason: z.enum(['SERVICE', 'HEADER', 'WINDOW', 'ITEMS', 'SCOPE', 'DIRECTION', 'SHAPE']),
-  }),
+  z
+    .strictObject({
+      ...checked,
+      state: z.literal('NOT_VERIFIED'),
+      reason: z.enum(['SERVICE', 'HEADER', 'WINDOW', 'ITEMS', 'SCOPE', 'DIRECTION', 'SHAPE']),
+      missing: missingFields.optional(),
+      httpStatus: z.number().int().min(400).max(599).optional(),
+      nextAt: z.iso.datetime().optional(),
+    })
+    .refine(
+      (v) =>
+        (!v.missing || v.reason === 'HEADER') &&
+        (v.httpStatus === undefined || v.reason === 'SERVICE') &&
+        (!v.nextAt || Date.parse(v.nextAt) > Date.parse(v.checkedAt)),
+    ),
   z.strictObject({
     ...checked,
     state: z.literal('COOLDOWN'),
@@ -54,6 +71,11 @@ export const PaperHistoryHeaderSchema = z
     includesRealTime: z.boolean(),
   })
   .catchall(z.unknown());
+// This weaker schema may diagnose omissions only. It never validates activity.
+export const PaperHistoryOmissionsSchema = PaperHistoryHeaderSchema.partial({
+  rc: true,
+  includesRealTime: true,
+});
 export const PaperHistoryWindowSchema = z.object({ from: stamp, to: stamp });
 export const PaperHistoryRowsSchema = z.object({
   transactions: z.array(z.record(z.string(), z.unknown())).max(10000),

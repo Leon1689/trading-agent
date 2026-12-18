@@ -3,6 +3,8 @@ import { decodeWireJson } from '../../contracts/src/wire-json.ts';
 import {
   historyDay,
   PaperHistoryHeaderSchema,
+  PaperHistoryOmissionsSchema,
+  historyConfirmationFields,
   PaperHistoryRowsSchema,
   PaperHistoryWindowSchema,
   PaperHistoryItemSchema,
@@ -55,7 +57,16 @@ export function observePaperActivity(
 ): PaperHistoryResult {
   const target = PaperHistoryTargetSchema.parse(selected);
   const header = PaperHistoryHeaderSchema.safeParse(raw).data;
-  if (!header) return unverified('HEADER', at);
+  if (!header) {
+    // Never copy arbitrary response keys, provider error text or account data into the result.
+    const partial = PaperHistoryOmissionsSchema.safeParse(raw).data;
+    if (partial && consistent(partial, target)) {
+      const missing = historyConfirmationFields.filter((key) => !Object.hasOwn(partial, key));
+      if (missing.length)
+        return { ...status(at), state: 'NOT_VERIFIED', reason: 'HEADER', missing };
+    }
+    return unverified('HEADER', at);
+  }
   if (!consistent(header, target)) return unverified('SCOPE', at);
   const period = PaperHistoryWindowSchema.safeParse(raw).data;
   // Allow day boundaries in the reporting time zone. Older or wider results may be the default 90-day query.
@@ -121,7 +132,8 @@ export async function readStockActivity(
         acctIds: [target.accountId],
         conids: [target.conid],
         currency: 'USD',
-        days: '7',
+        // Both IBKR JSON request examples use a number. Do not retry with a different encoding.
+        days: 7,
       }),
       redirect: 'error',
       credentials: 'omit',
@@ -136,13 +148,16 @@ export async function readStockActivity(
   const reader = response.body?.getReader();
   try {
     signal.throwIfAborted();
-    if (
-      response.status !== 200 ||
-      response.redirected ||
-      !reader ||
-      (response.url && response.url !== base + '/pa/transactions')
-    )
+    if (response.redirected || (response.url && response.url !== base + '/pa/transactions'))
       return unverified('SERVICE', now());
+    if (Number.isInteger(response.status) && response.status >= 400 && response.status <= 599)
+      return {
+        ...status(now()),
+        state: 'NOT_VERIFIED',
+        reason: 'SERVICE',
+        httpStatus: response.status,
+      };
+    if (response.status !== 200 || !reader) return unverified('SERVICE', now());
     const chunks: Uint8Array[] = [];
     let length = 0;
     for (;;) {

@@ -78,7 +78,13 @@ export function createHistoryCheck(port: HistoryPort) {
     if (!(await port.verify(account, signal))) return deny();
     current();
     const result = PaperHistoryResultSchema.safeParse(observation);
-    if (!result.success) return deny();
+    if (!result.success || result.data.state === 'COOLDOWN') return deny();
+    if (result.data.state === 'NOT_VERIFIED') {
+      // The local reservation owns the deadline, never a gateway-provided timestamp.
+      const until = port.heldUntil();
+      const nextAt = until > port.now() ? new Date(until).toISOString() : undefined;
+      return PaperHistoryResultSchema.parse({ ...result.data, nextAt });
+    }
     return result.data;
   };
 }

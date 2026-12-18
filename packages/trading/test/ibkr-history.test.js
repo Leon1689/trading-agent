@@ -143,7 +143,7 @@ test('the history request is fixed to one stock for seven days and rejects unsaf
           acctIds: ['DU1'],
           conids: [101],
           currency: 'USD',
-          days: '7',
+          days: 7,
         });
         return new Response(body);
       },
@@ -375,4 +375,152 @@ test('server refuses non-client time windows, accepts known reporting dates and 
   const outputs = observe({ ...source, includesRealTime: true });
   assert.equal(outputs.includesRealTime, true);
   assert.equal(outputs.orderStatusVerified, false);
+});
+
+test('transaction history follows the numeric seven-day wire example and makes one request even after upstream failure', async () => {
+  const sent = [];
+  const report = await readStockActivity(
+    base,
+    target,
+    controller().signal,
+    () => now,
+    async (url, init) => {
+      sent.push({ url, payload: JSON.parse(init.body) });
+      return new Response('provider detail must stay private', { status: 500 });
+    },
+  );
+  assert.deepEqual(sent, [
+    {
+      url: base + '/pa/transactions',
+      payload: { acctIds: ['DU1'], conids: [101], currency: 'USD', days: 7 },
+    },
+  ]);
+  assert.equal(report.state, 'NOT_VERIFIED');
+  assert.equal(report.reason, 'SERVICE');
+  assert.equal(report.httpStatus, 500);
+  assert.equal(report.orderStatusVerified, false);
+  assert.equal(report.orderSubmitted, false);
+  assert.doesNotMatch(JSON.stringify(report), /provider detail|DU1|transactions/);
+});
+test('a failed service, a partial record and a verified empty list stay separate without exposing error bodies', async () => {
+  const read = (obj, status) =>
+    readStockActivity(
+      base,
+      target,
+      controller().signal,
+      () => now,
+      async () => Response.json(obj, { status }),
+    );
+  for (const httpStatus of [400, 401, 403, 429, 500, 503]) {
+    const r = await read({ ...source, transactions: [], error: 'private' }, httpStatus);
+    assert.equal(r.state, 'NOT_VERIFIED');
+    assert.equal(r.httpStatus, httpStatus);
+    assert.equal(PaperHistoryResultSchema.safeParse(r).success, true);
+    assert.doesNotMatch(JSON.stringify(r), /private|acctid|transactions/);
+  }
+  const broken = await read({ ...source, transactions: null }, 200);
+  assert.equal(broken.state, 'NOT_VERIFIED');
+  assert.equal(broken.reason, 'ITEMS');
+  assert.equal('httpStatus' in broken, false);
+  const valid = await read({ ...source, transactions: [] }, 200);
+  assert.equal(valid.state, 'EMPTY');
+  assert.equal(PaperHistoryResultSchema.safeParse({ ...valid, httpStatus: 500 }).success, false);
+  for (const bad of [200, 302, '500', 500.5, 600])
+    assert.equal(
+      PaperHistoryResultSchema.safeParse({ ...broken, reason: 'SERVICE', httpStatus: bad }).success,
+      false,
+    );
+  assert.equal(PaperHistoryResultSchema.safeParse({ ...broken, httpStatus: 502 }).success, false);
+});
+test('failed observations surface the persisted retry time and remain read-only without resubmitting', async () => {
+  const s = scenario();
+  let calls = 0;
+  s.ports.observe = async () => {
+    calls++;
+    return {
+      checkedAt: new Date(now).toISOString(),
+      state: 'NOT_VERIFIED',
+      reason: 'SERVICE',
+      httpStatus: 500,
+      orderSubmitted: false,
+      orderStatusVerified: false,
+    };
+  };
+  const r = await s.run();
+  assert.equal(r.state, 'NOT_VERIFIED');
+  assert.equal(r.httpStatus, 500);
+  assert.equal(r.nextAt, new Date(now + 900000).toISOString());
+  const repeated = await s.run();
+  assert.equal(repeated.state, 'COOLDOWN');
+  assert.equal(repeated.nextAt, r.nextAt);
+  assert.equal(calls, 1);
+  assert.equal(r.orderStatusVerified, false);
+});
+test('a partial activity envelope reports only missing confirmation fields without assuming zero trades', async () => {
+  const envelope = {
+    id: 'getTransactions',
+    currency: 'USD',
+    from: now - 7 * 86400000,
+    to: now,
+    desc: 'provider text',
+    missing: ['raw'],
+  };
+  const s = scenario();
+  s.ports.observe = async () => observe(envelope);
+  const actual = await s.run();
+  assert.deepEqual(actual, {
+    state: 'NOT_VERIFIED',
+    reason: 'HEADER',
+    missing: ['rc', 'includesRealTime', 'transactions'],
+    checkedAt: new Date(now).toISOString(),
+    nextAt: new Date(now + 900000).toISOString(),
+    orderSubmitted: false,
+    orderStatusVerified: false,
+  });
+  assert.equal((await s.run()).state, 'COOLDOWN');
+  for (const [extra, expected] of [
+    [{ rc: 0, transactions: [] }, ['includesRealTime']],
+    [{ includesRealTime: false, transactions: [] }, ['rc']],
+    [{ transactions: [] }, ['rc', 'includesRealTime']],
+    [{ includesRealTime: true }, ['rc', 'transactions']],
+    [{ rc: 0 }, ['includesRealTime', 'transactions']],
+  ]) {
+    const x = observe({ ...envelope, ...extra });
+    assert.equal(x.state, 'NOT_VERIFIED');
+    assert.deepEqual(x.missing, expected);
+    assert.equal(PaperHistoryResultSchema.safeParse(x).success, true);
+  }
+  for (const extra of [
+    { error: 'unconfirmed' },
+    { rc: 1 },
+    { id: 'invalid' },
+    { currency: 'EUR' },
+    { acctid: 'DU2' },
+    { includesRealTime: 1 },
+  ]) {
+    const x = observe({ ...envelope, ...extra });
+    assert.equal(x.state, 'NOT_VERIFIED');
+    assert.equal('missing' in x, false);
+  }
+});
+test('only fixed evidence labels may travel with an incomplete history result', () => {
+  const incomplete = { ...observe({}), reason: 'HEADER', missing: ['rc'] };
+  assert.equal(PaperHistoryResultSchema.safeParse(incomplete).success, true);
+  for (const missing of [
+    [],
+    ['rc', 'rc'],
+    ['untrusted label'],
+    ['acctid'],
+    ['transactions', 'rc', 'includesRealTime', 'rc'],
+    ['rc', null],
+  ]) {
+    assert.equal(PaperHistoryResultSchema.safeParse({ ...incomplete, missing }).success, false);
+  }
+  for (const reason of ['SERVICE', 'ITEMS', 'DIRECTION', 'WINDOW', 'SHAPE', 'SCOPE']) {
+    assert.equal(PaperHistoryResultSchema.safeParse({ ...incomplete, reason }).success, false);
+  }
+  assert.equal(
+    PaperHistoryResultSchema.safeParse({ ...observe(source), missing: ['rc'] }).success,
+    false,
+  );
 });

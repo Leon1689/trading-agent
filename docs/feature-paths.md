@@ -406,6 +406,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [reject an entire group on mixed scope, inconsistent direction or missing fields](../packages/trading/test/ibkr-history.test.js)
   - [activity clues are bound to the human order route and cannot be requested for an unselected or stale account](../apps/api/test/api.test.js)
   - [a late historical clue is discarded on switching accounts, and unexpected broker fields do not pass the response schema](../apps/api/test/api.test.js)
+  - [transaction history follows the numeric seven-day wire example and makes one request even after upstream failure](../packages/trading/test/ibkr-history.test.js)
+  - [a failed service, a partial record and a verified empty list stay separate without exposing error bodies](../packages/trading/test/ibkr-history.test.js)
+  - [failed observations surface the persisted retry time and remain read-only without resubmitting](../packages/trading/test/ibkr-history.test.js)
+  - [a partial activity envelope reports only missing confirmation fields without assuming zero trades](../packages/trading/test/ibkr-history.test.js)
+  - [only fixed evidence labels may travel with an incomplete history result](../packages/trading/test/ibkr-history.test.js)
 
 ## F14
 
@@ -1118,6 +1123,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [reject an entire group on mixed scope, inconsistent direction or missing fields](../packages/trading/test/ibkr-history.test.js)
   - [activity clues are bound to the human order route and cannot be requested for an unselected or stale account](../apps/api/test/api.test.js)
   - [a late historical clue is discarded on switching accounts, and unexpected broker fields do not pass the response schema](../apps/api/test/api.test.js)
+  - [transaction history follows the numeric seven-day wire example and makes one request even after upstream failure](../packages/trading/test/ibkr-history.test.js)
+  - [a failed service, a partial record and a verified empty list stay separate without exposing error bodies](../packages/trading/test/ibkr-history.test.js)
+  - [failed observations surface the persisted retry time and remain read-only without resubmitting](../packages/trading/test/ibkr-history.test.js)
+  - [a partial activity envelope reports only missing confirmation fields without assuming zero trades](../packages/trading/test/ibkr-history.test.js)
+  - [only fixed evidence labels may travel with an incomplete history result](../packages/trading/test/ibkr-history.test.js)
 
 ## F36
 

@@ -29,7 +29,7 @@ function exampleBroker(manual, inactive) {
     if (path === '/iserver/auth/status' && method === 'POST')
       return Response.json({ authenticated: true, connected: true, competing: false });
     if (path === '/pa/transactions' && method === 'POST') {
-      assert.deepEqual(body, { acctIds: [account], conids: [conid], currency: 'USD', days: '7' });
+      assert.deepEqual(body, { acctIds: [account], conids: [conid], currency: 'USD', days: 7 });
       histories++;
       assert.ok(missingFromList);
       const at = Date.now();
@@ -231,6 +231,37 @@ function exampleBroker(manual, inactive) {
     },
   };
 }
+function bindOrderHome(t, isolated) {
+  const previous = process.env.HOME;
+  process.env.HOME = isolated;
+  let opening;
+  // A timed-out test can still finish its own finally block during the next scenario.
+  // Give the runner ownership of HOME and wait for any startup already reading it.
+  t.after(async () => {
+    try {
+      await opening;
+    } finally {
+      if (previous === undefined) delete process.env.HOME;
+      else process.env.HOME = previous;
+    }
+  });
+  return async (args) => {
+    t.signal.throwIfAborted();
+    assert.equal(process.env.HOME, isolated);
+    opening = openOrderDesk(args);
+    try {
+      const desk = await opening;
+      if (t.signal.aborted) {
+        await desk.close();
+        t.signal.throwIfAborted();
+      }
+      return desk;
+    } finally {
+      opening = undefined;
+    }
+  };
+}
+
 for (const scenario of ['inactive', 'draft', 'manual']) {
   const manual = scenario === 'manual';
   const inactive = scenario === 'inactive';
@@ -243,8 +274,7 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
     { timeout: 180000 },
     async (t) => {
       const isolated = mkdtempSync(join(tmpdir(), 'paper-orders-ui-'));
-      const previous = process.env.HOME;
-      process.env.HOME = isolated;
+      const openIsolated = bindOrderHome(t, isolated);
       const broker = exampleBroker(manual, inactive);
       const expectedWrites = manual
         ? ['SUBMIT', 'REPLY', 'AMEND', 'CANCEL']
@@ -256,7 +286,7 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
       try {
         const command = ['--authorize-selected-paper', '--allow-price-change', '--port', '59999'];
         const args = [...command, '--buy-draft', 'TEST', '1001', '1', '10.25'];
-        app = await openOrderDesk(manual ? command : args);
+        app = await openIsolated(manual ? command : args);
         assert.equal(app.draft, manual ? 'NONE' : 'CREATED');
         assert.equal(broker.previews(), 0);
         assert.equal(broker.writes.length, 0);
@@ -496,7 +526,7 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
           await app.close();
           app = null;
           phase = 'reopening the inactive order without resubmitting';
-          app = await openOrderDesk(args);
+          app = await openIsolated(args);
           assert.equal(app.draft, 'RESUMED');
           assert.equal(broker.previews(), 1);
           assert.deepEqual(broker.writes, ['SUBMIT']);
@@ -542,7 +572,7 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
         app = null;
         phase = 'reopening an isolated order history';
         const before = broker.previews();
-        app = await openOrderDesk(args);
+        app = await openIsolated(args);
         assert.equal(app.draft, 'RESUMED');
         assert.equal(broker.previews(), before);
         assert.deepEqual(broker.writes, expectedWrites);
@@ -557,8 +587,6 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
       } finally {
         await browser?.close();
         await app?.close();
-        if (previous === undefined) delete process.env.HOME;
-        else process.env.HOME = previous;
         rmSync(isolated, { recursive: true, force: true });
       }
     },

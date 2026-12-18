@@ -1,4 +1,6 @@
-# BOBBY个人能力迁移对照（2026-12-18，v237）
+# BOBBY个人能力迁移对照（2026-12-18，v238）
+
+[S285 · 独立历史响应](validation/ibkr-history.md)补充 F13、F35 的失败状态、空记录和本机查询间隔。原单保护及 70 项功能口径保持。
 
 [S284 · 条件与多腿演练](validation/conditional-capability-and-leg-review.md)补充 F34 的底层合约一致性、参考股票身份及执行限制。真实原生组合能力仍未验收。
 

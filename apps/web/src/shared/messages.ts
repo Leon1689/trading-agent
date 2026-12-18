@@ -59,9 +59,16 @@ export const messages = {
   },
   未含实时数据: { en: 'Excludes real-time data', 'zh-TW': '未含即時資料' },
   '历史服务暂不可用。': { en: 'Activity history is unavailable.', 'zh-TW': '歷史服務暫不可用。' },
-  '历史回报缺少有效来源或币种。': {
-    en: 'History source or currency is unverified.',
-    'zh-TW': '歷史回報缺少有效來源或幣別。',
+  返回码: { en: 'result code', 'zh-TW': '回傳碼' },
+  实时标记: { en: 'real-time flag', 'zh-TW': '即時標記' },
+  交易清单: { en: 'transaction list', 'zh-TW': '交易清單' },
+  '缺少{fields}，原单仍待核实。': {
+    en: 'Missing {fields}. The original order is unresolved.',
+    'zh-TW': '缺少{fields}，原單仍待核實。',
+  },
+  '历史回报未通过校验，原单仍待核实。': {
+    en: 'Activity history could not be verified. The original order is unresolved.',
+    'zh-TW': '歷史回報未通過驗證，原單仍待核實。',
   },
   '历史时间范围未核实。': { en: 'History window unverified.', 'zh-TW': '歷史時間範圍未核實。' },
   '交易明细缺失或格式无法核实。': {

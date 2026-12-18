@@ -647,6 +647,14 @@ a {
   margin: 22px 0;
   overflow-wrap: anywhere;
 }
+.paper-activity-check [role='status'] > p {
+  margin: 8px 0 0;
+  text-wrap: pretty;
+}
+.paper-activity-check time {
+  display: inline-block;
+  max-width: 100%;
+}
 .task-card > header,
 .order-card > header {
   display: flex;
