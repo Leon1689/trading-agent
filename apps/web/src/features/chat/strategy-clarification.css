@@ -4,8 +4,8 @@
   overflow-wrap: anywhere;
 }
 .strategy-clarification {
-  border: 1px solid #b7c9c0;
-  background: #fbfdfa;
+  border: 1px solid var(--taste-line);
+  background: var(--taste-ground);
   border-radius: 12px;
   padding: 12px;
   margin: 12px 0;
@@ -27,7 +27,7 @@
 }
 .parameter-origins dl > div {
   padding: 10px;
-  background: #f1f5f2;
+  background: var(--surface-subtle);
   border-radius: 8px;
   min-width: 0;
 }

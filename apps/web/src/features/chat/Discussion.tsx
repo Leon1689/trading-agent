@@ -1,3 +1,4 @@
+import { AgentMark } from '../../shared/AgentMark.tsx';
 import type { ReactNode } from 'react';
 import { useI18n } from '../../shared/i18n.tsx';
 import type { MessageKey } from '../../shared/messages.ts';
@@ -9,28 +10,11 @@ export function DiscussionTitle({ model }: { model?: ChatModel }): ReactNode {
   const t = useI18n();
   return (
     <div className="chat-lead">
-      <div className="assistant-mark" aria-hidden="true">
-        <svg
-          viewBox="0 0 40 40"
-          width="43"
-          height="43"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M6 31V20M14 31V11M22 31v-9M30 31V15" opacity=".35" />
-          <path d="m4 18 10-12 8 10 13-12M25 4h10v10" />
-        </svg>
-      </div>
-      <span className="eyebrow">{t('从一个投资问题开始')}</span>
+      <AgentMark />
       <h2 id="conversation-title">{t('今天想研究什么？')}</h2>
-      <p>
-        {model?.enabled
-          ? t('从聊天开始，需要数据时我会查资料、做计算，并附上出处。')
-          : t('请从「启动 trading agent」进入 DeepSeek 对话。这里仍可直接使用下方的研究工具。')}
-      </p>
+      {!model?.enabled && (
+        <p>{t('请从「启动 trading agent」进入 DeepSeek 对话。这里仍可直接使用下方的研究工具。')}</p>
+      )}
     </div>
   );
 }
@@ -72,6 +56,7 @@ export function DiscussionPrompts({
         {cards.map(([title, detail, question, path]) => (
           <button
             key={title}
+            title={t(detail)}
             type="button"
             disabled={disabled}
             onClick={() => compose(t(question))}
@@ -88,7 +73,7 @@ export function DiscussionPrompts({
               <path d={path} />
             </svg>
             <strong>{t(title)}</strong>
-            <span>{t(detail)}</span>
+            <span className="accessible-label">{t(detail)}</span>
           </button>
         ))}
       </section>

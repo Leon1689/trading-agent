@@ -10,6 +10,8 @@ With Node.js 26, run `npm ci --ignore-scripts`, `npm run hub -- --check`, then `
 
 The [public phone app](https://leon1689.github.io/trading-agent/) provides one-tap dictation into the question field, read-aloud and optional notification pairing. Chat, tools and position costs require your own [private desktop connection](docs/private-mobile.md). The phone cannot approve trades.
 
+**2026-12-18 · v234** brings a [white and navy chat interface](docs/ui-design.md) to desktop and phone. Open Sample chat for a fixed cost example. The private view separates tool status from data quality and shows authorized ledger costs beneath single-stock replies. See [verification scope](docs/validation/mobile-design.md).
+
 **2026-12-17 · v233** adds G09, U07 and U08, bringing the total to 117. See the [current matrix](docs/agent-requirements.json) and [test scope](docs/validation/mobile-hub.md). Dated results below apply to earlier versions.
 
 ## Ask a question

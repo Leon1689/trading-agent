@@ -177,7 +177,7 @@ export function SeriesChart({
               note,
             })}
           >
-            <line x1="20" y1="158" x2="580" y2="158" stroke="#d5ded8" />
+            <line x1="20" y1="158" x2="580" y2="158" stroke="var(--taste-line)" />
             {filtered.map((row, index) => {
               const value = row.values[column?.key ?? ''];
               if (
@@ -199,14 +199,20 @@ export function SeriesChart({
                   cx={20 + (index / Math.max(1, filtered.length - 1)) * 560}
                   cy={y}
                   r="3"
-                  fill="#217455"
+                  fill="var(--taste-accent)"
                 >
                   <title>{`${row.x} · ${column?.label}: ${value} ${column?.unit}`}</title>
                 </circle>
               );
             })}
             {graph.paths.map((path, index) => (
-              <path key={index} d={path} fill="none" stroke="#217455" strokeWidth="2.5" />
+              <path
+                key={index}
+                d={path}
+                fill="none"
+                stroke="var(--taste-accent)"
+                strokeWidth="2.5"
+              />
             ))}
           </svg>
           <p className="fine-print">

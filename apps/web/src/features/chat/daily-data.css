@@ -12,7 +12,7 @@
 .daily-workspace fieldset {
   margin: 0;
   padding: 0.8rem;
-  border: 1px solid var(--line, #d3ddd6);
+  border: 1px solid var(--line, var(--taste-line));
   border-radius: 0.8rem;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
@@ -35,7 +35,7 @@
   width: 1.1rem;
   height: 1.1rem;
   flex: none;
-  accent-color: var(--accent, #1e583f);
+  accent-color: var(--accent, var(--taste-action));
 }
 .daily-workspace fieldset :is(select, input:not([type='checkbox'])) {
   width: 100%;
@@ -83,7 +83,7 @@
 .daily-report .daily-list li,
 .daily-index,
 .daily-curve {
-  border: 1px solid var(--line, #d3ddd6);
+  border: 1px solid var(--line, var(--taste-line));
   padding: 0.8rem;
   border-radius: 0.8rem;
 }
@@ -127,7 +127,7 @@
 .daily-method,
 .daily-credit {
   padding: 0.7rem 0;
-  border-block-start: 1px solid var(--line, #d3ddd6);
+  border-block-start: 1px solid var(--line, var(--taste-line));
   margin-block: 0.8rem;
 }
 .daily-report a {

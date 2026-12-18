@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>trading agent · 白底深蓝 · 手机对话设计规范</title>
+<style>
+:root {--canvas:#e9edf4;--canvas-ink:#43546d;--canvas-ink-strong:#0b1d3c}
+:root {
+  --taste-ground: #ffffff;
+  --taste-paper: #ffffff;
+  --taste-ink: #0b1d3c;
+  --taste-ink-soft: #52647e;
+  --taste-bubble: #edf3fc;
+  --taste-line: #dfe7f2;
+  --taste-accent: #174d9a;
+  --taste-wash: #eaf2ff;
+  --taste-action: #103a77;
+  --taste-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', system-ui, sans-serif;
+  --taste-hit: 44px;
+  --taste-radius: 22px;
+  --taste-shadow: 0 8px 25px #122f610a, 0 2px 5px #10255405;
+}
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · 手机研究对话
+Source: 香港 App Store 6759138386 第三张宣传图，2026-12-18。source.jpg is the reference: not committed, remove it before sharing.
+        语音补充参照第四张图和 RockFlow 指南。触控尺寸、字体、字号和图标为本产品选择，非原应用源码。
+Feels: 白底、海军蓝标题与行动按钮。提问靠右，回答和证据卡左对齐，语音和文字共用输入框。
+Rules:
+  - 手机内屏取样 #fafafa，用户气泡 #efefef，结果载体近白。参考图 95% 的像素为亮色。不要把宣传页装饰当成 App 背景。
+  - 原图气泡占内屏约 65%，按内容收窄，宽度上限 82%。回答不套第二层气泡。
+  - 界面白底 #ffffff、正文 #0b1d3c、提问 #edf3fc、按钮 #103a77。强调值只用深蓝 #174d9a。
+  - 输入面板约占屏宽 90%，圆角取 22px。控件集中在右下，触控区至少 44px。
+  - 回答用 16/26px，输入用 17/24px，辅助资料 12–14px。数字使用等宽数字，保留原精度。
+  - 工具过程默认收为 1 行，失败与资料缺项不靠颜色表达。金额卡只突出 1 个核心值。
+Swaps: 根据用户 2026-12-18 最终选择，保留白色背景与深蓝前景。系统无衬线与苹方代替无法由宣传图确定的字体。新绘折线与图标。语音仅模拟，金额为假设。
+Avoid: 复用对方标志、广告话术、整屏黑底、说明段落、暗示语音审批或工具完成即交易成功。
+-->
+<template id="source" data-name="Source · Bobby iOS 03 / 640 × 1138" data-x="0" data-y="0" data-w="430" data-h="765">
+<style>
+:host {display:grid;place-items:center;background:var(--taste-ground);min-width:0;color:var(--taste-ink);font:16px/1.6 var(--taste-sans)}
+*{box-sizing:border-box} h3,p{margin:0} small{color:var(--taste-ink-soft);font-size:13px} button,input,textarea{font:inherit;color:inherit} input::placeholder{color:var(--taste-ink-soft)}
+button {border:0;min-height:var(--taste-hit);background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #426ead;outline-offset:2px}
+button:hover{background:var(--taste-wash)}button:active{filter:brightness(.93)}button:disabled{opacity:.45;cursor:default}
+button.round{width:44px;height:44px;padding:0;border-radius:50%;background:#edf3fb}
+button.dark{background:var(--taste-action);color:white}
+button.dark:hover{background:#092f6e}
+.paper{background:var(--taste-paper);box-shadow:var(--taste-shadow);border:1px solid var(--taste-line);border-radius:var(--taste-radius);padding:18px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wide{width:calc(100% - 32px)}
+</style>
+<style>img{display:block;width:100%}p{color:var(--taste-ink-soft);text-align:center}p strong{color:var(--taste-ink)}</style>
+<img src="source.jpg" width="430" alt="2026 年 12 月 18 日查看的香港 App Store 第三张宣传图，整张对照">
+<p hidden><strong>App Store · 6759138386</strong><br>香港 · 第三张图<br><small>原图仅保留在本地</small></p>
+</template>
+
+<template id="palette" data-name="Palette · 原图分布与产品色" data-x="472" data-y="0" data-w="445" data-h="223">
+<style>
+:host {display:grid;place-items:center;background:var(--taste-ground);min-width:0;color:var(--taste-ink);font:16px/1.6 var(--taste-sans)}
+*{box-sizing:border-box} h3,p{margin:0} small{color:var(--taste-ink-soft);font-size:13px} button,input,textarea{font:inherit;color:inherit} input::placeholder{color:var(--taste-ink-soft)}
+button {border:0;min-height:var(--taste-hit);background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #426ead;outline-offset:2px}
+button:hover{background:var(--taste-wash)}button:active{filter:brightness(.93)}button:disabled{opacity:.45;cursor:default}
+button.round{width:44px;height:44px;padding:0;border-radius:50%;background:#edf3fb}
+button.dark{background:var(--taste-action);color:white}
+button.dark:hover{background:#092f6e}
+.paper{background:var(--taste-paper);box-shadow:var(--taste-shadow);border:1px solid var(--taste-line);border-radius:var(--taste-radius);padding:18px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wide{width:calc(100% - 32px)}
+</style>
+<style>.wide{width:89%}.strip{display:flex;height:42px;margin:13px 0 17px;border-radius:10px;outline:1px solid #ddd;overflow:hidden}.colors{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px}.colors div{display:flex;align-items:center;gap:9px;font-size:13px}.colors i{width:19px;height:19px;border-radius:6px;box-shadow:inset 0 0 0 1px #15152514}code{margin-left:auto;font-size:12px}</style>
+<div class="wide">
+    <div class="line"><b>白底与深蓝</b><small>原图像素分组 · 约 95% 明亮</small></div>
+    <div class="strip"><i title="#f3f3f3 / 68.5%" style="background:#f3f3f3;flex:68.5"></i><i title="#fefefe / 12.8%" style="background:#fefefe;flex:12.8"></i><i title="#e8e8e8 / 9.8%" style="background:#e8e8e8;flex:9.8"></i><i title="#c8caca / 3.4%" style="background:#c8caca;flex:3.4"></i><i title="#959494 / 3.1%" style="background:#959494;flex:3.1"></i><i title="#4c4b4b / 2.5%" style="background:#4c4b4b;flex:2.5"></i></div>
+    <div class="colors"><div><i style="background:#ffffff"></i>页面<code>#ffffff</code></div><div><i style="background:#52647e"></i>副文<code>#52647e</code></div><div><i style="background:#edf3fc"></i>提问<code>#edf3fc</code></div><div><i style="background:#0b1d3c"></i>墨色<code>#0b1d3c</code></div><div><i style="background:#174d9a"></i>强调<code>#174d9a</code></div><div><i style="background:#103a77"></i>操作<code>#103a77</code></div></div>
+    </div>
+</template>
+
+<template id="font" data-name="Fonts · 系统无衬线与苹方" data-x="472" data-y="280" data-w="445" data-h="206">
+<style>
+:host {display:grid;place-items:center;background:var(--taste-ground);min-width:0;color:var(--taste-ink);font:16px/1.6 var(--taste-sans)}
+*{box-sizing:border-box} h3,p{margin:0} small{color:var(--taste-ink-soft);font-size:13px} button,input,textarea{font:inherit;color:inherit} input::placeholder{color:var(--taste-ink-soft)}
+button {border:0;min-height:var(--taste-hit);background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #426ead;outline-offset:2px}
+button:hover{background:var(--taste-wash)}button:active{filter:brightness(.93)}button:disabled{opacity:.45;cursor:default}
+button.round{width:44px;height:44px;padding:0;border-radius:50%;background:#edf3fb}
+button.dark{background:var(--taste-action);color:white}
+button.dark:hover{background:#092f6e}
+.paper{background:var(--taste-paper);box-shadow:var(--taste-shadow);border:1px solid var(--taste-line);border-radius:var(--taste-radius);padding:18px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wide{width:calc(100% - 32px)}
+</style>
+<style>.wide{width:89%}b{font-size:53px;letter-spacing:-2px;font-weight:550}small{font-size:12px;line-height:1.42}.line+.line{border-top:1px solid var(--taste-line);padding:3px 0}.line:nth-child(3) strong{font-weight:550}.line:last-child strong{font-weight:680}</style>
+<div class="wide"><div class="line"><b>Aa 盈</b><small>ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 · 系统字体 / 苹方</small></div><div class="line">现金流 <small>400 · 正文</small></div><div class="line"><strong>研究笔记</strong><small>550 · 控件</small></div><div class="line"><strong>Q4 review</strong><small>680 · 标题</small></div></div>
+</template>
+
+<template id="scale" data-name="Type scale · 界面字号与字重" data-x="472" data-y="543" data-w="445" data-h="222">
+<style>
+:host {display:grid;place-items:center;background:var(--taste-ground);min-width:0;color:var(--taste-ink);font:16px/1.6 var(--taste-sans)}
+*{box-sizing:border-box} h3,p{margin:0} small{color:var(--taste-ink-soft);font-size:13px} button,input,textarea{font:inherit;color:inherit} input::placeholder{color:var(--taste-ink-soft)}
+button {border:0;min-height:var(--taste-hit);background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #426ead;outline-offset:2px}
+button:hover{background:var(--taste-wash)}button:active{filter:brightness(.93)}button:disabled{opacity:.45;cursor:default}
+button.round{width:44px;height:44px;padding:0;border-radius:50%;background:#edf3fb}
+button.dark{background:var(--taste-action);color:white}
+button.dark:hover{background:#092f6e}
+.paper{background:var(--taste-paper);box-shadow:var(--taste-shadow);border:1px solid var(--taste-line);border-radius:var(--taste-radius);padding:18px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wide{width:calc(100% - 32px)}
+</style>
+<style>.wide{width:89%;display:grid;gap:7px}.line:first-child span{letter-spacing:-.02em}small{font-variant-numeric:tabular-nums}</style>
+<div class="wide"><div class="line"><span style="font:680 25px/33px var(--taste-sans)">季度观察</span><small>空态 · 680 · 25/33 · −.02em</small></div><div class="line"><span style="font:650 20px/28px var(--taste-sans)">港口科技</span><small>卡片 · 650 · 20/28 · 0</small></div><div class="line"><span style="font:400 17px/24px var(--taste-sans)">利润从哪里来？</span><small>输入 · 400 · 17/24 · 0</small></div><div class="line"><span style="font:400 16px/26px var(--taste-sans)">经营现金流保持为正。</span><small>正文 · 400 · 16/26 · 0</small></div><div class="line"><span style="font:550 14px/20px var(--taste-sans)">查阅明细</span><small>入口 · 550 · 14/20 · 0</small></div><div class="line"><span style="font:500 12px/18px var(--taste-sans)">示例数据</span><small>标注 · 500 · 12/18 · 0</small></div></div>
+</template>
+
+<template id="signature" data-name="Signature · 提问、回答与内嵌卡片" data-x="959" data-y="0" data-w="408" data-h="320">
+<style>
+:host {display:grid;place-items:center;background:var(--taste-ground);min-width:0;color:var(--taste-ink);font:16px/1.6 var(--taste-sans)}
+*{box-sizing:border-box} h3,p{margin:0} small{color:var(--taste-ink-soft);font-size:13px} button,input,textarea{font:inherit;color:inherit} input::placeholder{color:var(--taste-ink-soft)}
+button {border:0;min-height:var(--taste-hit);background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #426ead;outline-offset:2px}
+button:hover{background:var(--taste-wash)}button:active{filter:brightness(.93)}button:disabled{opacity:.45;cursor:default}
+button.round{width:44px;height:44px;padding:0;border-radius:50%;background:#edf3fb}
+button.dark{background:var(--taste-action);color:white}
+button.dark:hover{background:#092f6e}
+.paper{background:var(--taste-paper);box-shadow:var(--taste-shadow);border:1px solid var(--taste-line);border-radius:var(--taste-radius);padding:18px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wide{width:calc(100% - 32px)}
+</style>
+<style>.q{background:var(--taste-bubble);padding:10px 14px;border-radius:18px 18px 5px 18px;max-width:80%;width:fit-content;margin:0 0 14px auto}.paper{margin-top:12px;padding:12px 16px;border-radius:17px}.paper svg{display:block;width:100%;margin-top:8px}</style>
+<div class="wide"><p class="q">最近三个季度的现金流如何？</p><p>第三季度回升。经营现金流从第二季度的 42 万增至 56 万，仍低于第一季度。</p><section class="paper"><div class="line"><strong>经营现金流</strong><small>虚拟示例 · 万美元</small></div><svg role="img" aria-label="第 1 季 60 万，第 2 季 42 万，第 3 季 56 万" viewBox="0 0 320 68"><path d="M17 16 160 48 303 23" stroke="#175198" stroke-width="2" fill="none"/><circle cx="17" cy="16" r="3" fill="#175198"/><text fill="#0b1d3c" x="17" y="35" text-anchor="middle" font-size="12">60</text><circle cx="160" cy="48" r="3" fill="#175198"/><text fill="#0b1d3c" x="160" y="65" text-anchor="middle" font-size="12">42</text><circle cx="303" cy="23" r="3" fill="#175198"/><text fill="#0b1d3c" x="303" y="42" text-anchor="middle" font-size="12">56</text></svg></section></div>
+</template>
+
+<template id="tools" data-name="Tools · 实现方案，点击展开" data-x="959" data-y="377" data-w="408" data-h="133">
+<style>
+:host {display:grid;place-items:center;background:var(--taste-ground);min-width:0;color:var(--taste-ink);font:16px/1.6 var(--taste-sans)}
+*{box-sizing:border-box} h3,p{margin:0} small{color:var(--taste-ink-soft);font-size:13px} button,input,textarea{font:inherit;color:inherit} input::placeholder{color:var(--taste-ink-soft)}
+button {border:0;min-height:var(--taste-hit);background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #426ead;outline-offset:2px}
+button:hover{background:var(--taste-wash)}button:active{filter:brightness(.93)}button:disabled{opacity:.45;cursor:default}
+button.round{width:44px;height:44px;padding:0;border-radius:50%;background:#edf3fb}
+button.dark{background:var(--taste-action);color:white}
+button.dark:hover{background:#092f6e}
+.paper{background:var(--taste-paper);box-shadow:var(--taste-shadow);border:1px solid var(--taste-line);border-radius:var(--taste-radius);padding:18px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wide{width:calc(100% - 32px)}
+</style>
+<style>details{width:88%;font-size:14px}summary{display:flex;gap:8px;cursor:pointer;align-items:center;padding:7px 0}summary svg{color:var(--taste-accent)}summary small{margin-left:auto}details div{border-top:1px solid var(--taste-line);padding-top:7px}</style>
+<details class="wide" open><summary><svg aria-hidden="true" data-icon="ok" viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M5 12l4 4 10-10"/></svg><b>市场研究</b><small>完成 · 1 份资料</small></summary><div>示例财报 · 第 8 页</div><small>缺项　未提供去年同期数据</small></details>
+</template>
+
+<template id="entry" data-name="Input · 快捷问题与输入框" data-x="959" data-y="567" data-w="408" data-h="198">
+<style>
+:host {display:grid;place-items:center;background:var(--taste-ground);min-width:0;color:var(--taste-ink);font:16px/1.6 var(--taste-sans)}
+*{box-sizing:border-box} h3,p{margin:0} small{color:var(--taste-ink-soft);font-size:13px} button,input,textarea{font:inherit;color:inherit} input::placeholder{color:var(--taste-ink-soft)}
+button {border:0;min-height:var(--taste-hit);background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #426ead;outline-offset:2px}
+button:hover{background:var(--taste-wash)}button:active{filter:brightness(.93)}button:disabled{opacity:.45;cursor:default}
+button.round{width:44px;height:44px;padding:0;border-radius:50%;background:#edf3fb}
+button.dark{background:var(--taste-action);color:white}
+button.dark:hover{background:#092f6e}
+.paper{background:var(--taste-paper);box-shadow:var(--taste-shadow);border:1px solid var(--taste-line);border-radius:var(--taste-radius);padding:18px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wide{width:calc(100% - 32px)}
+</style>
+<style>:host{background:radial-gradient(ellipse at 66% 120%,#e4edff,transparent 75%),var(--taste-ground)}nav{display:flex;gap:8px;margin:0 0 9px}nav button{border-radius:15px;font-size:14px;padding:0 13px;box-shadow:var(--taste-shadow)}nav svg{color:var(--taste-accent)}input{border:0;font-size:17px;display:block;width:100%;padding:0 4px;margin:2px 0 9px}.paper{padding:12px}.line>div{display:flex;gap:6px}</style>
+<div class="wide"><nav><button type="button"><svg aria-hidden="true" data-icon="chart" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M4 5v15h16M8 15l4-6 3 3 5-7"/></svg>比营收</button><button type="button"><svg aria-hidden="true" data-icon="doc" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M5 3h10l4 4v14H5zM15 3v5h4M9 12h6M9 16h4"/></svg>读报告</button><button type="button"><svg aria-hidden="true" data-icon="calc" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M4 4h16v16H4zM8 9h8M9 15h.1M15 15h.1"/></svg>看费用</button></nav><div class="paper"><input aria-label="问题" placeholder="输入研究问题"><div class="line"><small>示例</small><div><button class="round dark" type="button" aria-label="模拟填字，不录音"><svg aria-hidden="true" data-icon="mic" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6"/></svg></button><button class="round" type="button" disabled aria-label="演示清空，不发送"><svg aria-hidden="true" data-icon="up" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button></div></div></div></div>
+</template>
+
+<template id="brand" data-name="Mark · 自有折线标记" data-x="1409" data-y="0" data-w="340" data-h="178">
+<style>
+:host {display:grid;place-items:center;background:var(--taste-ground);min-width:0;color:var(--taste-ink);font:16px/1.6 var(--taste-sans)}
+*{box-sizing:border-box} h3,p{margin:0} small{color:var(--taste-ink-soft);font-size:13px} button,input,textarea{font:inherit;color:inherit} input::placeholder{color:var(--taste-ink-soft)}
+button {border:0;min-height:var(--taste-hit);background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #426ead;outline-offset:2px}
+button:hover{background:var(--taste-wash)}button:active{filter:brightness(.93)}button:disabled{opacity:.45;cursor:default}
+button.round{width:44px;height:44px;padding:0;border-radius:50%;background:#edf3fb}
+button.dark{background:var(--taste-action);color:white}
+button.dark:hover{background:#092f6e}
+.paper{background:var(--taste-paper);box-shadow:var(--taste-shadow);border:1px solid var(--taste-line);border-radius:var(--taste-radius);padding:18px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wide{width:calc(100% - 32px)}
+</style>
+<style>:host{background:radial-gradient(ellipse at center,#d6e7ff66,transparent 69%),var(--taste-ground)}div{display:grid;place-items:center;filter:drop-shadow(0 12px 14px #10458a26)}</style>
+<div><svg xmlns="http://www.w3.org/2000/svg" width="100" height="88" viewBox="0 0 100 88" fill="none" aria-hidden="true">
+<defs>
+<linearGradient id="firstFold" x1="7" y1="70" x2="41" y2="25" gradientUnits="userSpaceOnUse"><stop stop-color="#55a8ff"/><stop offset=".56" stop-color="#296ed1"/><stop offset="1" stop-color="#12347c"/></linearGradient>
+<linearGradient id="midFold" x1="55" y1="67" x2="37" y2="21" gradientUnits="userSpaceOnUse"><stop stop-color="#061d50"/><stop offset=".5" stop-color="#103e93"/><stop offset="1" stop-color="#75b7ff"/></linearGradient>
+<linearGradient id="lastFold" x1="50" y1="56" x2="87" y2="9" gradientUnits="userSpaceOnUse"><stop stop-color="#092d70"/><stop offset=".55" stop-color="#135ac4"/><stop offset="1" stop-color="#55a8ff"/></linearGradient>
+</defs>
+<path d="M5 65 33 26Q36 22 41 22H56L25 65Q22 69 17 69H7Q2 69 5 65Z" fill="url(#firstFold)"/>
+<path d="M40 22H56L70 61Q72 66 66 66H51L37 27Q36 24 40 22Z" fill="url(#midFold)"/>
+<path d="M50 64Q52 66 56 61L80 16Q82 12 86 12H97L71 62Q68 68 63 68H55Q52 68 50 64Z" fill="url(#lastFold)"/>
+<path d="M50 64Q52 66 56 61L80 16Q82 12 86 12L89 12Q85 13 82 18L58 62Q52 69 50 64Z" fill="#c3e4ff" opacity=".57"/>
+<path d="m60 6 2.3 6.6L69 15l-6.7 2.4L60 24l-2.3-6.6L51 15l6.7-2.4L60 6Z" fill="#2471cb"/>
+</svg></div>
+</template>
+
+<template id="voice" data-name="Voice · 状态示意，无录音" data-x="1409" data-y="235" data-w="340" data-h="163">
+<style>
+:host {display:grid;place-items:center;background:var(--taste-ground);min-width:0;color:var(--taste-ink);font:16px/1.6 var(--taste-sans)}
+*{box-sizing:border-box} h3,p{margin:0} small{color:var(--taste-ink-soft);font-size:13px} button,input,textarea{font:inherit;color:inherit} input::placeholder{color:var(--taste-ink-soft)}
+button {border:0;min-height:var(--taste-hit);background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #426ead;outline-offset:2px}
+button:hover{background:var(--taste-wash)}button:active{filter:brightness(.93)}button:disabled{opacity:.45;cursor:default}
+button.round{width:44px;height:44px;padding:0;border-radius:50%;background:#edf3fb}
+button.dark{background:var(--taste-action);color:white}
+button.dark:hover{background:#092f6e}
+.paper{background:var(--taste-paper);box-shadow:var(--taste-shadow);border:1px solid var(--taste-line);border-radius:var(--taste-radius);padding:18px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wide{width:calc(100% - 32px)}
+</style>
+<style>.wave{display:flex;align-items:center;gap:4px}.wave i{width:3px;background:var(--taste-accent);border-radius:2px}.line{margin-top:12px}.line>div:last-child{display:flex;gap:6px}button{font-size:24px}</style>
+<div class="paper wide"><p>这个季度的收入…</p><div class="line"><div class="wave"><i style="height:6px"></i><i style="height:15px"></i><i style="height:23px"></i><i style="height:10px"></i><i style="height:7px"></i><i style="height:13px"></i><i style="height:25px"></i><i style="height:17px"></i><i style="height:6px"></i><i style="height:11px"></i><i style="height:14px"></i><i style="height:23px"></i><i style="height:11px"></i><i style="height:9px"></i><i style="height:5px"></i></div><div><button type="button" class="round" aria-label="取消示意">×</button> <button type="button" aria-label="结束示意" class="round dark"><svg aria-hidden="true" data-icon="stop" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M7 7h10v10H7Z"/></svg></button></div></div></div>
+</template>
+
+<template id="application" data-name="Application · 假设成本与权利金" data-x="1409" data-y="455" data-w="340" data-h="310">
+<style>
+:host {display:grid;place-items:center;background:var(--taste-ground);min-width:0;color:var(--taste-ink);font:16px/1.6 var(--taste-sans)}
+*{box-sizing:border-box} h3,p{margin:0} small{color:var(--taste-ink-soft);font-size:13px} button,input,textarea{font:inherit;color:inherit} input::placeholder{color:var(--taste-ink-soft)}
+button {border:0;min-height:var(--taste-hit);background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #426ead;outline-offset:2px}
+button:hover{background:var(--taste-wash)}button:active{filter:brightness(.93)}button:disabled{opacity:.45;cursor:default}
+button.round{width:44px;height:44px;padding:0;border-radius:50%;background:#edf3fb}
+button.dark{background:var(--taste-action);color:white}
+button.dark:hover{background:#092f6e}
+.paper{background:var(--taste-paper);box-shadow:var(--taste-shadow);border:1px solid var(--taste-line);border-radius:var(--taste-radius);padding:18px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wide{width:calc(100% - 32px)}
+</style>
+<style>.wide{font-size:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.pair div:last-child b{color:var(--taste-accent)}article>.line{padding:6px 0}article>.line:last-child{border-top:1px solid var(--taste-line);margin-top:4px;padding-top:12px}header strong{font-size:18px}</style>
+<article class="paper wide"><header class="line"><strong>每股成本</strong><small>100 股 · USD</small></header><div class="pair"><div><small>名义成本</small><b>200.00</b></div><div><small>个人成本</small><b>198.57</b></div></div><div class="line"><span>卖方净收入</span><span>+445.00</span></div><div class="line"><span>长期期权净支出</span><span>−302.00</span></div><div class="line"><strong>每股摊薄</strong><strong>1.43</strong></div></article>
+</template>
+
+<script>
+taste.setup('source',root=>{
+ const img=root.querySelector('img')
+ const fallback=()=>{img.remove();root.querySelector('p').hidden=false}
+ if(img.complete&&!img.naturalWidth) fallback()
+ else img.onerror=fallback
+})
+taste.setup('entry',root=>{
+const input=root.querySelector('input')
+const questions=['两个季度的收入有什么变化？','这份年报有哪些风险？','费用如何影响净额？','本季度的研发投入是多少？','']
+const buttons=root.querySelectorAll('button')
+const update=()=>{buttons[4].disabled=!input.value.trim();buttons[4].classList.toggle('dark',!buttons[4].disabled)}
+input.oninput=update
+buttons.forEach((b,i)=>b.onclick=()=>{input.value=questions[i];update();input.focus()})
+})
+taste.setup('voice',root=>{
+ const p=root.querySelector('p')
+ const wave=root.querySelector('.wave')
+ const buttons=root.querySelectorAll('button')
+ const replay=document.createElement('button')
+ replay.type='button'
+ replay.textContent='重新演示'
+ replay.style.cssText='font-size:14px;color:var(--taste-action);border-radius:15px'
+ const row=wave.parentElement
+ const restore=()=>{replay.remove();p.textContent='这个季度的收入…';wave.style.display='flex';buttons.forEach(b=>b.style.display='inline-flex');buttons[0].focus()}
+ replay.onclick=restore
+ buttons.forEach((b,i)=>b.onclick=()=>{
+    p.textContent=i?'这个季度的收入如何？':'已取消'
+    wave.style.display='none'
+    buttons.forEach(button=>button.style.display='none')
+    row.prepend(replay)
+    replay.focus()
+ })
+})
+</script>
+</body>
+</html>

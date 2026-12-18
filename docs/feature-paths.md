@@ -1295,7 +1295,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 - 界面组件　[`VoiceInput`](../apps/web/src/features/voice/VoiceInput.tsx)、[`ReadAloud`](../apps/web/src/features/voice/ReadAloud.tsx)、[`PwaAccess`](../apps/web/src/app/PwaAccess.tsx)
 - 应用服务　[`start`](../packages/application/src/chat-jobs.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/chats/:id/turns`
-- 原验收条件　提供移动端自适应与 PWA 访问、语音输入和朗读。点击问题框旁的麦克风直接开始，应用不重复询问，仅遵循系统授权。说完自动将最终文字填入同一可编辑输入框，保留已有文字，无独立核对或加入草稿步骤。用户主动发送，语音不能直接审批。无需商业原生应用上架。
+- 原验收条件　提供移动端自适应与 PWA 访问、语音输入和朗读。点击问题框旁的麦克风直接开始，应用不重复询问，仅遵循系统授权。说完自动将最终文字填入同一可编辑输入框，保留已有文字，无独立核对或加入草稿步骤。用户主动发送，语音不能直接审批。无需商业原生应用上架。听写状态在原问题框内显示。取消或拒绝麦克风权限时保留输入，键盘出现时保留问题框与主要操作。
 - 关联行为测试
   - [dictation preserves symbols/numbers, does not duplicate repeated results or send a draft](../apps/web/test/voice-access.test.js)
   - [dictation abort detaches callbacks and ignores already queued results across sessions](../apps/web/test/voice-access.test.js)

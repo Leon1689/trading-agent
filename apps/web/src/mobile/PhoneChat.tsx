@@ -1,55 +1,66 @@
-import { useState, useRef, useEffect, type ReactNode } from 'react';
+import { useCallback, useState, useRef, useEffect, type ReactNode } from 'react';
 import {
   PhoneTurnSchema,
   type PhoneTurn,
   type PhoneState,
 } from '../../../../packages/contracts/src/private-mobile.ts';
 import { ReplyText } from '../features/chat/ReplyText.tsx';
-import { QuestionBox, Starters } from './Composer.tsx';
+import { QuestionBox, Starters, Welcome } from './Composer.tsx';
 import { ReadAloud } from '../features/voice/ReadAloud.tsx';
 import { useI18n } from '../shared/i18n.tsx';
-import { PhoneCosts } from './PhoneCosts.tsx';
+import { PhoneCosts, type CostVisibility } from './PhoneCosts.tsx';
+import { ToolActivity } from '../shared/ToolActivity.tsx';
 import { phonePost } from './client.ts';
 
 type Active = Extract<PhoneState, { state: 'LINKED' }>;
 const running = (v: PhoneTurn): boolean => v.state === 'RUNNING' || v.state === 'QUEUED';
 function Answer({ answer, visible }: { visible: boolean; answer: PhoneTurn }): ReactNode {
   const t = useI18n();
-  const labels = { STARTED: '工具正在运行', DONE: '工具已完成', FAILED: '工具调用未成功' } as const;
   return (
     <section className="phone-answer">
       <p className="phone-question">{answer.question}</p>
-      {answer.tools.map((item, i) => (
-        <small key={i}>
-          {t(labels[item.state])} · {item.task}
-        </small>
-      ))}
+      <ToolActivity steps={answer.tools} running={running(answer)} />
       {answer.text && (
         <div className="phone-output">
           <ReplyText answer={answer.text} />
         </div>
       )}
-      {running(answer) && <p role="status">{t('正在核对工具和结果…')}</p>}
+      {running(answer) && !answer.tools.some((item) => item.state === 'STARTED') && (
+        <p role="status" className="phone-working">
+          {t('正在核对工具和结果…')}
+        </p>
+      )}
       {!running(answer) && answer.state !== 'COMPLETED' && (
         <p role="alert">{t('本轮未正常完成。请先在电脑核对，没有自动重发。')}</p>
       )}
       {answer.truncated && <p>{t('本页仅展示部分结果，请在电脑查看完整记录。')}</p>}
-      {(answer.sources.length > 0 || answer.warnings.length > 0) && (
-        <details>
-          <summary>{t('查看依据与缺项')}</summary>
-          {answer.sources.map((s, i) => (
-            <p key={i}>
-              {s.label} · {s.source ?? '—'} · {s.asOf ?? t('时点未知')}
-            </p>
-          ))}
-          {answer.warnings.map((s, i) => (
-            <p key={i}>{s}</p>
-          ))}
-        </details>
-      )}
-      {answer.state === 'COMPLETED' && answer.text && (
-        <ReadAloud disabled={!visible} text={answer.text} />
-      )}
+      <div className="evidence-tools">
+        {(answer.sources.length > 0 || answer.warnings.length > 0) && (
+          <details className="source-list">
+            <summary>
+              <span>{t('查看依据与缺项')}</span>
+              {answer.sources.length > 0 && <b>{answer.sources.length}</b>}
+              {answer.warnings.length > 0 && (
+                <span className="source-warning">{t('有资料缺项')}</span>
+              )}
+            </summary>
+            {answer.sources.map((s, i) => (
+              <p key={i}>
+                {s.label} · {s.source ?? '—'} · {s.asOf ?? t('时点未知')}
+              </p>
+            ))}
+            {answer.warnings.map((s, i) => (
+              <p key={i} className="source-warning">
+                {s === 'INCOMPLETE_FILING_METRICS' && <strong>{t('未取得完整财报指标')} · </strong>}
+                {s}
+              </p>
+            ))}
+          </details>
+        )}
+        {answer.state === 'COMPLETED' && answer.text && (
+          <ReadAloud disabled={!visible} text={answer.text} />
+        )}
+      </div>
     </section>
   );
 }
@@ -62,10 +73,12 @@ export interface ConversationMemory {
   expiresAt: string;
 }
 export interface ConversationProps {
+  amounts: CostVisibility;
   resume: ConversationMemory | null;
   remember: (value: ConversationMemory) => void;
 }
 export function PhoneChat({
+  amounts,
   access,
   refresh,
   visible,
@@ -87,6 +100,7 @@ export function PhoneChat({
   const [pending, setPending] = useState(access.current);
   const [uncertain, setUncertain] = useState(false);
   const [sending, setSending] = useState(false);
+  const [outgoing, setOutgoing] = useState('');
   const lock = useRef(false);
   const active = useRef<AbortController | null>(null);
   const latest = history.at(-1);
@@ -134,6 +148,7 @@ export function PhoneChat({
     setSending(true);
     setPending(requestId);
     const message = draft.trim();
+    setOutgoing(message);
     setDraft('');
     try {
       const turn = await phonePost(
@@ -159,6 +174,12 @@ export function PhoneChat({
     const el = scroll.current;
     if (el && visible && (follow.current || sending)) el.scrollTop = el.scrollHeight;
   }, [latest, visible, sending]);
+  // Reveal the first cost figures once, without displacing the whole answer or
+  // pulling a reader back down on the five-second recheck.
+  const revealCost = useCallback(() => {
+    const el = scroll.current;
+    if (el && follow.current) el.scrollTop += Math.round(el.clientHeight * 0.52);
+  }, []);
   const sym =
     latest?.state === 'COMPLETED' && latest.symbols.length === 1 ? latest.symbols[0] : undefined;
   return (
@@ -171,12 +192,21 @@ export function PhoneChat({
           follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 80;
         }}
       >
-        {!history.length && !draft.trim() && !busy && <Starters onPick={setDraft} />}
+        {!history.length && !busy && <Welcome />}
         {history.map((v) => (
           <Answer key={v.requestId} answer={v} visible={visible} />
         ))}
-        {sending && <p role="status">{t('正在核对工具和结果…')}</p>}
-        {visible && sym && access.permissions.costs && <PhoneCosts key={sym} symbol={sym} inline />}
+        {(sending || (uncertain && latest?.requestId !== pending)) && outgoing && (
+          <p className="phone-question">{outgoing}</p>
+        )}
+        {sending && (
+          <p className="phone-working" role="status">
+            {t('正在核对工具和结果…')}
+          </p>
+        )}
+        {visible && !busy && sym && access.permissions.costs && (
+          <PhoneCosts key={sym} amounts={amounts} symbol={sym} onReady={revealCost} inline />
+        )}
         {uncertain && (
           <div role="alert">
             <p>{t('连接状态未知，未重复发送。请先查回结果。')}</p>
@@ -185,6 +215,7 @@ export function PhoneChat({
         )}
         {!busy && access.remaining === 0 && <p role="status">{t('提问次数已用完')}</p>}
       </div>
+      {!history.length && !draft.trim() && !busy && <Starters onPick={setDraft} />}
       <QuestionBox
         value={draft}
         update={setDraft}
@@ -194,7 +225,12 @@ export function PhoneChat({
           follow.current = true;
           void ask();
         }}
-      />
+      >
+        <small className="engine-label">
+          <i aria-hidden="true" />
+          DeepSeek
+        </small>
+      </QuestionBox>
     </>
   );
 }

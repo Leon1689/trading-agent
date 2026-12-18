@@ -22,6 +22,7 @@ export function VoiceInput({
   const t = useI18n();
   const locale = useLanguageLocale();
   const [phase, setPhase] = useState<DictationPhase>('IDLE');
+  const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
   const control = useRef<ReturnType<typeof createDictation> | null>(null);
   // An in-flight turn must append to the latest edited question, never to a captured snapshot.
@@ -35,6 +36,11 @@ export function VoiceInput({
     const instance = createDictation(factory, (state) => {
       const target = current.current;
       setPhase(state.phase);
+      setPreview(
+        active(state.phase) && !target.disabled && !document.hidden
+          ? [state.text, state.interim].filter(Boolean).join(' ').slice(-180)
+          : '',
+      );
       target.onActive?.(active(state.phase));
       setError(state.error);
       if (state.phase !== 'FINAL' || target.disabled || document.hidden) return;
@@ -79,7 +85,53 @@ export function VoiceInput({
     control.current.start(locale === 'en' ? 'en-US' : locale);
   }
   return (
-    <div className="voice-inline">
+    <div className="voice-inline" data-voice={phase}>
+      {listening && (
+        <>
+          <div className="voice-live">
+            <span role="status">
+              {phase === 'STOPPING'
+                ? t('正在识别…')
+                : phase === 'LISTENING'
+                  ? t('正在听…')
+                  : t('正在启动…')}
+            </span>
+            <span className="voice-wave" aria-hidden="true">
+              {Array.from({ length: 15 }, (_, i) => (
+                <i key={i} />
+              ))}
+            </span>
+            {preview && (
+              <span className="voice-fragment" aria-hidden="true">
+                {preview}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            className="voice-cancel"
+            aria-label={t('取消本次听写')}
+            title={t('取消本次听写')}
+            onClick={() => {
+              control.current?.cancel();
+              document.getElementById(inputId)?.focus();
+            }}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6 18 18M18 6 6 18" />
+            </svg>
+          </button>
+        </>
+      )}
       <button
         type="button"
         className="voice-mic"
@@ -100,7 +152,7 @@ export function VoiceInput({
             strokeLinecap="round"
             aria-hidden="true"
           >
-            <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4" />
+            <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />
           </svg>
         ) : (
           <svg
@@ -117,18 +169,17 @@ export function VoiceInput({
           </svg>
         )}
       </button>
-      {listening && (
-        <span className="voice-note" role="status">
-          {phase === 'STOPPING'
-            ? t('正在识别…')
-            : phase === 'LISTENING'
-              ? t('正在听…')
-              : t('正在启动…')}
-        </span>
-      )}
       {error && (
         <span className="voice-note" role="alert">
           {voiceErrorCopy(error, t)}
+          <button
+            className="voice-dismiss"
+            type="button"
+            aria-label={t('清除语音提示')}
+            onClick={() => setError('')}
+          >
+            ×
+          </button>
         </span>
       )}
     </div>

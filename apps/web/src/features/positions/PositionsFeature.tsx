@@ -105,7 +105,6 @@ function AccountPositions({
     <section className="feature-page">
       <header className="section-heading">
         <div>
-          <span className="eyebrow">{t('账户与数据时点始终明确')}</span>
           <h2>{t('持仓简报')}</h2>
         </div>
         <button type="button" data-feature-target="privacy" aria-pressed={hidden} onClick={privacy}>

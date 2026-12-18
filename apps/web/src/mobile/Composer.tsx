@@ -3,38 +3,46 @@ import { useI18n } from '../shared/i18n.tsx';
 import { VoiceInput } from '../features/voice/VoiceInput.tsx';
 import { appendDictation } from '../features/voice/dictation.ts';
 import { SymbolIcon } from './shell.tsx';
+import { AgentMark } from '../shared/AgentMark.tsx';
+
+export function Welcome(): ReactNode {
+  const t = useI18n();
+  return (
+    <div className="start">
+      <AgentMark />
+      <h1>{t('今天想研究什么？')}</h1>
+    </div>
+  );
+}
 
 export function Starters({ onPick }: { onPick: (value: string) => void }): ReactNode {
   const t = useI18n();
   return (
-    <div className="start">
-      <img src="./icon-192.png" width="72" height="72" alt="" />
-      <div className="prompts" role="group" aria-label={t('示例问题')}>
-        <button
-          className="prompt"
-          type="button"
-          onClick={() => onPick(t('帮我查苹果最近的年报，对比营收和经营现金流，附原文链接。'))}
-        >
-          <SymbolIcon name="report" />
-          {t('查财报')}
-        </button>
-        <button
-          className="prompt"
-          type="button"
-          onClick={() => onPick(t('帮我查苹果最近的公告，列出重要变化和原文出处。'))}
-        >
-          <SymbolIcon name="news" />
-          {t('看公告')}
-        </button>
-        <button
-          className="prompt"
-          type="button"
-          onClick={() => onPick(t('怎样把收到的权利金和买入长期期权的支出一起计入个人持股成本？'))}
-        >
-          <SymbolIcon name="cost" />
-          {t('算成本')}
-        </button>
-      </div>
+    <div className="prompts" role="group" aria-label={t('示例问题')}>
+      <button
+        className="prompt"
+        type="button"
+        onClick={() => onPick(t('帮我查苹果最近的年报，对比营收和经营现金流，附原文链接。'))}
+      >
+        <SymbolIcon name="report" />
+        {t('查财报')}
+      </button>
+      <button
+        className="prompt"
+        type="button"
+        onClick={() => onPick(t('帮我查苹果最近的公告，列出重要变化和原文出处。'))}
+      >
+        <SymbolIcon name="news" />
+        {t('看公告')}
+      </button>
+      <button
+        className="prompt"
+        type="button"
+        onClick={() => onPick(t('怎样把收到的权利金和买入长期期权的支出一起计入个人持股成本？'))}
+      >
+        <SymbolIcon name="cost" />
+        {t('算成本')}
+      </button>
     </div>
   );
 }
@@ -44,7 +52,9 @@ export function QuestionBox({
   disabled = false,
   canSend = false,
   send,
+  children,
 }: {
+  children?: ReactNode;
   value: string;
   update: (value: string) => void;
   disabled?: boolean;
@@ -86,7 +96,7 @@ export function QuestionBox({
       {copied && !dictating && (
         <small role="status">{copied.ok ? t('已复制') : t('请长按文字复制。')}</small>
       )}
-      <div className="question-bar">
+      <div className="question-bar" data-listening={dictating}>
         <textarea
           id="ask"
           ref={field}
@@ -99,39 +109,44 @@ export function QuestionBox({
           placeholder={t('问点什么…')}
           onChange={(e) => change(e.target.value)}
         />
-        <VoiceInput
-          inputId="ask"
-          disabled={disabled}
-          onActive={setDictating}
-          onAccept={(text) => {
-            const next = appendDictation(value, text);
-            if (next.length > max) throw new Error(t('问题超过8000字符，请缩短。'));
-            change(next);
-          }}
-        />
-        {send ? (
-          <button
-            type="button"
-            className="round-send"
-            aria-label={t('发送给 DeepSeek')}
-            disabled={!canSend || disabled || dictating || !value.trim()}
-            onClick={send}
-          >
-            <SymbolIcon name="arrow" />
-          </button>
-        ) : (
-          value.trim() && (
-            <button
-              type="button"
-              className="round-send"
-              aria-label={t('复制问题')}
-              disabled={disabled || dictating}
-              onClick={() => void copyText()}
-            >
-              <SymbolIcon name={copied?.ok ? 'check' : 'copy'} />
-            </button>
-          )
-        )}
+        <div className="question-actions">
+          {!dictating && <div className="question-caption">{children}</div>}
+          <VoiceInput
+            inputId="ask"
+            disabled={disabled}
+            onActive={setDictating}
+            onAccept={(text) => {
+              const next = appendDictation(value, text);
+              if (next.length > max)
+                throw new Error(
+                  send ? t('问题超过8000字符，请缩短。') : t('超过20000字符，请缩短问题。'),
+                );
+              change(next);
+            }}
+          />
+          {!dictating &&
+            (send ? (
+              <button
+                type="button"
+                className="round-send"
+                aria-label={t('发送给 DeepSeek')}
+                disabled={!canSend || disabled || dictating || !value.trim()}
+                onClick={send}
+              >
+                <SymbolIcon name="arrow" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="round-send"
+                aria-label={t('复制问题')}
+                disabled={disabled || !value.trim()}
+                onClick={() => void copyText()}
+              >
+                <SymbolIcon name={copied?.ok ? 'check' : 'copy'} />
+              </button>
+            ))}
+        </div>
       </div>
     </div>
   );

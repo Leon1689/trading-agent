@@ -13,7 +13,7 @@
   display: grid;
   gap: 0.65rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-  border: 1px solid var(--line, #d4ded9);
+  border: 1px solid var(--line, var(--taste-line));
   border-radius: 0.7rem;
   margin: 0 0 0.75rem;
   padding: 0.8rem;
@@ -40,7 +40,7 @@
 }
 .public-workspace .public-toggle input[type='checkbox'] {
   margin: 0;
-  accent-color: var(--accent, #215742);
+  accent-color: var(--accent, var(--taste-action));
   flex: none;
   width: 1.1rem;
   height: 1.1rem;
@@ -55,7 +55,7 @@
 }
 .public-event {
   padding: 1rem;
-  border: 1px solid var(--line, #d5ddd7);
+  border: 1px solid var(--line, var(--taste-line));
   border-radius: 0.85rem;
 }
 .public-event h5 {

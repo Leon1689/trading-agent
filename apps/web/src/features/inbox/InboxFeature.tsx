@@ -95,7 +95,6 @@ export function InboxFeature({
     <section className="feature-page">
       <header className="section-heading">
         <div>
-          <span className="eyebrow">{t('每个需要你判断的动作，在这里闭环')}</span>
           <h2>{t('收件箱')}</h2>
         </div>
         <button

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import {
   PhoneCostsSchema,
   type PhoneCosts as Costs,
@@ -7,16 +7,23 @@ import { StockCostCard } from '../features/positions/StockCostCard.tsx';
 import { useI18n } from '../shared/i18n.tsx';
 import { phonePost } from './client.ts';
 
+export interface CostVisibility {
+  visible: boolean;
+  setVisible: (show: boolean) => void;
+}
 export function PhoneCosts({
+  amounts: { visible, setVisible },
+  onReady,
   symbol = '',
   inline = false,
 }: {
+  amounts: CostVisibility;
+  onReady?: () => void;
   symbol?: string;
   inline?: boolean;
 }): ReactNode {
   const t = useI18n();
   const [filter, setFilter] = useState(symbol);
-  const [visible, setVisible] = useState(true);
   const [value, setValue] = useState<{ filter: string; report: Costs } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -66,10 +73,14 @@ export function PhoneCosts({
     };
   }, [filter, visible]);
   const report = visible && value?.filter === filter ? value.report : null;
+  const hasRows = !!report?.rows.length;
+  useLayoutEffect(() => {
+    if (hasRows) onReady?.();
+  }, [hasRows, onReady]);
   return (
     <section aria-label={t('持股成本')} className="cost-view">
       <div className="cost-header">
-        <strong>{t('持股成本')}</strong>
+        <strong>{inline ? t('账本持股成本') : t('持股成本')}</strong>
         <button
           className="plain"
           type="button"
@@ -103,7 +114,7 @@ export function PhoneCosts({
             </label>
           )}
           {failed && <p role="alert">{t('断开或数据无法核实，已隐藏旧成本。')}</p>}
-          {!report && !failed && <p role="status">{t('正在加载工作区…')}</p>}
+          {!report && !failed && <p role="status">{t('核对成本中…')}</p>}
           {report && (
             <>
               <p>

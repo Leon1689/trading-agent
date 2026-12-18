@@ -1,3 +1,4 @@
+import { AgentMark } from '../shared/AgentMark.tsx';
 import { ChatModelSchema } from '../features/chat/Discussion.tsx';
 import type { PersonalRecordRemoval } from '../../../../packages/contracts/src/personal-records.ts';
 import { PersonalRecordSettings } from './PersonalRecordSettings.tsx';
@@ -246,13 +247,76 @@ export function App(): ReactNode {
         </a>
         <header className="app-header">
           <a className="brand" href="/" aria-label={t('trading agent 首页')}>
-            <span aria-hidden="true">
-              t<span>↗</span>
-            </span>
-            <div>
-              trading agent<small>{t('个人交易研究工作台')}</small>
-            </div>
+            <AgentMark />
+            <div>trading agent</div>
           </a>
+          {bootstrap && (
+            <nav className="primary-nav" aria-label={t('主要导航')}>
+              <button
+                type="button"
+                aria-current={view === 'chat' ? 'page' : undefined}
+                onClick={() => setView('chat')}
+              >
+                <svg
+                  aria-hidden="true"
+                  data-icon="chats"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  fill="none"
+                >
+                  <path d="M4 4h16v12H9l-5 4Z M8 8h8M8 12h5" />
+                </svg>{' '}
+                {t('对话')}
+              </button>
+              <button
+                type="button"
+                aria-current={view === 'positions' ? 'page' : undefined}
+                onClick={() => setView('positions')}
+              >
+                <svg
+                  aria-hidden="true"
+                  data-icon="positions"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  fill="none"
+                >
+                  <path d="M11 3a9 9 0 1 0 10 10H11ZM15 3v6h6A8 8 0 0 0 15 3Z" />
+                </svg>{' '}
+                {t('持仓简报')}
+              </button>
+              <button
+                type="button"
+                aria-current={view === 'inbox' ? 'page' : undefined}
+                onClick={() => setView('inbox')}
+              >
+                <svg
+                  aria-hidden="true"
+                  data-icon="inbox"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  fill="none"
+                >
+                  <path d="M3 13 6 5h12l3 8v6H3ZM3 13h5l2 2h4l2-2h5" />
+                </svg>{' '}
+                {t('收件箱')}
+              </button>
+            </nav>
+          )}
           <div className="header-actions">
             <span className="environment">
               {bootstrap ? display(bootstrap.capabilities.execution) : t('本地工作台')}{' '}
@@ -287,31 +351,7 @@ export function App(): ReactNode {
           </div>
         </header>
         <ConnectionStatus />
-        {bootstrap && (
-          <nav className="primary-nav" aria-label={t('主要导航')}>
-            <button
-              type="button"
-              aria-current={view === 'chat' ? 'page' : undefined}
-              onClick={() => setView('chat')}
-            >
-              <span aria-hidden="true">◌</span> {t('对话')}
-            </button>
-            <button
-              type="button"
-              aria-current={view === 'positions' ? 'page' : undefined}
-              onClick={() => setView('positions')}
-            >
-              <span aria-hidden="true">▥</span> {t('持仓简报')}
-            </button>
-            <button
-              type="button"
-              aria-current={view === 'inbox' ? 'page' : undefined}
-              onClick={() => setView('inbox')}
-            >
-              <span aria-hidden="true">▤</span> {t('收件箱')}
-            </button>
-          </nav>
-        )}
+
         {bootstrap && (
           <aside className="account-context" aria-label={t('当前账户范围')}>
             <p>

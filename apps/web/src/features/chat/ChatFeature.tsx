@@ -11,6 +11,7 @@ import { SecurityNavigation, type SecuritySelection } from './research/security-
 import { researchReadKey } from './research-permissions.ts';
 import { useI18n } from '../../shared/i18n.tsx';
 import { PredictionEvidence } from './research/PredictionEvidence.tsx';
+import { ToolActivity } from '../../shared/ToolActivity.tsx';
 import { TurnDiagnostics } from './TurnDiagnostics.tsx';
 import {
   PredictionNavigationProvider,
@@ -559,7 +560,9 @@ export function ChatFeature({
             <div ref={timeline} className="messages" aria-live="polite" aria-busy={busy}>
               {chat?.messages.map((item, index) => (
                 <article className={`message message-${item.role}`} key={`${chat.id}-${index}`}>
-                  <strong>{item.role === 'user' ? t('你') : 'trading agent'}</strong>
+                  <strong className="accessible-label">
+                    {item.role === 'user' ? t('你') : 'trading agent'}
+                  </strong>
                   {item.role === 'assistant' &&
                     chat.messages[index - 1]?.role === 'user' &&
                     /(?:\b(?:Kalshi|Polymarket|research_prediction)\b|预测市场|預測市場|预测事件|預測事件|prediction market)/i.test(
@@ -638,6 +641,20 @@ export function ChatFeature({
             <ErrorNotice error={turn.error} />
             {turn.job && (
               <section className="turn-status" aria-label={t('本轮任务与事件')}>
+                <ToolActivity
+                  running={turn.running}
+                  steps={turn.view.tools.map((tool) => ({
+                    task: tool.name,
+                    state:
+                      tool.status === '已完成'
+                        ? 'DONE'
+                        : tool.status === '失败'
+                          ? 'FAILED'
+                          : tool.status === '运行中'
+                            ? 'STARTED'
+                            : 'UNKNOWN',
+                  }))}
+                />
                 {turn.view.text && turn.running && (
                   <article className="message message-assistant">
                     <strong>{t('trading agent · 生成中')}</strong>
@@ -728,15 +745,6 @@ export function ChatFeature({
                       {t('交易任务预算固定10项；本轮尚未收到实际工具清单，原生/扩展数量未知。')}
                     </p>
                   )}
-                  {turn.view.tools.length > 0 && (
-                    <ul>
-                      {turn.view.tools.map((tool) => (
-                        <li key={tool.callId}>
-                          {tool.name} · {tool.status}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
                   <div className="actions">
                     <button type="button" onClick={turn.reconnect}>
                       {t('继续读取已有事件')}
@@ -766,6 +774,12 @@ export function ChatFeature({
               </section>
             )}
 
+            <DiscussionPrompts
+              intro={intro}
+              disabled={busy || readingImages || chat?.deleted === true}
+              results={turn.view.results}
+              compose={compose}
+            />
             <div className="chat-entry">
               <div className="input-preferences">
                 <details
@@ -899,19 +913,9 @@ export function ChatFeature({
                       }}
                       maxLength={20000}
                       required
-                      placeholder={
-                        intro
-                          ? t('例如，苹果公司最近的年报里，利润和现金流有哪些变化？')
-                          : t('继续追问，或说说你的想法…')
-                      }
+                      placeholder={intro ? t('问点什么…') : t('继续追问，或说说你的想法…')}
                     />
                   </label>
-                  <VoiceInput
-                    key={memoryBinding}
-                    onActive={setDictating}
-                    disabled={busy || readingImages || context.mismatch || chat?.deleted === true}
-                    onAccept={(text) => setMessage(appendDictation(message, text))}
-                  />
                 </div>
                 <div className="chat-controls">
                   <details className="chat-attach">
@@ -961,9 +965,15 @@ export function ChatFeature({
                     ))}
                   </ul>
                 )}
-                <div className="actions composer-send">
+                <div className="actions composer-send" data-listening={dictating}>
                   <ModelLabel model={model} />
                   <span className="enter-tip">{t('按 Enter 发送，Shift + Enter 换行')}</span>
+                  <VoiceInput
+                    key={memoryBinding}
+                    onActive={setDictating}
+                    disabled={busy || readingImages || context.mismatch || chat?.deleted === true}
+                    onAccept={(text) => setMessage(appendDictation(message, text))}
+                  />
                   {turn.running ? (
                     <button
                       type="button"
@@ -975,9 +985,11 @@ export function ChatFeature({
                     </button>
                   ) : (
                     <button
-                      className="primary"
+                      className="primary send-action"
                       type="submit"
+                      title={t('发送问题 ↗')}
                       disabled={
+                        !message.trim() ||
                         context.mismatch ||
                         missingHistory.length > 0 ||
                         switching ||
@@ -987,7 +999,20 @@ export function ChatFeature({
                         chat?.deleted === true
                       }
                     >
-                      {t('发送问题 ↗')}
+                      <span className="accessible-label">{t('发送问题 ↗')}</span>
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="22"
+                        height="22"
+                        aria-hidden="true"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        fill="none"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M12 20V4M5 11l7-7 7 7" />
+                      </svg>
                     </button>
                   )}
                 </div>
@@ -999,12 +1024,7 @@ export function ChatFeature({
                 <span>{t('文字“我确认”不会提交订单')}</span>
               </div>
             </div>
-            <DiscussionPrompts
-              intro={intro}
-              disabled={busy || readingImages || chat?.deleted === true}
-              results={turn.view.results}
-              compose={compose}
-            />
+
             {chat && (
               <details className="conversation-utilities">
                 <summary>{t('会话管理与研究偏好')}</summary>

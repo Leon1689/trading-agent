@@ -20,10 +20,11 @@ async function generate(privateSite) {
         ? [
             'mobile/private.tsx',
             'mobile/PhoneChat.tsx',
+            'shared/ToolActivity.tsx',
             'mobile/PhoneCosts.tsx',
             'features/positions/StockCostCard.tsx',
           ]
-        : ['mobile/main.tsx']),
+        : ['mobile/main.tsx', 'mobile/ExampleThread.tsx']),
       'mobile/shell.tsx',
       'mobile/Composer.tsx',
       'mobile/MobilePush.tsx',

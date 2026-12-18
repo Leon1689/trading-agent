@@ -1,0 +1,95 @@
+.tool-activity {
+  max-width: 100%;
+  min-width: 0;
+  margin: 4px 0;
+  color: var(--taste-ink-soft);
+  font: 13px/1.5 var(--taste-sans);
+  overflow-wrap: anywhere;
+}
+.tool-activity > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  width: fit-content;
+  max-width: 100%;
+  list-style: none;
+  font-size: 13px;
+  text-align: left;
+  border-radius: 12px;
+  font-weight: 450;
+  padding: 7px 4px 7px 0;
+  cursor: pointer;
+  color: var(--taste-ink-soft);
+}
+.tool-activity > summary::-webkit-details-marker {
+  display: none;
+}
+.tool-activity > summary::after {
+  display: none;
+}
+.tool-activity > summary .tool-name {
+  font-size: 14px;
+  color: var(--taste-ink);
+  font-weight: 550;
+}
+.tool-activity > summary .tool-phase {
+  color: inherit;
+}
+.tool-activity .step-signal {
+  color: var(--taste-accent);
+  flex: none;
+}
+.tool-activity:is([data-state='FAILED'], [data-state='UNKNOWN']) > summary .tool-phase,
+.tool-activity .step-signal:is([data-state='FAILED'], [data-state='UNKNOWN']) {
+  color: var(--warning);
+}
+.tool-activity[open] .tool-chevron {
+  transform: rotate(180deg);
+}
+.tool-activity .tool-chevron {
+  flex: none;
+}
+.tool-activity ol {
+  list-style: none;
+  padding: 3px 14px;
+  margin: 0 0 10px;
+  border: 1px solid var(--taste-line);
+  background: var(--taste-paper);
+  border-radius: 16px;
+}
+.tool-activity li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 0;
+}
+.tool-activity li + li {
+  border-top: 1px solid var(--taste-line);
+}
+.tool-activity li b {
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.45;
+  color: var(--taste-ink);
+}
+.tool-activity li span {
+  display: block;
+  line-height: 1.6;
+}
+.tool-activity code {
+  font:
+    12px ui-monospace,
+    monospace;
+  color: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tool-activity .step-signal[data-state='STARTED'] {
+    animation: step-turn 1.4s linear infinite;
+  }
+  @keyframes step-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

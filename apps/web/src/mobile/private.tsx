@@ -10,11 +10,15 @@ import { PhoneBar, useShell } from './shell.tsx';
 import { PhoneChat, type ConversationMemory, type ConversationProps } from './PhoneChat.tsx';
 import { PhoneCosts } from './PhoneCosts.tsx';
 import { phonePost } from './client.ts';
+import '../shared/taste.css';
 import './mobile.css';
+import './reply.css';
+import { AgentMark } from '../shared/AgentMark.tsx';
 import '../features/positions/stock-cost.css';
 import './private.css';
 
 function Linked({
+  amounts,
   access,
   refresh,
   overlay,
@@ -52,6 +56,7 @@ function Linked({
       {access.permissions.research && (
         <div className="phone-thread" hidden={cost}>
           <PhoneChat
+            amounts={amounts}
             resume={resume}
             remember={remember}
             access={access}
@@ -60,7 +65,7 @@ function Linked({
           />
         </div>
       )}
-      {cost && access.permissions.costs && <PhoneCosts />}
+      {cost && access.permissions.costs && <PhoneCosts amounts={amounts} />}
     </>
   );
 }
@@ -77,6 +82,7 @@ function Home({ lang, change }: { lang: Language; change: (value: Language) => v
     );
     return () => window.clearTimeout(timeout);
   }, [expiresAt]);
+  const [showCosts, setShowCosts] = useState(true);
   const [overlay, setOverlay] = useState(false);
   const [session, setSession] = useState<PhoneState | null>(null);
   const [error, setError] = useState(false);
@@ -214,7 +220,7 @@ function Home({ lang, change }: { lang: Language; change: (value: Language) => v
             {!error && !session && <p role="status">{t('正在处理，请稍候…')}</p>}
             {session?.state === 'UNPAIRED' && (
               <section className="connect-panel">
-                <img src="./icon-192.png" width="72" height="72" alt="" />
+                <AgentMark />
                 <button type="button" disabled={working} onClick={() => void update('request')}>
                   {t('申请连接我的工作台')}
                 </button>
@@ -229,6 +235,7 @@ function Home({ lang, change }: { lang: Language; change: (value: Language) => v
             )}
             {session?.state === 'LINKED' && (
               <Linked
+                amounts={{ visible: showCosts, setVisible: setShowCosts }}
                 resume={memory}
                 remember={setMemory}
                 key={session.linkId}

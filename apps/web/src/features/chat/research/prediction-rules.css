@@ -1,8 +1,8 @@
 .prediction-receipt {
   padding: 10px 12px;
-  border: 1px solid #c2d4ca;
-  background: #f2f8f4;
-  color: #29483a;
+  border: 1px solid var(--taste-line);
+  background: var(--taste-wash);
+  color: var(--taste-ink);
   border-radius: 8px;
   line-height: 1.48;
   font-size: 0.9rem;
@@ -33,9 +33,9 @@
   line-height: 1.55;
 }
 .prediction-rules .prediction-terms {
-  border-inline-start: 3px solid #397965;
+  border-inline-start: 3px solid var(--taste-accent);
   padding: 8px 12px;
-  background: #f5f9f5;
+  background: var(--surface-subtle);
 }
 .prediction-rules .prediction-terms p {
   white-space: pre-wrap;
@@ -68,13 +68,13 @@
 }
 .prediction-rules dl > div {
   padding: 8px;
-  border: 1px solid #d1dfda;
+  border: 1px solid var(--taste-line);
   border-radius: 8px;
   min-width: 0;
 }
 .prediction-rules dt {
   font-size: 0.81rem;
-  color: #496053;
+  color: var(--taste-ink-soft);
 }
 .prediction-rules dd {
   margin: 0;
@@ -86,8 +86,8 @@
 .prediction-rules aside {
   border-radius: 10px;
   padding: 10px 14px;
-  background: #fff7eb;
-  color: #543917;
+  background: var(--warning-surface);
+  color: var(--warning);
 }
 .prediction-rules aside li + li {
   margin-top: 4px;

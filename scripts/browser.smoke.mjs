@@ -17,7 +17,13 @@ async function checkWidth(page) {
 
 async function reviewChat(page) {
   const nav = page.getByRole('navigation');
-  await page.getByText('从一个投资问题开始').waitFor();
+  await page.getByRole('heading', { name: '今天想研究什么？' }).waitFor();
+  assert.equal(await page.locator('.app-header .agent-mark').count(), 1);
+  assert.equal(await page.locator('.app-header .environment').isVisible(), true);
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+    'light',
+  );
   assert.equal(await nav.getByRole('button').count(), 3);
   assert.equal(await button(nav, '对话').getAttribute('aria-current'), 'page');
   await button(page, '＋ 新建').click();

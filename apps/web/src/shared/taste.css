@@ -1,0 +1,47 @@
+:root {
+  --taste-ground: #ffffff;
+  --taste-paper: #ffffff;
+  --taste-ink: #0b1d3c;
+  --taste-ink-soft: #52647e;
+  --taste-bubble: #edf3fc;
+  --taste-line: #dfe7f2;
+  --taste-accent: #174d9a;
+  --taste-wash: #eaf2ff;
+  --taste-action: #103a77;
+  --taste-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', system-ui, sans-serif;
+  --taste-hit: 44px;
+  --taste-radius: 22px;
+  --taste-shadow: 0 8px 25px #122f610a, 0 2px 5px #10255405;
+}
+
+:root {
+  color-scheme: light;
+  --surface: var(--taste-paper);
+  --surface-raised: #f0f4fa;
+  --surface-subtle: #f7f9fc;
+  --text: var(--taste-ink);
+  --line: var(--taste-line);
+  --muted: var(--taste-ink-soft);
+  --page: var(--taste-ground);
+  --paper: var(--taste-paper);
+  --warning: #894410;
+  --warning-surface: #fff7e9;
+  --negative: #a1262a;
+  --negative-surface: #fff1f1;
+  --positive: #0a674e;
+  --positive-surface: #e9f8f3;
+  accent-color: var(--taste-action);
+}
+::selection {
+  background: #caddff;
+  color: var(--taste-ink);
+}
+::placeholder {
+  color: #65758b;
+  opacity: 1;
+}
+.agent-mark {
+  display: block;
+  height: auto;
+  flex-shrink: 0;
+}

@@ -12,11 +12,12 @@
   overflow-wrap: anywhere;
   min-width: 0;
   max-width: 100%;
-  background: var(--surface, #fff);
-  color: var(--text, #19382e);
+  background: var(--taste-paper);
+  color: var(--taste-ink);
   padding: 18px 20px;
-  border: 1px solid var(--line, #d6e1d6);
-  border-radius: 16px;
+  border: 1px solid var(--taste-line);
+  border-radius: var(--taste-radius, 22px);
+  box-shadow: var(--taste-shadow);
   text-align: left;
 }
 .stock-cost-card header {
@@ -32,7 +33,7 @@
 .stock-cost-card header span,
 .stock-cost-card p {
   font-size: 0.84rem;
-  color: var(--muted, #5c7367);
+  color: var(--taste-ink-soft);
   line-height: 1.65;
   margin: 4px 0;
 }
@@ -47,19 +48,20 @@
 }
 .stock-cost-card .unit-cost > div {
   padding: 10px 12px;
-  background: var(--page, #f4f6f2);
+  background: var(--surface-subtle);
   border-radius: 10px;
 }
 .stock-cost-card .unit-cost > div:nth-child(2) {
-  background: #e1f2e5;
-  color: #16583b;
+  background: var(--taste-wash);
+  color: var(--taste-accent);
 }
 .stock-cost-card dt {
   font-size: 0.8rem;
   line-height: 1.5;
 }
 .stock-cost-card dd {
-  font-size: clamp(1rem, 1.45vw, 1.3rem);
+  font-size: clamp(1.12rem, 1.45vw, 1.38rem);
+  letter-spacing: -0.03em;
   font-weight: 650;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
@@ -72,7 +74,7 @@
 }
 .stock-cost-card .cash-details {
   margin-top: 12px;
-  border-top: 1px solid var(--line, #d6e1d6);
+  border-top: 1px solid var(--taste-line);
   padding-top: 12px;
 }
 .stock-cost-card summary {
@@ -89,7 +91,7 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  border-bottom: 1px dashed var(--line, #d6e1d6);
+  border-bottom: 1px dashed var(--taste-line);
   padding: 3px 0;
 }
 .stock-cost-card .cash-details dd {
@@ -97,7 +99,7 @@
   font-size: 0.93rem;
 }
 .stock-cost-card .stock-cost-warning {
-  color: var(--warning, #875000);
+  color: var(--warning);
 }
 .stock-basis,
 .long-options {
@@ -131,15 +133,6 @@
     padding: 10px 8px;
   }
 }
-@media (prefers-color-scheme: dark) {
-  .stock-cost-card .unit-cost > div {
-    background: color-mix(in srgb, currentColor 6%, transparent);
-  }
-  .stock-cost-card .unit-cost > div:nth-child(2) {
-    color: var(--text, #195137);
-    background: rgba(94, 183, 127, 0.18);
-  }
-}
 
 .stock-cost-link {
   display: flex;
@@ -148,7 +141,7 @@
   gap: 10px;
   flex-wrap: wrap;
   margin-block: 8px 0;
-  color: var(--muted);
+  color: var(--taste-ink-soft);
   font-size: 0.9rem;
 }
 .stock-cost-link button {

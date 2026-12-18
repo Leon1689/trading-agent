@@ -9,6 +9,23 @@ export function useShell(): Shell {
   const standalone =
     window.matchMedia('(display-mode: standalone)').matches ||
     Reflect.get(navigator, 'standalone') === true;
+  // Mobile keyboards may cover part of the layout viewport. Leave pinch zoom alone.
+  useEffect(() => {
+    const view = window.visualViewport;
+    const node = document.getElementById('root');
+    if (!view || !node) return;
+    const resize = (): void => {
+      if (view.scale === 1 && view.height > 0 && view.height < window.innerHeight) {
+        node.style.setProperty('--phone-height', Math.floor(view.height) + 'px');
+      } else node.style.removeProperty('--phone-height');
+    };
+    resize();
+    view.addEventListener('resize', resize);
+    return () => {
+      view.removeEventListener('resize', resize);
+      node.style.removeProperty('--phone-height');
+    };
+  }, []);
   useEffect(() => {
     let alive = true;
     const base = new URL('./', location.href);
@@ -36,7 +53,9 @@ export function useShell(): Shell {
 
 const strokes = {
   bell: 'M18 9a6 6 0 0 0-12 0c0 5-2.2 5.6-2.2 7a1 1 0 0 0 1 1h14.4a1 1 0 0 0 1-1C20.2 14.6 18 14 18 9ZM10 20a2.6 2.6 0 0 0 4 0',
-  more: 'M5 12h.2M12 12h.2M19 12h.2',
+  more: 'M3.5 7.5h17M3.5 15h11',
+  sample: 'M4 4h16v13H9l-5 4V4Zm6 4 5 2.5L10 13V8Z',
+  return: 'M10 5l-7 7 7 7M3 12h18',
   close: 'm6 6 12 12M6 18 18 6',
   arrow: 'M12 20V4M5.5 10.5 12 4l6.5 6.5',
   copy: 'M9 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM4 16V5a2 2 0 0 1 2-2h9',
@@ -52,7 +71,7 @@ export function SymbolIcon({ name }: { name: keyof typeof strokes }): ReactNode 
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === 'more' ? 3.4 : 1.8}
+      strokeWidth={name === 'more' ? 2 : 1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       width="23"
@@ -83,6 +102,14 @@ export function PhoneBar({ lang, change, shell, children, onOverlay }: Bar): Rea
   return (
     <>
       <header className="brand">
+        <button
+          className="symbol"
+          type="button"
+          aria-label={t('更多选项')}
+          onClick={() => show('menu')}
+        >
+          <SymbolIcon name="more" />
+        </button>
         <strong>trading agent</strong>
         <button
           className="symbol"
@@ -91,14 +118,6 @@ export function PhoneBar({ lang, change, shell, children, onOverlay }: Bar): Rea
           onClick={() => show('alerts')}
         >
           <SymbolIcon name="bell" />
-        </button>
-        <button
-          className="symbol"
-          type="button"
-          aria-label={t('更多选项')}
-          onClick={() => show('menu')}
-        >
-          <SymbolIcon name="more" />
         </button>
       </header>
       <dialog

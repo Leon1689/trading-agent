@@ -90,12 +90,60 @@ async function checkDictation(page) {
     await page.locator('body').innerText(),
     /研究草稿|核对文字|核对后|加入草稿|在浏览器中|电脑 Hub|主屏幕打开|设备环境/,
   );
-  const [a, b] = await Promise.all([input.boundingBox(), mic.boundingBox()]);
-  assert.ok(b.width >= 44 && b.height >= 44 && a.x + a.width <= b.x && Math.abs(a.y - b.y) < 15);
+  const [a, b, box] = await Promise.all([
+    input.boundingBox(),
+    mic.boundingBox(),
+    page.locator('.question-bar').boundingBox(),
+  ]);
+  assert.ok(b.width >= 44 && b.height >= 44);
+  assert.ok(a.x >= box.x && a.x + a.width <= box.x + box.width && a.y >= box.y);
+  assert.ok(b.x >= box.x + box.width / 2 && b.x + b.width <= box.x + box.width);
+  assert.ok(b.y >= a.y + a.height && b.y - a.y - a.height <= 14);
+  assert.ok(
+    b.y + b.height <= box.y + box.height && box.y + box.height <= page.viewportSize().height,
+  );
+  assert.equal(await mic.getAttribute('aria-controls'), 'ask');
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+    'light',
+  );
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
+    'rgb(255, 255, 255)',
+  );
+  for (const prompt of await page.locator('.prompts button').all())
+    assert.ok((await prompt.boundingBox()).height >= 44);
+  // Only the visual viewport shrinks on some keyboards. Simulate that separately
+  // from a small device or a pinch gesture, on both sides of the pairing boundary.
+  const before = await input.evaluate((field) => {
+    field.focus();
+    const vv = window.visualViewport;
+    const resize = (height, scale) => {
+      for (const [key, value] of Object.entries({ height, scale }))
+        Object.defineProperty(vv, key, { value, configurable: true });
+      vv.dispatchEvent(new Event('resize'));
+      return document.querySelector('.question-bar').getBoundingClientRect().bottom;
+    };
+    try {
+      const keyboard = resize(448, 1);
+      const zoomed = resize(448, 1.5);
+      return { keyboard, zoomed };
+    } finally {
+      delete vv.height;
+      delete vv.scale;
+      vv.dispatchEvent(new Event('resize'));
+    }
+  });
+  assert.ok(before.keyboard <= 448 && before.keyboard > 350);
+  assert.ok(before.zoomed > 448);
   await input.fill('原有文字');
   await mic.click();
   await button(page, '停止语音输入').waitFor();
   await page.evaluate(() => window.simulatedSpeech.interim('临时词'));
+  await page.locator('.voice-fragment').getByText('临时词').waitFor();
+  assert.equal(await page.locator('.voice-wave:visible').count(), 1);
+  assert.equal(await page.locator('.round-send:visible').count(), 0);
+  await capture(page, 'voice-in-progress');
   assert.equal(await input.inputValue(), '原有文字');
   await input.fill('苹果公司');
   await page.evaluate(() => window.simulatedSpeech.final('语音测试一二三'));
@@ -153,11 +201,26 @@ test(
     });
     await page.locator('#ask').waitFor();
     await capture(page, 'mobile-public');
+    await button(page, '示例对话').click();
+    await page.getByText('对话示例 · 非实时').waitFor();
+    await page.getByText('198.57', { exact: true }).waitFor();
+    await capture(page, 'mobile-sample');
+    await page.getByText('查看示例计算').click();
+    await page.locator('.sample-follow').click();
+    await page.getByText('445.00 − 302.00 = 143.00 USD', { exact: true }).waitFor();
+    await button(page, '退出示例').click();
+    assert.equal(await page.locator('.example').count(), 0);
+    assert.equal(await page.locator('#ask').inputValue(), '');
     await width(page);
     await checkDictation(page);
     await capture(page, 'mobile-voice');
     const input = page.locator('#ask');
     const prior = await input.inputValue();
+    await button(page, '开始语音输入').click();
+    await page.evaluate(() => window.simulatedSpeech.interim('不计入提问'));
+    await button(page, '取消本次听写').click();
+    assert.equal(await input.inputValue(), prior);
+    assert.equal(await page.locator('.voice-fragment').count(), 0);
     await button(page, '开始语音输入').click();
     await page.evaluate(() => window.simulatedSpeech.deny());
     await page.getByRole('alert').filter({ hasText: /许可/ }).waitFor();
@@ -284,12 +347,21 @@ test(
       .locator('.phone-output')
       .getByText(/年度报告/)
       .waitFor();
-    await phone.getByText(/工具已完成 · research_market/).waitFor();
+    const tool = phone.locator('.phone-answer details.tool-activity');
+    await tool.locator('summary').getByText('获取市场资料', { exact: true }).waitFor();
+    await tool.locator('summary').getByText('工具已完成', { exact: true }).waitFor();
+    assert.equal(await tool.locator('code').isVisible(), false);
+    await capture(phone, 'phone-report');
+    await tool.locator('summary').click();
+    assert.match(await tool.locator('li').innerText(), /工具已完成 · research_market/);
     await phone.getByText('查看依据与缺项').click();
     const sourceRows = await phone.locator('.phone-answer details[open] p').allTextContents();
     assert.ok(sourceRows.some((x) => x.includes('AAPL.filings') && x.includes('SYNTHETIC')));
     await phone.locator('.phone-answer table').getByText('30 USD', { exact: true }).waitFor();
     await width(phone);
+    await capture(phone, 'phone-evidence');
+    await phone.getByText('查看依据与缺项').click();
+    await tool.locator('summary').click();
     await phone.locator('#ask').fill('继续讨论一个假设的成本例子');
     await button(phone, '发送给 DeepSeek').click();
     await phone
@@ -297,6 +369,12 @@ test(
       .getByText(/194.60/)
       .waitFor();
     await width(phone);
+    // No book yet. A pricing scenario must not manufacture a saved cost.
+    await phone
+      .locator('.cost-view')
+      .getByText(/暂无已核对的记录/)
+      .waitFor();
+    assert.equal(await phone.locator('.stock-cost-card').count(), 0);
     await capture(phone, 'phone-research');
     // Leave while dictating. A late transcript must not leak back. After a fresh
     // check of the original grant, the typed question and previous replies return.
@@ -323,8 +401,31 @@ test(
     await costs.getByText('累计净期权收入', { exact: true }).first().waitFor();
     await width(phone);
     await capture(phone, 'phone-cost');
+    await button(phone, '对话').click();
+    await phone
+      .locator('.thread-scroll .stock-cost-card')
+      .getByText('198.57', { exact: true })
+      .waitFor();
+    assert.equal(await phone.locator('.phone-answer').count(), 2);
+    assert.equal(requests.length, count);
+    const checkedCard = phone.locator('.thread-scroll .cost-view');
+    await checkedCard.getByText('账本持股成本', { exact: true }).waitFor();
+    const money = await checkedCard.getByText('198.57', { exact: true }).boundingBox();
+    const dock = await phone.locator('.question-dock').boundingBox();
+    assert.ok(money.y >= 0 && money.y + money.height <= dock.y);
+    await capture(phone, 'phone-inline-cost');
+    await button(phone, '持股成本').click();
     await button(phone, '暂时隐藏金额').click();
     assert.equal(await phone.locator('.cost-view:visible .stock-cost-card').count(), 0);
+    await button(phone, '对话').click();
+    await button(phone, '显示已授权金额').waitFor();
+    assert.equal(await phone.locator('.stock-cost-card').count(), 0);
+    await phone.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await phone.locator('#ask').waitFor({ state: 'detached' });
+    await phone.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+    await button(phone, '显示已授权金额').waitFor();
+    await button(phone, '持股成本').click();
+    assert.equal(await phone.locator('.stock-cost-card').count(), 0);
     await button(phone, '显示已授权金额').click();
     await costs.getByText('198.57', { exact: true }).waitFor();
     await button(desk.getByRole('navigation'), '收件箱').click();
