@@ -1,5 +1,9 @@
 # trading agent technical design
 
+## v245 · Desktop pairing lifecycle
+
+A header click requests one invitation after the pairing status is known. The existing controller can reuse a waiting invitation until its original deadline. Paired and unavailable states do not trigger writes. A lost reply causes a read to recover state. The desktop can switch to a public installation QR and back while retaining the active invitation. The scanner suspends during installation. User confirmation for enrollment stays separate from approval of a specific generic notice. Browser tests decode both rendered symbols and record only action counts and masked examples.
+
 ## v244 · Phone notification history and navigation
 
 The worker and foreground share a scoped IndexedDB object store, independent of the release-specific cache of six static assets. The newest 50 receipt times are retained with locally generated UUIDs and read flags. Transactions apply reads and clears to the selected IDs in the current committed snapshot. A concurrent receipt survives. Blocked or failed storage does not prevent the visible alert. A storage error in the view is distinct from an empty list.

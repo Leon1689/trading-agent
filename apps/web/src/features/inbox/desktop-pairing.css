@@ -1,0 +1,82 @@
+.phone-pair-dialog {
+  width: min(68rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  background: var(--taste-paper);
+  color: var(--taste-ink);
+  border: 1px solid var(--taste-line);
+  border-radius: 24px;
+  padding: 0 clamp(14px, 2vw, 28px) 1rem;
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.phone-pair-dialog::backdrop {
+  background: rgb(6 23 52 / 42%);
+}
+.phone-pair-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--taste-paper);
+  padding: 0.7rem 0 0.45rem;
+}
+.phone-pair-title h2 {
+  margin: 0;
+}
+.phone-pair-title button {
+  width: 44px;
+  display: grid;
+  place-content: center;
+}
+.iphone-alerts .receipt-pairing {
+  max-width: 65rem;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+}
+.iphone-alerts .pair-code {
+  max-width: 35rem;
+  margin-top: 0;
+  background: var(--taste-ground);
+}
+.iphone-alerts .pair-code svg {
+  max-width: min(31rem, max(22rem, 53dvh));
+}
+.iphone-alerts .receipt-entry {
+  margin-top: 0;
+}
+.iphone-alerts .receipt-entry .pair-input {
+  max-width: none;
+}
+.iphone-alerts .phone-update p {
+  margin: 0.6rem 0 0;
+}
+@media (max-width: 820px) {
+  .iphone-alerts .receipt-pairing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.iphone-alerts .phone-steps {
+  min-width: 0;
+  padding-top: 0.35rem;
+}
+.iphone-alerts .phone-steps > .fine-print {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--taste-ink);
+}
+.iphone-alerts .alert-link-actions {
+  gap: 0.65rem;
+}
+.iphone-alerts .pair-code {
+  margin-bottom: 0;
+}
+.iphone-alerts .receipt-entry[hidden] {
+  display: none;
+}
+.iphone-alerts .phone-steps:has(.receipt-entry[hidden]) {
+  align-self: center;
+}

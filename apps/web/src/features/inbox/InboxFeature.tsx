@@ -12,7 +12,7 @@ import { NotificationCenter } from './NotificationCenter.tsx';
 import { NotificationDelivery } from './NotificationDelivery.tsx';
 import type { DeliveryControl } from './useDesktopDelivery.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { z } from 'zod';
 import type { ApiClient } from '../../shared/api.ts';
 import { InboxSchema } from '../../shared/models.ts';
@@ -22,6 +22,7 @@ import { OrderCard } from './OrderCard.tsx';
 import { MonitoringPanel } from './MonitoringPanel.tsx';
 
 export function InboxFeature({
+  phonePanelRef,
   client,
   highlightId,
   accountId,
@@ -29,6 +30,7 @@ export function InboxFeature({
   delivery,
 }: {
   client: ApiClient;
+  phonePanelRef?: RefObject<PhonePanel | null>;
   highlightId?: string;
   accountId?: string;
   selectionRevision?: number;
@@ -37,7 +39,8 @@ export function InboxFeature({
   const t = useI18n();
   const push = usePushChannel(client);
   const [apple, setApple] = useState<PairingState>('CHECKING');
-  const phonePanel = useRef<PhonePanel>(null);
+  const localPanel = useRef<PhonePanel>(null);
+  const phonePanel = phonePanelRef ?? localPanel;
   const reviews = reviewsForClient(client);
   const [data, setData] = useState<z.infer<typeof InboxSchema> | null>(null);
   const [error, setError] = useState<unknown>(null);

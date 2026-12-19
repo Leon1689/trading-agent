@@ -1,5 +1,9 @@
 # trading agent architecture
 
+## v245 · Desktop phone pairing
+
+The workbench header opens [iPhone alert pairing](validation/iphone-pairing.md) on demand. The conversation and portfolio views stay mounted under a modal. The inbox reuses its own controller so an unfinished receipt stays editable. Both paths use the same local pairing endpoints and approval boundary. The public installation link contains no pairing parameters. The shortcut grants no access to research, accounts, or orders.
+
 ## v244 · On-device notification history
 
 The public and private companions each have a local [notification center](validation/iphone-pairing.md). A push starts the normal fixed system alert and a separate, bounded IndexedDB transaction. The worker ignores payloads and generates a local key. Only that key, the device timestamp and a local read flag are stored. A worker message or a return to the foreground refreshes the view. A notification opens the matching local entry. The home screen bell opens history, with separate access to pairing. No notification content is fetched from the desktop. No read state, approvals, history, or analytics leave the phone.

@@ -253,6 +253,10 @@ export const messages = {
     en: 'Alerts require separate permission and use a fixed message. Pairing does not send an alert or enable remote access.',
     'zh-TW': '手機提醒須另外授權，只傳送一般文字。配對不會傳送提醒或開啟遠端存取。',
   },
+  扫码绑定手机: { en: 'Pair phone', 'zh-TW': '掃碼綁定手機' },
+  关闭手机配对: { en: 'Close phone pairing', 'zh-TW': '關閉手機配對' },
+  打开新版手机页: { en: 'Open latest mobile app', 'zh-TW': '開啟新版手機頁' },
+  返回配对: { en: 'Back to pairing', 'zh-TW': '返回配對' },
   '在 iPhone 上打开': { en: 'Open on iPhone', 'zh-TW': '在 iPhone 上開啟' },
   公开手机版二维码: { en: 'QR code for the public mobile app', 'zh-TW': '公開手機版行動條碼' },
   '用相机扫码，在 Safari 点「共享」→「添加到主屏幕」。': {

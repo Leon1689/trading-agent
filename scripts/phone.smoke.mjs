@@ -2063,3 +2063,151 @@ for (const mode of ['typed', 'copy', 'legacy', 'retry', 'offline', 'unavailable'
       assert.deepEqual(errors, []);
     },
   );
+
+test(
+  'desktop phone shortcut decodes a single live invitation, preserves the draft and never approves',
+  { timeout: 50000 },
+  async (t) => {
+    const demo = await startAlertDemo();
+    t.after(() => demo.close());
+    const b = await browser(t, fresh(t));
+    const desk = await b.newPage({ locale: 'zh-CN', viewport: { width: 1440, height: 940 } });
+    desk.setDefaultTimeout(12000);
+    let invites = 0;
+    const unsafe = [];
+    const local = new URL(demo.url);
+    await desk.context().route('**/*', (route) => {
+      const u = new URL(route.request().url());
+      if (u.origin !== local.origin || /\/(send|preview|enroll|disconnect)$/.test(u.pathname)) {
+        unsafe.push('unrequested side effect');
+        return route.abort();
+      }
+      if (u.pathname.endsWith('/iphone-alerts/invite')) invites++;
+      return route.continue();
+    });
+    await desk.goto(demo.url).catch(() => {
+      throw Error('Isolated workbench did not open');
+    });
+    const message = desk.locator('#message');
+    await message.fill('本机保留');
+    const shortcut = button(desk, '扫码绑定手机');
+    const invite = desk.getByRole('img', { name: '电脑配对二维码' });
+    assert.equal(invites, 0);
+    await shortcut.click();
+    await invite.waitFor();
+    const address = await readSymbol(desk, invite);
+    assert.ok(address.startsWith('https://leon1689.github.io/trading-agent/?pair=1#'));
+    const box = await invite.boundingBox();
+    assert.ok(box && box.width >= 420 && box.x >= 0 && box.y >= 0 && box.y + box.height <= 940);
+    assert.equal(invites, 1);
+    assert.equal(await button(desk, '绑定这部 iPhone').isDisabled(), true);
+    if (process.env.TRADING_TEST_REPORTS === '1') {
+      const dir = join(tmpdir(), 'phone-reports');
+      mkdirSync(dir, { recursive: true });
+      await desk.screenshot({
+        path: join(dir, 'desk-phone.png'),
+        mask: [invite, desk.locator('.pair-code output')],
+        maskColor: '#d6e5ff',
+      });
+    }
+    await button(desk, '打开新版手机页').click();
+    const install = desk.getByRole('img', { name: '公开手机版二维码' });
+    await install.waitFor();
+    assert.equal(await invite.count(), 0);
+    assert.equal(await button(desk, '绑定这部 iPhone').count(), 0);
+    assert.equal(
+      await readSymbol(desk, install),
+      'https://leon1689.github.io/trading-agent/?update=244',
+    );
+    if (process.env.TRADING_TEST_REPORTS === '1') {
+      await desk.screenshot({ path: join(tmpdir(), 'phone-reports', 'desk-install.png') });
+    }
+    await button(desk, '返回配对').click();
+    assert.ok((await readSymbol(desk, invite)) === address);
+    await desk.keyboard.press('Escape');
+    await invite.waitFor({ state: 'hidden' });
+    assert.equal(await message.inputValue(), '本机保留');
+    await shortcut.click();
+    await invite.waitFor();
+    assert.ok((await readSymbol(desk, invite)) === address);
+    await button(desk, '关闭手机配对').click();
+    await button(desk.getByRole('navigation'), '收件箱').click();
+    await desk.getByText('手机提醒 · iPhone', { exact: true }).waitFor();
+    await shortcut.click();
+    await invite.waitFor();
+    assert.ok((await readSymbol(desk, invite)) === address);
+    const code = desk.getByLabel('手机回执码', { exact: true });
+    await code.fill('1234');
+    await desk.setViewportSize({ width: 390, height: 844 });
+    await shortcut.click();
+    assert.ok(await desk.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    assert.equal((await code.inputValue()).trim(), '1234');
+    assert.equal(invites, 1);
+    assert.deepEqual(unsafe, []);
+  },
+);
+
+test(
+  'desktop phone shortcut handles a failed check, an existing phone and a lost invitation response without replay',
+  { timeout: 50000 },
+  async (t) => {
+    const demo = await startAlertDemo();
+    t.after(() => demo.close());
+    const b = await browser(t, fresh(t));
+    const desk = await b.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 } });
+    desk.setDefaultTimeout(8500);
+    const local = new URL(demo.url);
+    const actions = [];
+    let state = 'unknown';
+    await desk.context().route('**/*', (route) => {
+      const u = new URL(route.request().url());
+      if (u.origin !== local.origin) {
+        actions.push('outside');
+        return route.abort();
+      }
+      if (u.pathname === '/api/human/iphone-alerts') {
+        if (state === 'unknown') return route.abort();
+        return route.fulfill({
+          json: {
+            ok: true,
+            traceId: 'test-pairing',
+            data:
+              state === 'paired'
+                ? {
+                    state: 'PAIRED',
+                    invite: null,
+                    expiresAt: new Date(Date.now() + 60000).toISOString(),
+                  }
+                : { state: 'OFF', invite: null, expiresAt: null },
+          },
+        });
+      }
+      if (u.pathname.startsWith('/api/human/iphone-alerts/')) {
+        actions.push(u.pathname.split('/').at(-1));
+        return route.abort();
+      }
+      return route.continue();
+    });
+    await desk.goto(demo.url).catch(() => {
+      throw Error('Isolated workbench did not open');
+    });
+    const shortcut = button(desk, '扫码绑定手机');
+    await shortcut.click();
+    await desk.getByText('暂时无法读取配对状态，请重新检查。').waitFor();
+    assert.equal(await button(desk, '生成提醒配对码').count(), 0);
+    await button(desk, '关闭手机配对').click();
+    state = 'paired';
+    await shortcut.click();
+    await desk.getByText('手机提醒已配对，请在未读通知下逐条核对。').waitFor();
+    assert.equal(await desk.getByRole('img', { name: '电脑配对二维码' }).count(), 0);
+    await button(desk, '关闭手机配对').click();
+    assert.deepEqual(actions, []);
+    state = 'off';
+    await button(desk.getByRole('navigation'), '收件箱').click();
+    await desk.getByText('手机提醒 · iPhone', { exact: true }).waitFor();
+    await shortcut.click();
+    await desk.getByText('未生成邀请，请重试。').waitFor();
+    await button(desk, '生成提醒配对码').waitFor();
+    assert.deepEqual(actions, ['invite']);
+  },
+);

@@ -9,7 +9,8 @@ import { ConnectionStatus } from './ConnectionStatus.tsx';
 import { PwaAccess } from './PwaAccess.tsx';
 import { useDesktopDelivery } from '../features/inbox/useDesktopDelivery.ts';
 import { PersonalCapabilities } from './PersonalCapabilities.tsx';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { PhonePanel } from '../features/inbox/PhoneAlerts.tsx';
 import { useModal } from './useModal.ts';
 import { FeatureFinder } from './FeatureFinder.tsx';
 import { FeatureArrival } from './FeatureArrival.tsx';
@@ -32,6 +33,9 @@ const ChatFeature = lazy(async () => ({
 }));
 const PositionsFeature = lazy(async () => ({
   default: (await import('../features/positions/PositionsFeature.tsx')).PositionsFeature,
+}));
+const PhonePairDialog = lazy(async () => ({
+  default: (await import('../features/inbox/PhonePairDialog.tsx')).PhonePairDialog,
 }));
 const InboxFeature = lazy(async () => ({
   default: (await import('../features/inbox/InboxFeature.tsx')).InboxFeature,
@@ -157,6 +161,8 @@ export function App(): ReactNode {
   const accountReady = !accountContext.busy && accountContext.selection !== null;
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const phonePanel = useRef<PhonePanel>(null);
   const [settings, setSettings] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState(false);
@@ -174,6 +180,7 @@ export function App(): ReactNode {
   const [searchTarget, setSearchTarget] = useState<SearchHit | null>(null);
   const [searchRevision, setSearchRevision] = useState(accountContext.selection?.revision);
   if (searchRevision !== accountContext.selection?.revision) {
+    setPhoneOpen(false);
     setSearchRevision(accountContext.selection?.revision);
     setSearchTarget(null);
     setSearch(false);
@@ -184,6 +191,7 @@ export function App(): ReactNode {
     if (!connected) return;
     return client.observeSession((reason) => {
       setBootstrap(null);
+      setPhoneOpen(false);
       setSettings(false);
       setFinder(false);
       setLanding(null);
@@ -325,6 +333,32 @@ export function App(): ReactNode {
             {bootstrap && (
               <>
                 <button
+                  type="button"
+                  className="pair-phone"
+                  disabled={!accountReady}
+                  aria-label={t('扫码绑定手机')}
+                  title={t('扫码绑定手机')}
+                  aria-haspopup={view === 'inbox' ? undefined : 'dialog'}
+                  onClick={() => {
+                    if (phonePanel.current) phonePanel.current.showCode();
+                    else setPhoneOpen(true);
+                  }}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    width="19"
+                    height="19"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM14 13v4h3v4M17 14h4v3M20 21h2M13 21h1" />
+                  </svg>
+                  <span>{t('扫码绑定手机')}</span>
+                </button>
+                <button
                   className="find-feature"
                   type="button"
                   aria-haspopup="dialog"
@@ -430,6 +464,7 @@ export function App(): ReactNode {
             )}
             {bootstrap && accountReady && view === 'inbox' && (
               <InboxFeature
+                phonePanelRef={phonePanel}
                 selectionRevision={accountContext.selection?.revision ?? 0}
                 key={accountContext.selection?.revision}
                 client={client}
@@ -444,6 +479,18 @@ export function App(): ReactNode {
           <span>{t('研究与计算不等于执行授权')}</span>
           <span>{t('IBKR PAPER 需逐笔人工确认 · LIVE 未启用')}</span>
         </footer>
+        {phoneOpen && bootstrap && accountReady && (
+          <Suspense fallback={<p role="status">{t('正在加载工作区…')}</p>}>
+            <PhonePairDialog
+              client={client}
+              onClose={() => setPhoneOpen(false)}
+              onInbox={() => {
+                setPhoneOpen(false);
+                setView('inbox');
+              }}
+            />
+          </Suspense>
+        )}
         {finder && bootstrap && (
           <FeatureFinder onClose={() => setFinder(false)} onChoose={locate} />
         )}

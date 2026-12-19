@@ -2313,3 +2313,20 @@ th {
   overflow-wrap: anywhere;
   margin: 0.4rem 0 0;
 }
+
+.header-actions button.pair-phone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--taste-action);
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  .pair-phone span {
+    display: none;
+  }
+  .header-actions button.pair-phone {
+    min-width: 44px;
+  }
+}

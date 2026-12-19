@@ -10,6 +10,8 @@ With Node.js 26, run `npm ci --ignore-scripts`, `npm run hub -- --check`, then `
 
 The [public phone app](https://leon1689.github.io/trading-agent/) provides one-tap dictation into the question field, read-aloud, optional notification pairing and local notification history. Chat, tools and position costs require your own [private desktop connection](docs/private-mobile.md). The phone cannot approve trades.
 
+**2026-12-19 · v245**. Choose **Pair phone** in the desktop header. Open the bell in the Home Screen app, then scan the invitation in pairing settings. Type the 12 digits or scan the receipt on the Mac. Review and confirm the device yourself. The separate installation code opens only the public page. [Pairing guide](docs/validation/iphone-pairing.md).
+
 **2026-12-19 · v244**. Tap the bell to see the last 50 generic alerts received by this installation. Filter unread items or mark them read locally. Pairing is under **Bell → Pairing**. History starts with this release. The desktop inbox keeps the original details, read state and approvals. See the [phone guide](docs/validation/iphone-pairing.md).
 
 **2026-12-19 · v243**. Once **Copy 12-digit code** appears on the phone, type the digits on your desktop or copy and paste them. Only the digits are copied. You can also scan the QR code on the phone. If the handoff fails, select **Retry manual entry**. See the [pairing guide](docs/validation/iphone-pairing.md).

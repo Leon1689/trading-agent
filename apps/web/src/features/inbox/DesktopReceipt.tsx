@@ -13,6 +13,7 @@ export function DesktopReceipt({
   direct,
   expires,
   disabled,
+  suspended = false,
   change,
   expire,
 }: {
@@ -21,6 +22,7 @@ export function DesktopReceipt({
   direct: boolean;
   expires: number;
   disabled: boolean;
+  suspended?: boolean;
   change: (receipt: PairInput | null, issue?: 'MISMATCH' | 'RETRY') => void;
   expire: () => void;
 }): ReactNode {
@@ -66,7 +68,7 @@ export function DesktopReceipt({
         desk
         direct={direct}
         expectedInvite={invite}
-        disabled={disabled}
+        disabled={disabled || suspended}
         change={(value) => {
           setCandidate(value);
           change(null);

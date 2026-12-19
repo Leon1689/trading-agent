@@ -19,7 +19,7 @@ export function PhoneInstall(): ReactNode {
       </button>
       {open && (
         <div className="phone-install-body">
-          <PhoneQr value={publicURL} label={t('公开手机版二维码')} side={222} />
+          <PhoneQr value={publicURL} label={t('公开手机版二维码')} side={480} />
           <div>
             <p>{t('用相机扫码，在 Safari 点「共享」→「添加到主屏幕」。')}</p>
             <p>{t('已添加？在主屏幕下滑，搜索 trading。')}</p>
@@ -35,5 +35,16 @@ export function PhoneInstall(): ReactNode {
         </div>
       )}
     </div>
+  );
+}
+
+export function LatestPhone(): ReactNode {
+  const t = useI18n();
+  return (
+    <section className="pair-code phone-update">
+      <span>{t('在 iPhone 上打开')}</span>
+      <PhoneQr value={publicURL + '?update=244'} label={t('公开手机版二维码')} side={492} />
+      <p>{t('用相机扫码，在 Safari 点「共享」→「添加到主屏幕」。')}</p>
+    </section>
   );
 }
