@@ -1,8 +1,14 @@
 # trading agent architecture
 
+## v241 · One phone receipt, two desktop inputs
+
+The public companion can [hand off an encrypted receipt](validation/iphone-pairing.md) through one fixed HTTPS service. Only a confirmed phone subscription can start a deposit. Selecting QR-only skips it. The browser cannot call the retrieval path through the companion policy. The desktop server fetches an opaque envelope using a capability derived from the current invitation and the typed reference. A public QR carries the original sealed packet directly and needs no lookup. The private app continues to use its own listener.
+
+Verification, enrollment and each send are distinct desktop actions. The service has no route to the desktop or broker. The owner can always use a local QR when the service is unavailable.
+
 ## v240 · Opening the right phone screen
 
-A [desktop invitation](validation/iphone-pairing.md) opens the alert sheet on the public companion or the owner's configured HTTPS origin. The static build has no API access. The private build can resolve the short reference only through its existing same-origin exchange. Neither entry grants a research session, account access or delivery permission. The separate research QR encodes only the private root address.
+A [desktop invitation](validation/iphone-pairing.md) opens the alert sheet on the public companion or the owner's configured HTTPS origin. That release had no external handoff. See v241 above for the current public option. The private build can resolve the short reference only through its existing same-origin exchange. Neither entry grants a research session, account access or delivery permission. The separate research QR encodes only the private root address.
 
 The opt-in [Hub](local-hub.md) can check the signed-in Tailscale device locally without enumerating peers. The operator owns network configuration and HTTPS. The desktop, the brokerage gateway and the mobile listener retain separate boundaries.
 

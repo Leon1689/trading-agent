@@ -86,13 +86,22 @@ export function SymbolIcon({ name }: { name: keyof typeof strokes }): ReactNode 
 
 interface Bar {
   exchange?: import('./MobilePush.tsx').AlertHandoff;
+  relay?: import('./MobilePush.tsx').ReceiptRelay;
   lang: Language;
   change: (language: Language) => void;
   shell: Shell;
   children?: ReactNode;
   onOverlay?: (open: boolean) => void;
 }
-export function PhoneBar({ lang, change, shell, children, onOverlay, exchange }: Bar): ReactNode {
+export function PhoneBar({
+  lang,
+  change,
+  shell,
+  children,
+  onOverlay,
+  exchange,
+  relay,
+}: Bar): ReactNode {
   const t = useI18n();
   const [panel, setPanel] = useState<'alerts' | 'menu' | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -176,7 +185,9 @@ export function PhoneBar({ lang, change, shell, children, onOverlay, exchange }:
             <SymbolIcon name="close" />
           </button>
         </div>
-        {panel === 'alerts' && <MobilePush {...shell} exchange={exchange} entry={entry} />}
+        {panel === 'alerts' && (
+          <MobilePush {...shell} exchange={exchange} relay={relay} entry={entry} />
+        )}
         {panel === 'menu' && (
           <>
             <label>

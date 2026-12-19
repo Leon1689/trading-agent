@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createECDH, randomBytes } from 'node:crypto';
+import {
+  boxReceipt,
+  receiptOrigin,
+  openReceiptBox,
+  takeReceiptToken,
+} from '../../contracts/src/receipt-box.ts';
+import { createHash, createECDH, randomBytes } from 'node:crypto';
 import { fixture, notice, content, consent } from './notification-push-fixture.js';
 import { createApplePush } from '../../infrastructure/src/phone-push.ts';
 import { parseInvite, sealSubscription, sameSender } from '../../../apps/web/src/mobile/pairing.ts';
@@ -227,4 +233,147 @@ test('private alert lookups limit guessing and never grant a research or trading
   assert.deepEqual(Object.keys(info).sort(), ['expiresAt', 'invite']);
   assert.equal(apple.state(user).state, 'WAITING');
   assert.equal(calls.length, 0);
+});
+
+async function relayFixture(t, response) {
+  const f = fixture(t);
+  const user = { ...f.human, revoked: f.client.signal, expiresAt: f.now() + 3600000 };
+  const requests = [];
+  let box;
+  const apple = createApplePush(f.store, f.now, async (url, init) => {
+    requests.push({ url, init });
+    return response ? response(box) : new Response(box);
+  });
+  const { invite } = apple.invite(user);
+  const sub = subscription(invite);
+  const reply = await sealSubscription(invite, sub);
+  const code = await shortCode(reply);
+  const until = Date.now() + 180000;
+  const packet = await boxReceipt(invite, code, reply, until);
+  box = packet.split('.')[3];
+  const check = { code, via: 'RELAY' };
+  const approve = { code, consent: 'MY_PERSONAL_IPHONE' };
+  return { ...f, apple, user, requests, invite, reply, check, approve, sub, box, packet, until };
+}
+test('public receipt lookup is bound to the desktop, not the digits alone, and verification never grants delivery', async (t) => {
+  const f = await relayFixture(t);
+  const { apple, user, requests, invite, reply, check, approve, sub, box, packet, until } = f;
+  const token = await takeReceiptToken(invite, check.code);
+  const slot = createHash('sha256').update(token).digest('hex');
+  assert.equal(packet, 'r1.' + slot + '.' + until + '.' + box);
+  assert.match(box, /^[\w-]{5584}$/);
+  for (const hidden of [
+    token,
+    invite,
+    reply,
+    check.code,
+    user.humanSessionId,
+    sub.endpoint,
+    sub.keys.p256dh,
+    sub.keys.auth,
+  ])
+    assert.ok(!packet.includes(hidden));
+  const second = await boxReceipt(invite, check.code, reply, until);
+  assert.notEqual(second, packet);
+  assert.equal(await openReceiptBox(invite, check.code, box), reply);
+  const other = { ...user, humanSessionId: 'isolated' };
+  assert.deepEqual(await apple.verify(check, other), { status: 'EXPIRED' });
+  const otherInvite = apple.invite(other).invite;
+  await assert.rejects(openReceiptBox(otherInvite, check.code, box));
+  await assert.rejects(apple.verify({ ...check, consent: approve.consent }, user));
+  await assert.rejects(apple.verify({ ...check, code: await shortCode(invite) }, user));
+  assert.throws(() => apple.enroll(approve, user));
+  assert.equal(requests.length, 0);
+  assert.deepEqual(await apple.verify(check, user), { status: 'MATCH' });
+  assert.equal(apple.state(user).state, 'WAITING');
+  assert.deepEqual(await apple.verify(check, user), { status: 'MATCH' });
+  assert.deepEqual(await apple.verify({ reply }, user), { status: 'MATCH' });
+  assert.throws(() => apple.preview(notice, user));
+  assert.throws(() => apple.enroll({ code: check.code }, user));
+  assert.throws(() => apple.enroll(approve, other));
+  const original = await shortCode(invite);
+  assert.throws(() => apple.exchange.claim(original, randomBytes(32).toString('hex')));
+  assert.equal(apple.enroll(approve, user).state, 'PAIRED');
+  assert.throws(() => apple.enroll(approve, user));
+  assert.deepEqual(await apple.verify(check, user), { status: 'EXPIRED' });
+  assert.equal(requests.length, 1);
+  const { url, init } = requests[0];
+  assert.equal(url, receiptOrigin + '/v1/take');
+  assert.equal(init.body, 'r1.' + token);
+  assert.equal(init.method, 'POST');
+  assert.equal(init.redirect, 'error');
+  assert.equal(init.credentials, 'omit');
+  assert.equal(init.referrerPolicy, 'no-referrer');
+  assert.equal(init.cache, 'no-store');
+  assert.deepEqual(Object.keys(init.headers), ['Content-Type']);
+});
+test('private receipts and direct scans work without contacting a relay, including an unavailable peer', async (t) => {
+  const { apple, user, requests, invite, reply, check, approve } = await relayFixture(t);
+  assert.deepEqual(await apple.verify({ reply }, user), { status: 'MATCH' });
+  assert.throws(() => apple.enroll(approve, user));
+  assert.deepEqual(await apple.verify({ ...check, via: 'DIRECT' }, user), { status: 'MISMATCH' });
+  const peer = randomBytes(32).toString('hex');
+  apple.exchange.claim(await shortCode(invite), peer);
+  assert.deepEqual(await apple.verify(check, user), { status: 'MISMATCH' });
+  apple.exchange.deposit(reply, peer);
+  assert.deepEqual(await apple.verify({ ...check, via: 'DIRECT' }, user), { status: 'MATCH' });
+  assert.equal(apple.enroll(approve, user).state, 'PAIRED');
+  assert.equal(requests.length, 0);
+});
+test('untrusted or unavailable delivery cannot unlock a receipt, while the original QR remains valid', async (t) => {
+  for (const respond of [
+    (b) => new Response(b.slice(0, -1) + (b.endsWith('a') ? 'b' : 'a')),
+    (b) => new Response(b.slice(1)),
+    (b) => new Response(b + 'x'),
+    (b) => new Response(b, { headers: { 'content-type': 'text/html' } }),
+    () => new Response(null, { status: 502 }),
+    () => new Response(null, { status: 302, headers: { Location: 'https://example.invalid/' } }),
+    () => {
+      throw Error('Offline');
+    },
+  ]) {
+    const { apple, user, requests, check, approve, reply } = await relayFixture(t, respond);
+    assert.deepEqual(await apple.verify(check, user), { status: 'UNAVAILABLE' });
+    assert.throws(() => apple.enroll(approve, user));
+    assert.equal(apple.state(user).state, 'WAITING');
+    assert.deepEqual(await apple.verify({ reply }, user), { status: 'MATCH' });
+    assert.equal(apple.enroll({ reply, consent: approve.consent }, user).state, 'PAIRED');
+    assert.equal(requests.length, 1);
+  }
+});
+test('three missed lookups close the original lease without granting any new authority', async (t) => {
+  const { apple, user, requests, check, approve } = await relayFixture(
+    t,
+    () => new Response(null, { status: 404 }),
+  );
+  for (const status of ['MISMATCH', 'MISMATCH', 'EXPIRED', 'EXPIRED'])
+    assert.deepEqual(await apple.verify(check, user), { status });
+  assert.equal(requests.length, 3);
+  assert.throws(() => apple.enroll(approve, user));
+  assert.equal(apple.state(user).state, 'OFF');
+});
+test('receipt completion cannot survive revocation, expiry or a new desktop invitation', async (t) => {
+  for (const action of ['revoke', 'expiry', 'logout', 'replace']) {
+    const incoming = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const f = await relayFixture(t, async (box) => {
+      incoming.resolve();
+      await release.promise;
+      return new Response(box);
+    });
+    const { apple, user, check, approve, requests } = f;
+    const waiting = apple.verify(check, user);
+    await incoming.promise;
+    assert.deepEqual(await apple.verify(check, user), { status: 'BUSY' });
+    if (action === 'expiry') f.advance(300001);
+    else if (action === 'logout') f.client.abort();
+    else {
+      apple.revoke(user);
+      if (action === 'replace') apple.invite(user);
+    }
+    release.resolve();
+    assert.deepEqual(await waiting, { status: 'EXPIRED' });
+    assert.throws(() => apple.enroll(approve, user));
+    assert.equal(requests.length, 1);
+  }
 });

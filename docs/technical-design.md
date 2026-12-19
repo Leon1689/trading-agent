@@ -1,5 +1,13 @@
 # trading agent technical design
 
+## v241 · Encrypted receipt handoff
+
+A phone pairs using the existing P-256 key agreement, HKDF-SHA-256 and AES-GCM authenticated with the invitation. Only the Mac holds the ephemeral receiver private key. The public manual-entry path pads the encrypted packet to 4,160 bytes and applies an independent AES-GCM wrapper with a fresh 96-bit nonce. The 5,584-character box has a fixed length. The service receives a lookup digest and the deadline with the box. It cannot derive the invitation or desktop private key from those fields.
+
+The desktop derives a domain-separated lookup token from the complete invitation and typed digits. The [worker](../services/receipt-relay/worker/receipt.ts) indexes by a second digest. One transaction clears the box while keeping the slot until expiration to reject replays. The initial five-minute lease is never extended. Network metadata and [provider backups](https://developers.cloudflare.com/d1/reference/time-travel/) have different retention. The service is capacity bounded and can be unavailable. The phone can opt for direct QR only. The private build never contains the relay destination.
+
+The local desktop verifies the original packet, recomputes its digits, validates the Apple endpoint, and discards late responses after replacement or revocation. The original desktop session must still approve enrollment. A successful match does not grant notification delivery. No account or trading surface is shared. See [checks and constraints](validation/iphone-pairing.md).
+
 ## v240 · Camera links and device identity
 
 A fixed public path and query load the static application even when a previous offline worker has cached its root. Only the fragment carries an expiring public invitation. The sheet clears the location before asynchronous validation, checks the reference and both P-256 points, and never navigates to a scanned target. The private path carries the short reference and expiry, accepts only the current origin, and waits for the user to claim the invitation. The desktop enforces the original lease and the device owner still approves binding and individual delivery. No subscription or encrypted receipt travels in an invitation URL.

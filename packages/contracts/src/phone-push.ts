@@ -29,6 +29,14 @@ export const ClaimedInviteSchema = z.strictObject({
   expiresAt: z.iso.datetime(),
 });
 export const EncryptedReplySchema = z.strictObject({ reply: z.string().regex(receiptPattern) });
+export const ReceiptCheckSchema = z.union([
+  EncryptedReplySchema,
+  z.strictObject({ code: z.string().regex(phoneDigits), via: z.enum(['DIRECT', 'RELAY']) }),
+]);
+export const ReceiptStatusSchema = z.strictObject({
+  status: z.enum(['MATCH', 'MISMATCH', 'EXPIRED', 'UNAVAILABLE', 'BUSY']),
+});
+export type ReceiptStatus = z.infer<typeof ReceiptStatusSchema>;
 export const ReceivedCodeSchema = z.strictObject({
   code: z.string().regex(phoneDigits),
   expiresAt: z.iso.datetime(),

@@ -5,6 +5,7 @@ import { LanguageProvider, useI18n } from '../shared/i18n.tsx';
 import type { Language } from '../../../../packages/contracts/src/language.ts';
 import { PhoneBar, useShell, SymbolIcon } from './shell.tsx';
 import { QuestionBox, Starters, Welcome } from './Composer.tsx';
+import { publicCompanion, sendReceipt } from './send-receipt.ts';
 import { ExampleThread } from './ExampleThread.tsx';
 import '../shared/taste.css';
 import './mobile.css';
@@ -24,7 +25,13 @@ function Home({
   const [example, setExample] = useState(false);
   return (
     <>
-      <PhoneBar lang={lang} change={change} shell={shell} onOverlay={setOverlay}>
+      <PhoneBar
+        relay={publicCompanion() ? sendReceipt : undefined}
+        lang={lang}
+        change={change}
+        shell={shell}
+        onOverlay={setOverlay}
+      >
         <ReadAloud disabled={!value.trim()} text={value} />
         <button type="button" className="plain" disabled={!value} onClick={() => setValue('')}>
           {t('清空输入')}

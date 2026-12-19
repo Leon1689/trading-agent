@@ -3,6 +3,7 @@ import {
   type ApplePairing,
   AppleSendSchema,
   EnrollPhoneSchema,
+  ReceiptCheckSchema,
 } from '../../../../packages/contracts/src/phone-push.ts';
 import { PushNoticeSchema } from '../../../../packages/contracts/src/notification-push.ts';
 import { EmptyBodySchema } from '../../../../packages/contracts/src/api.ts';
@@ -44,6 +45,10 @@ export function registerPhoneAlerts(
   app.post('/api/human/iphone-alerts/invite', async (c) => {
     await readJson(c, EmptyBodySchema, bytes);
     return success(c, display(c, port().invite(owner(c))));
+  });
+  app.post('/api/human/iphone-alerts/verify', async (c) => {
+    const input = await readJson(c, ReceiptCheckSchema, Math.min(8192, bytes));
+    return success(c, await port().verify(input, owner(c)));
   });
   app.post('/api/human/iphone-alerts/enroll', async (c) => {
     const input = await readJson(c, EnrollPhoneSchema, Math.min(8192, bytes));

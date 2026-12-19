@@ -5,6 +5,7 @@ import { copyFile, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { build } from 'vite';
+import { receiptOrigin } from '../packages/contracts/src/receipt-box.ts';
 import { messages } from '../apps/web/src/shared/messages.ts';
 const root = fileURLToPath(new URL('../apps/web/', import.meta.url));
 async function generate(privateSite) {
@@ -91,6 +92,13 @@ async function generate(privateSite) {
     manifest.name = 'trading agent · 私人工作台';
     manifest.description = '私人研究对话与持股实际成本';
     await writeFile(file, JSON.stringify(manifest));
+  } else {
+    const path = join(outDir, 'index.html');
+    const html = await readFile(path, 'utf8');
+    await writeFile(
+      path,
+      html.replace("connect-src 'none'", 'connect-src ' + receiptOrigin + '/v1/drop'),
+    );
   }
   const script = join(outDir, 'mobile.js');
   await writeFile(script, '/*! qr 0.7.2\n' + license + '\n*/\n' + (await readFile(script, 'utf8')));
@@ -153,6 +161,9 @@ async function generate(privateSite) {
   )
     throw new Error('Unexpected desktop content in companion');
   if (
+    scripts.some((s) => s.includes('/v1/take') || s.includes('clipboard.readText')) ||
+    privateSite === scripts[0].includes(receiptOrigin) ||
+    privateSite === scripts[2].includes(receiptOrigin + '/v1/drop') ||
     privateSite !== scripts[0].includes('/phone/ask') ||
     privateSite !== scripts[0].includes('/phone/alerts/invite') ||
     privateSite !== scripts[0].includes('/phone/alerts/receipt')

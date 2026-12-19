@@ -1,4 +1,7 @@
-import { ApplePairingSchema } from '../../../packages/contracts/src/phone-push.ts';
+import {
+  ApplePairingSchema,
+  ReceiptStatusSchema,
+} from '../../../packages/contracts/src/phone-push.ts';
 import { PhoneAdminSchema } from '../../../packages/contracts/src/private-mobile.ts';
 import { StockCostReportSchema } from '../../../packages/contracts/src/stock-cost-report.ts';
 import {
@@ -224,6 +227,7 @@ export const responseContracts: ReadonlyMap<string, z.ZodType> = new Map<string,
   ['POST /api/human/broker-read/disconnect', BrokerReadStatusSchema],
   ['GET /api/human/iphone-alerts', ApplePairingSchema],
   ['POST /api/human/iphone-alerts/invite', ApplePairingSchema],
+  ['POST /api/human/iphone-alerts/verify', ReceiptStatusSchema],
   ['POST /api/human/iphone-alerts/enroll', ApplePairingSchema],
   ['POST /api/human/iphone-alerts/disconnect', ApplePairingSchema],
   ['POST /api/human/iphone-alerts/preview', PushReviewSchema],

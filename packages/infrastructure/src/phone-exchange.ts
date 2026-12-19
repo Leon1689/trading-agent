@@ -41,7 +41,13 @@ export function createAlertExchange<T extends PendingTransfer>(
       const all = candidates();
       const found = all.filter((p) => alertCode(p.invite) === code);
       const p = found[0];
-      if (!p || found.length !== 1 || p.connection || all.some((s) => s.connection === peer))
+      if (
+        !p ||
+        found.length !== 1 ||
+        p.connection ||
+        p.receipt ||
+        all.some((s) => s.connection === peer)
+      )
         stop();
       p.connection = peer;
       return { invite: p.invite, expiresAt: new Date(p.expiry).toISOString() };

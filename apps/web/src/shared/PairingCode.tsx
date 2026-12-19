@@ -19,6 +19,8 @@ export function ShowPairCode({
   code,
   copyAllowed,
   phoneOrigin,
+  onPublicChange,
+  guidance,
   expires,
 }: {
   desk: boolean;
@@ -27,6 +29,8 @@ export function ShowPairCode({
   code?: string;
   copyAllowed: () => boolean;
   phoneOrigin?: string;
+  onPublicChange?: (value: boolean) => void;
+  guidance?: string;
   expires?: number;
 }): ReactNode {
   const t = useI18n();
@@ -55,7 +59,7 @@ export function ShowPairCode({
   }, [packet, code]);
   const digits = packet && view?.packet === packet ? view.code : code;
   const symbol = !desk
-    ? packet
+    ? (packet ?? digits)
     : digits && packet && expires
       ? invitationURL({ code: digits, packet, expires }, offline ? undefined : phoneOrigin)
       : undefined;
@@ -78,16 +82,18 @@ export function ShowPairCode({
         </output>
       )}
       {error && <p role="alert">{t('无法生成短码，请重试。')}</p>}
+      {guidance && <p role="status">{guidance}</p>}
       <div className="pair-actions">
-        {(!packet || direct) && digits && (
+        {(desk || !qr) && (!packet || direct) && digits && (
           <button type="button" onClick={() => void copy(digits)}>
             {t('复制短码')}
           </button>
         )}
-        {packet && (
+        {(packet || (!desk && digits)) && (
           <>
             <button
               type="button"
+              className={desk ? undefined : 'plain'}
               aria-expanded={qr}
               onClick={() => {
                 if (copyAllowed()) setQr(!qr);
@@ -95,9 +101,21 @@ export function ShowPairCode({
             >
               {qr ? t('收起二维码') : t('显示二维码')}
             </button>
-            <button type="button" className="plain" onClick={() => void copy(packet)}>
-              {desk ? t('复制配对数据') : t('复制回执数据')}
-            </button>
+            {packet && (desk || !qr) && (
+              <button
+                type="button"
+                className="plain"
+                onClick={() =>
+                  void copy(
+                    desk && expires && digits
+                      ? invitationURL({ code: digits, packet, expires })
+                      : packet,
+                  )
+                }
+              >
+                {desk ? t('复制配对数据') : t('复制回执数据')}
+              </button>
+            )}
           </>
         )}
       </div>
@@ -105,7 +123,15 @@ export function ShowPairCode({
         <PhoneQr value={symbol} label={desk ? t('电脑配对二维码') : t('手机回执二维码')} />
       )}
       {qr && phoneOrigin && (
-        <button type="button" className="plain" onClick={() => setOffline(!offline)}>
+        <button
+          type="button"
+          className="plain"
+          onClick={() => {
+            if (!copyAllowed()) return;
+            setOffline(!offline);
+            onPublicChange?.(!offline);
+          }}
+        >
           {offline ? t('改用私人版二维码') : t('改用公开版二维码')}
         </button>
       )}
@@ -147,7 +173,7 @@ export function EnterPairCode({
   const label = desk ? t('手机回执码') : t('电脑配对码');
   const codePattern = desk ? phoneDigits : deskDigits;
   const packetPattern = desk ? receiptPattern : invitationPattern;
-  function receive(raw: string): void {
+  function receive(raw: string, scanned = false): void {
     if (disabled) return;
     const n = ++version.current;
     setStatus(null);
@@ -178,8 +204,8 @@ export function EnterPairCode({
     if (value.length <= 15 && /^[0-9]{0,12}$/.test(numeric)) {
       setDigits(numeric);
       if (numeric.length === 12) {
-        if (!codePattern.test(numeric)) setStatus('invalid');
-        else if (!direct) setStatus('paste');
+        if (!codePattern.test(numeric) || (scanned && desk && !direct)) setStatus('invalid');
+        else if (!desk && !direct) setStatus('paste');
         else change({ code: numeric });
       }
       return;
@@ -226,16 +252,21 @@ export function EnterPairCode({
             setScan((v) => v + 1);
             receive(e.currentTarget.value);
           }}
-          placeholder={direct ? t('输入 12 位数字') : t('扫码或粘贴')}
+          placeholder={
+            desk ? t('输入 12 位或扫码') : direct ? t('输入 12 位数字') : t('扫码或粘贴')
+          }
         />
       </label>
-      <ScanCode key={scan} disabled={disabled} read={receive} startScan={() => receive('')} />
+      <ScanCode
+        key={scan}
+        disabled={disabled}
+        read={(raw) => receive(raw, true)}
+        startScan={() => receive('')}
+      />
       {status === 'expired' && <p role="alert">{t('配对已过期，请重新生成。')}</p>}
       {status === 'invalid' && <p role="alert">{t('请检查代码和配对方向。')}</p>}
-      {status === 'paste' && (
-        <p role="status">{desk ? t('请扫码或粘贴回执数据。') : t('请扫码或粘贴配对数据。')}</p>
-      )}
-      {status === 'ready' && <p role="status">{t('请核对两边显示的数字。')}</p>}
+      {status === 'paste' && <p role="status">{t('请扫码或粘贴配对数据。')}</p>}
+      {!desk && status === 'ready' && <p role="status">{t('请核对两边显示的数字。')}</p>}
     </div>
   );
 }

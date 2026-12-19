@@ -3,12 +3,15 @@ import { generateRequestDetails, generateVAPIDKeys } from 'web-push';
 import {
   ApplePairingSchema,
   EnrollPhoneSchema,
+  ReceiptCheckSchema,
+  type ReceiptStatus,
   EncryptedReplySchema,
   PhoneSubscriptionSchema,
   appleAlert,
   type ApplePairing,
   type PhoneSubscription,
 } from '../../contracts/src/phone-push.ts';
+import { collectReceipt } from './receipt-client.ts';
 import { decodeWireJson } from '../../contracts/src/wire-json.ts';
 
 import type {
@@ -25,7 +28,13 @@ interface Session {
 }
 import { alertCode, createAlertExchange, mistake, type PendingTransfer } from './phone-exchange.ts';
 type Pending = Session &
-  PendingTransfer & { state: 'WAITING'; receiver: ECDH; invite: string; vapid: Vapid };
+  PendingTransfer & {
+    state: 'WAITING';
+    receiver: ECDH;
+    invite: string;
+    vapid: Vapid;
+    retrieving?: boolean;
+  };
 type Active = Session & { state: 'PAIRED'; service: NotificationPushService };
 type Link = Pending | Active;
 import type { AppleOwner, PhoneAlertPort } from '../../application/src/phone-alerts.ts';
@@ -186,6 +195,55 @@ export function createApplePush(
       }
       return state(owner);
     },
+    async verify(input, owner): Promise<ReceiptStatus> {
+      const p = live(owner);
+      if (p?.state !== 'WAITING' || owner.revoked.aborted) return { status: 'EXPIRED' };
+      const data = ReceiptCheckSchema.parse(input);
+      const mismatch = (): ReceiptStatus => {
+        mistake(p);
+        return { status: p.cancel.signal.aborted ? 'EXPIRED' : 'MISMATCH' };
+      };
+      if ('reply' in data) {
+        if (p.connection) return { status: 'MISMATCH' };
+        try {
+          decode(p, data.reply);
+          return { status: 'MATCH' };
+        } catch {
+          return mismatch();
+        }
+      }
+      if (p.receipt) return alertCode(p.receipt) === data.code ? { status: 'MATCH' } : mismatch();
+      // A private peer must never fall back to the public service.
+      if (p.connection || data.via === 'DIRECT') return { status: 'MISMATCH' };
+      if (p.retrieving) return { status: 'BUSY' };
+      p.retrieving = true;
+      try {
+        const reply = await collectReceipt(
+          p.invite,
+          data.code,
+          AbortSignal.any([owner.revoked, p.cancel.signal]),
+          send,
+        );
+        if (
+          owner.revoked.aborted ||
+          p.cancel.signal.aborted ||
+          p.expiry <= now() ||
+          sessions.get(owner.humanSessionId) !== p
+        )
+          return { status: 'EXPIRED' };
+        if (p.connection || p.receipt) return { status: 'MISMATCH' };
+        if (!reply || alertCode(reply) !== data.code) return mismatch();
+        decode(p, reply);
+        // Only this desktop's current invitation can use this already authenticated packet.
+        // Keep it in memory for edits or interrupted checks. No authorization is created here.
+        p.receipt = reply;
+        return { status: 'MATCH' };
+      } catch {
+        return { status: p.cancel.signal.aborted || p.expiry <= now() ? 'EXPIRED' : 'UNAVAILABLE' };
+      } finally {
+        p.retrieving = false;
+      }
+    },
     enroll(input, owner) {
       const p = live(owner);
       if (p?.state !== 'WAITING') stop();
@@ -193,7 +251,7 @@ export function createApplePush(
       if (!data.success) stop();
       let packet: string;
       if ('code' in data.data) {
-        if (!p.connection || !p.receipt) stop();
+        if (!p.receipt) stop();
         if (alertCode(p.receipt) !== data.data.code) {
           mistake(p);
           stop();

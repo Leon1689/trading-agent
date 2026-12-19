@@ -841,12 +841,12 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 收件箱 › 通知投递与隐私、手机提醒、未读筛选和逐条发送确认
 
-电脑和手机各 12 位。私人入口可手输，公开版用本地扫码或主动复制。绑定与每条通知仍需独立核对。保留筛选、标读、保留和隐私，区分受理与送达。
+手机同时显示 12 位和二维码，电脑可照抄或扫码，不需要复制。公开版经单次加密中转，可跳过中转仅扫码。本人绑定、逐条发送分开审核。
 
-- 界面组件　[`NotificationCenter`](../apps/web/src/features/inbox/NotificationCenter.tsx)、[`NotificationRetention`](../apps/web/src/features/inbox/NotificationRetention.tsx)、[`NotificationDelivery`](../apps/web/src/features/inbox/NotificationDelivery.tsx)、[`RemoteNotification`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`RemotePushStatus`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`PhoneAlerts`](../apps/web/src/features/inbox/PhoneAlerts.tsx)、[`ShowPairCode`](../apps/web/src/shared/PairingCode.tsx)、[`EnterPairCode`](../apps/web/src/shared/PairingCode.tsx)、[`ScanCode`](../apps/web/src/shared/PhoneQr.tsx)
+- 界面组件　[`NotificationCenter`](../apps/web/src/features/inbox/NotificationCenter.tsx)、[`NotificationRetention`](../apps/web/src/features/inbox/NotificationRetention.tsx)、[`NotificationDelivery`](../apps/web/src/features/inbox/NotificationDelivery.tsx)、[`RemoteNotification`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`RemotePushStatus`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`PhoneAlerts`](../apps/web/src/features/inbox/PhoneAlerts.tsx)、[`ShowPairCode`](../apps/web/src/shared/PairingCode.tsx)、[`EnterPairCode`](../apps/web/src/shared/PairingCode.tsx)、[`ScanCode`](../apps/web/src/shared/PhoneQr.tsx)、[`DesktopReceipt`](../apps/web/src/features/inbox/DesktopReceipt.tsx)
 - 应用服务　[`list`](../packages/application/src/notification-retention.ts)、[`markRead`](../packages/application/src/personal-workspace.ts)、[`preview`](../packages/application/src/notification-push.ts)、[`deliver`](../packages/application/src/notification-push.ts)
-- [接口](../apps/api/src/response-contracts.ts)　`GET /api/inbox/notices`、`POST /api/inbox/:id/read`、`GET /api/inbox/retention`、`PATCH /api/inbox/retention`、`POST /api/inbox/retention/archive`、`POST /api/inbox/notices/:id/restore`、`GET /api/inbox/push`、`POST /api/human/notification-push/preview`、`POST /api/human/notification-push/send`、`GET /api/inbox/notifications`、`GET /api/human/iphone-alerts`、`POST /api/human/iphone-alerts/invite`、`POST /api/human/iphone-alerts/enroll`、`POST /api/human/iphone-alerts/disconnect`、`POST /api/human/iphone-alerts/preview`、`POST /api/human/iphone-alerts/send`
-- 原验收条件　通知有未读、标读、过滤、保留周期与隐私控制；本地/桌面/远端投递能力及失败状态明确。电脑提醒配对码和手机回执码分别不超过 15 个字符，完整加密数据由程序传递。手机用系统相机扫码后，点链接直达 trading agent 的提醒配对页，应用内扫码自动填入短码。通知授权、本人绑定与每次发送分别确认。
+- [接口](../apps/api/src/response-contracts.ts)　`GET /api/inbox/notices`、`POST /api/inbox/:id/read`、`GET /api/inbox/retention`、`PATCH /api/inbox/retention`、`POST /api/inbox/retention/archive`、`POST /api/inbox/notices/:id/restore`、`GET /api/inbox/push`、`POST /api/human/notification-push/preview`、`POST /api/human/notification-push/send`、`GET /api/inbox/notifications`、`GET /api/human/iphone-alerts`、`POST /api/human/iphone-alerts/invite`、`POST /api/human/iphone-alerts/enroll`、`POST /api/human/iphone-alerts/disconnect`、`POST /api/human/iphone-alerts/preview`、`POST /api/human/iphone-alerts/send`、`POST /api/human/iphone-alerts/verify`
+- 原验收条件　通知有未读、标读、过滤、保留周期与隐私控制；本地/桌面/远端投递能力及失败状态明确。电脑提醒配对码和手机回执码分别不超过 15 个字符，完整加密数据由程序传递。手机用系统相机扫码后，点链接直达 trading agent 的提醒配对页，应用内扫码自动填入短码。通知授权、本人绑定与每次发送分别确认。同一张手机回执同时提供 12 位数字和二维码。电脑可直接照抄数字自动核对或扫码，均无需复制或剪贴板。公开手输只经短时加密回执服务，保留不经中转的扫码选择。
 - 关联行为测试
   - [eligibility uses exact last-change cutoff, preserves unread/future/archived notices and ignores untrusted creation dates](../packages/trading/test/notification-retention.test.js)
   - [desktop feed exposes only notification identity/read state and never orders or private text](../apps/api/test/composition.test.js)
@@ -880,6 +880,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [pending phone codes fail closed on clock expiry, cancellation, repeated errors or a different invitation](../packages/trading/test/iphone-alerts.test.js)
   - [private alert lookups limit guessing and never grant a research or trading session](../packages/trading/test/iphone-alerts.test.js)
   - [private receipt transport is opt-in and never confers mobile research, trading or send permissions](../apps/api/test/private-mobile.test.js)
+  - [public receipt lookup is bound to the desktop, not the digits alone, and verification never grants delivery](../packages/trading/test/iphone-alerts.test.js)
+  - [private receipts and direct scans work without contacting a relay, including an unavailable peer](../packages/trading/test/iphone-alerts.test.js)
+  - [untrusted or unavailable delivery cannot unlock a receipt, while the original QR remains valid](../packages/trading/test/iphone-alerts.test.js)
+  - [three missed lookups close the original lease without granting any new authority](../packages/trading/test/iphone-alerts.test.js)
+  - [receipt completion cannot survive revocation, expiry or a new desktop invitation](../packages/trading/test/iphone-alerts.test.js)
 
 ## F32
 

@@ -10,6 +10,8 @@
 
 [公开手机版](https://leon1689.github.io/trading-agent/) 提供输入、朗读和提醒配对。点「示例对话」可查看固定的期权成本试算。点击输入框旁的麦克风，说完自动填字。连接自己电脑上的 DeepSeek、研究工具和持股成本，请另用[私人手机入口](docs/private-mobile.md)。手机不能确认交易。
 
+**2026-12-19 · 设计 v241**。在 [iPhone 提醒配对](docs/validation/iphone-pairing.md)中，手机出码后直接在电脑输入 12 位或扫码。手输通过一次性加密回执服务，生成前可勾选「仅用扫码，不经加密中转」。电脑核对通过后，请本人勾选并绑定。发送提醒还要逐条确认。
+
 **2026-12-19 · 设计 v240**。电脑生成[提醒二维码](docs/validation/iphone-pairing.md)后，用 iPhone 相机扫码并点链接即可打开 trading agent 的配对页。已安装主屏幕应用时，点铃铛里的「扫码」可直接填好 12 位数字。通知权限和电脑端确认由本人完成。[私人 Hub](docs/local-hub.md) 可选用本机 Tailscale 身份，默认关闭。
 
 **2026-12-18 · 设计 v239**。[手机提醒配对](docs/validation/iphone-pairing.md)的电脑码和手机回执码各 12 位。私人版可直接输入，公开版扫码或复制配对数据。收件箱的「在 iPhone 上打开」可找回安装入口。

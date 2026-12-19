@@ -1,5 +1,5 @@
 import type { PushNotice, PushReview, PushResult } from '../../contracts/src/notification-push.ts';
-import type { AppleSend, ApplePairing } from '../../contracts/src/phone-push.ts';
+import type { AppleSend, ApplePairing, ReceiptStatus } from '../../contracts/src/phone-push.ts';
 import type { PushHuman } from './notification-push.ts';
 export interface AppleOwner extends PushHuman {
   expiresAt: number;
@@ -13,6 +13,7 @@ export interface PhoneAlertPort {
   readonly exchange: PhoneAlertExchange;
   state(user: PushHuman): ApplePairing;
   invite(owner: AppleOwner): ApplePairing;
+  verify(input: unknown, owner: AppleOwner): Promise<ReceiptStatus>;
   enroll(input: unknown, owner: AppleOwner): ApplePairing;
   revoke(user: PushHuman): ApplePairing;
   preview(input: PushNotice, user: PushHuman): PushReview;

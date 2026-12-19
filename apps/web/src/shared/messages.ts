@@ -263,6 +263,42 @@ export const messages = {
     en: 'Already installed? Swipe down on the Home Screen and search for trading.',
     'zh-TW': '已加入？在主畫面下滑，搜尋 trading。',
   },
+  '仅用扫码，不经加密中转': { en: 'Use QR only, without relay', 'zh-TW': '僅用掃碼，不經加密中轉' },
+  '正在准备手输，也可直接扫码。': {
+    en: 'Preparing manual entry. You can scan now.',
+    'zh-TW': '正在準備手輸，也可直接掃碼。',
+  },
+  '在电脑输入 12 位，或用电脑扫码。': {
+    en: 'Type these 12 digits on your computer or scan this QR code.',
+    'zh-TW': '在電腦輸入 12 位，或用電腦掃碼。',
+  },
+  '仅扫码模式，请用电脑扫码。': {
+    en: 'QR only. Scan this code on your computer.',
+    'zh-TW': '僅掃碼模式，請用電腦掃碼。',
+  },
+  '手输暂不可用，请用电脑扫码。': {
+    en: 'Manual entry is unavailable. Scan with your computer.',
+    'zh-TW': '手輸暫不可用，請用電腦掃碼。',
+  },
+  '正在核对回执…': { en: 'Checking the receipt…', 'zh-TW': '正在核對回執…' },
+  '回执码已匹配，请确认是你的手机。': {
+    en: 'Code matched. Confirm this is your iPhone.',
+    'zh-TW': '回執碼已匹配，請確認是你的手機。',
+  },
+  '未匹配。请检查 12 位回执码，或改用扫码。': {
+    en: 'No match. Check the 12 digits or scan the QR code.',
+    'zh-TW': '未匹配。請檢查 12 位回執碼，或改用掃碼。',
+  },
+  '暂时无法核对，请重试或扫码。': {
+    en: 'Check unavailable. Retry or scan the QR code.',
+    'zh-TW': '暫時無法核對，請重試或掃碼。',
+  },
+  重新核对回执: { en: 'Check receipt again', 'zh-TW': '重新核對回執' },
+  '输入 12 位或扫码': { en: 'Enter 12 digits or scan', 'zh-TW': '輸入 12 位或掃碼' },
+  '仅在配对时中转加密回执，最多 5 分钟。': {
+    en: 'Only the encrypted receipt is relayed for up to 5 minutes.',
+    'zh-TW': '僅在配對時中轉加密回執，最多 5 分鐘。',
+  },
   手机回执码: { en: 'iPhone receipt code', 'zh-TW': '手機回執碼' },
   显示二维码: { en: 'Show QR code', 'zh-TW': '顯示行動條碼' },
   收起二维码: { en: 'Hide QR code', 'zh-TW': '收起行動條碼' },

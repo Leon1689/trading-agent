@@ -6,8 +6,8 @@ const entry = publicPhoneURL + '?pair=1#';
 export type PairTicket = { code: string; expires: number; packet?: string };
 export type PairEntry = PairTicket | 'invalid' | 'expired';
 
-// Only a 12-digit reference goes to the private origin. The static page has no relay:
-// its fragment also carries the nonce and two public keys, never a receipt or subscription.
+// The private URL holds a short reference. The public fragment also carries a nonce
+// and two public keys. No invitation or device subscription goes to the receipt service.
 export function invitationURL({ code, packet, expires }: PairTicket, origin?: string): string {
   if (!deskDigits.test(code) || !Number.isSafeInteger(expires)) throw Error('INVITE');
   const ref = code + '.' + expires;

@@ -1,5 +1,11 @@
 # 任务工具与兼容操作目录
 
+## 2026-12-19 · v241 · 提醒回执核对
+
+工作台的 `POST /api/human/iphone-alerts/verify` 只接收加密的 `reply`，或接收 12 位 `code` 与通道 `via`。手输走 DIRECT 或 RELAY，扫码的完整回执仅在当前电脑验证。返回 MATCH、MISMATCH、EXPIRED、BUSY 或 UNAVAILABLE，不返回订阅、明文、密钥或授权。匹配时仍须由本人执行独立的 `enroll`。在公开版手输成功后，后者也可以接受本机核对过的 `code`。
+
+公开的[短时服务](validation/iphone-pairing.md)只提供两种数据操作。手机通过 `POST /v1/drop` 放入定长密文和摘要，电脑通过 `POST /v1/take` 取回一次。不能列出记录或代理任意请求。两条路径均不属于模型工具。
+
 ## 2026-12-18 · v239 · [双向短码](validation/iphone-pairing.md)
 
 启用私人手机服务时，`POST /phone/alerts/invite` 接收 12 位电脑码，返回本次邀请与到期时间，设置独立的临时 HttpOnly Cookie。`POST /phone/alerts/receipt` 仅接收同一临时连接的加密回执，经校验返回 12 位手机码与期限，随即清除临时 Cookie。它们不提供绑定、推送、账户或订单操作。浏览器的研究会话和通知交接使用不同 Cookie。

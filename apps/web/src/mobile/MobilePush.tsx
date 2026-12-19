@@ -10,7 +10,15 @@ export interface AlertHandoff {
   claim(code: string, signal: AbortSignal): Promise<{ invite: string; expiresAt: string }>;
   deposit(reply: string, signal: AbortSignal): Promise<{ code: string; expiresAt: string }>;
 }
+export type ReceiptRelay = (
+  invite: string,
+  digits: string,
+  packet: string,
+  expires: number,
+  signal: AbortSignal,
+) => Promise<void>;
 type Props = {
+  relay?: ReceiptRelay;
   standalone: boolean;
   registration: ServiceWorkerRegistration | null;
   exchange?: AlertHandoff;
@@ -52,7 +60,7 @@ function BrowserHandoff({ ticket }: { ticket: PairTicket }): ReactNode {
     </>
   );
 }
-export function MobilePush({ standalone, registration, exchange, entry }: Props): ReactNode {
+export function MobilePush({ standalone, registration, exchange, entry, relay }: Props): ReactNode {
   const t = useI18n();
   const first = entry && typeof entry !== 'string' ? entry : null;
   const [input, setInput] = useState<PairInput | null>(first);
@@ -66,6 +74,8 @@ export function MobilePush({ standalone, registration, exchange, entry }: Props)
         ? '请检查代码和配对方向。'
         : null,
   );
+  const [qrOnly, setQrOnly] = useState(false);
+  const offerManual = !exchange && !!relay && !!input?.packet && !!input.expires;
   const [active, setActive] = useState(false);
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
@@ -206,6 +216,7 @@ export function MobilePush({ standalone, registration, exchange, entry }: Props)
       if (!request.live()) return;
       const digits = await shortCode(sealed);
       if (!request.live()) return;
+      let result: MessageKey = '在电脑输入 12 位，或用电脑扫码。';
       if (claimed && exchange) {
         depositing = true;
         const stored = await exchange.deposit(sealed, request.signal);
@@ -214,10 +225,20 @@ export function MobilePush({ standalone, registration, exchange, entry }: Props)
         setReply({ code: digits });
       } else {
         setReply({ packet: sealed, code: digits });
+        if (offerManual && relay && !qrOnly) {
+          try {
+            await relay(code, digits, sealed, deadline.current, request.signal);
+          } catch {
+            result = '手输暂不可用，请用电脑扫码。';
+          }
+          if (!request.live()) return;
+        } else {
+          result = qrOnly ? '仅扫码模式，请用电脑扫码。' : '请用电脑扫码或粘贴回执数据。';
+        }
       }
       setClaimed('');
       setInput(null);
-      setNote(claimed ? '请在电脑输入手机回执码。' : '请用电脑扫码或粘贴回执数据。');
+      setNote(result);
     } catch {
       if (request.live()) {
         if (depositing) reset('回执传输未确认，请在电脑重新配对。');
@@ -251,7 +272,7 @@ export function MobilePush({ standalone, registration, exchange, entry }: Props)
   }
   return (
     <div className="mobile-alert">
-      {(!first || manager) && (
+      {!reply && (!first || manager) && (
         <p>{t('仅接收通用提示。不会在手机上显示标的、账户、金额或订单。')}</p>
       )}
       {!manager || !('Notification' in window) ? (
@@ -268,6 +289,7 @@ export function MobilePush({ standalone, registration, exchange, entry }: Props)
             <ShowPairCode
               desk={false}
               code={reply.code}
+              guidance={waiting ? t('正在准备手输，也可直接扫码。') : note ? t(note) : undefined}
               packet={reply.packet}
               copyAllowed={() => !!deadline.current && !expired()}
             />
@@ -292,6 +314,20 @@ export function MobilePush({ standalone, registration, exchange, entry }: Props)
                   }}
                 />
               )}
+              {offerManual && (
+                <div className="pair-options">
+                  <p>{t('仅在配对时中转加密回执，最多 5 分钟。')}</p>
+                  <label className="pair-offline">
+                    <input
+                      type="checkbox"
+                      disabled={waiting}
+                      checked={qrOnly}
+                      onChange={(event) => setQrOnly(event.target.checked)}
+                    />
+                    {t('仅用扫码，不经加密中转')}
+                  </label>
+                </div>
+              )}
               {exchange && !claimed && !input?.packet ? (
                 <button type="button" disabled={waiting || !input} onClick={() => void claim()}>
                   {t('核对电脑码')}
@@ -307,7 +343,7 @@ export function MobilePush({ standalone, registration, exchange, entry }: Props)
               )}
             </>
           )}
-          <p role="status">{waiting ? t('正在处理，请稍候…') : note ? t(note) : ''}</p>
+          {!reply && <p role="status">{waiting ? t('正在处理，请稍候…') : note ? t(note) : ''}</p>}
           {active && (
             <button
               type="button"

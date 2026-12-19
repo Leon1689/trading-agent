@@ -73,3 +73,78 @@
   font-size: 0.9rem;
   margin-block: 0.45rem 0;
 }
+.pair-options p,
+.pair-code > p[role='status'] {
+  font-size: 0.92rem;
+  margin-block: 0.25rem 0.75rem;
+}
+.pair-offline {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 0.5rem;
+}
+.pair-offline input[type='checkbox'] {
+  margin: 0;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.receipt-result {
+  margin-bottom: 0.75rem;
+  max-width: 26rem;
+  color: var(--taste-ink);
+}
+.receipt-result p {
+  margin-block: 0.45rem;
+}
+.pair-offline {
+  justify-content: flex-start;
+}
+.receipt-pairing {
+  display: grid;
+  gap: 1.1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  max-width: 54rem;
+}
+.receipt-entry {
+  margin-block: 0.9rem;
+  min-width: 0;
+  border: 1px solid var(--taste-line);
+  padding: 1rem;
+  border-radius: 18px;
+}
+.receipt-entry .pair-input {
+  margin-top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: end;
+  column-gap: 0.6rem;
+}
+.receipt-entry .pair-input label {
+  margin: 0;
+}
+.receipt-entry .pair-input input[type='text'] {
+  min-height: 44px;
+  font-size: 1.13rem;
+}
+.receipt-entry .pair-input p,
+.receipt-entry .pair-input video {
+  grid-column: 1/-1;
+}
+.receipt-entry .check {
+  margin-block: 1rem;
+}
+.receipt-entry > button {
+  width: 100%;
+}
+@media (max-width: 440px) {
+  .receipt-entry .pair-input {
+    display: block;
+  }
+  .receipt-entry .pair-input button {
+    margin-top: 0.5rem;
+    width: 100%;
+  }
+}
