@@ -1,3 +1,4 @@
+import type { PairingState } from './usePhonePairing.ts';
 import { RemoteNotification } from './RemoteNotification.tsx';
 import type { PushAvailability } from './RemoteNotification.tsx';
 import { useI18n } from '../../shared/i18n.tsx';
@@ -21,9 +22,11 @@ export function NotificationCenter({
   onReconciliation,
   refreshVersion,
   push,
-  apple = false,
+  apple,
+  onPair,
 }: {
-  apple?: boolean;
+  apple?: PairingState;
+  onPair?: (id: string) => void;
   push?: PushAvailability;
   client: ApiClient;
   highlightId?: string;
@@ -172,13 +175,13 @@ export function NotificationCenter({
               remote={
                 push && !hidden ? (
                   <>
-                    {apple && !item.read && !item.archivedAt && (
+                    {apple && onPair && !item.read && !item.archivedAt && (
                       <RemoteNotification
-                        apple
-                        key={JSON.stringify([item.id, item.revision, 'APPLE'])}
+                        iphone={{ stage: apple, open: () => onPair(item.id) }}
+                        key={JSON.stringify([item.id, item.revision, 'APPLE', apple])}
                         client={client}
                         notice={{ id: item.id, revision: item.revision }}
-                        ready={true}
+                        ready={apple === 'PAIRED'}
                       />
                     )}
                     <RemoteNotification

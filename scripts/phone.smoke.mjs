@@ -499,10 +499,28 @@ test(
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.name));
     const sent = [];
-    await page.context().route('**/*', (r) => {
+    let checks = 0;
+    let previews = 0;
+    let enrollments = 0;
+    let failCheck = false;
+    let invites = 0;
+    await page.context().route('**/*', async (r) => {
       const url = new URL(r.request().url());
       if (url.origin !== local.origin || url.pathname.endsWith('/send')) {
         sent.push('unexpected request');
+        return r.abort();
+      }
+      if (url.pathname === '/api/human/iphone-alerts') {
+        checks++;
+        if (failCheck) return r.abort();
+      }
+      if (url.pathname.endsWith('/iphone-alerts/invite')) invites++;
+      if (url.pathname.endsWith('/iphone-alerts/preview')) previews++;
+      if (url.pathname.endsWith('/iphone-alerts/enroll')) {
+        enrollments++;
+        // The server has bound this synthetic phone. Lose only its reply to the browser.
+        const res = await r.fetch();
+        assert.equal(res.status(), 200);
         return r.abort();
       }
       return r.continue();
@@ -515,8 +533,31 @@ test(
     await title.waitFor();
     assert.equal(await title.count(), 1);
     await page.getByText(/活动收件箱 · 共 1 条/).waitFor();
-    await page.getByText('手机提醒 · iPhone', { exact: true }).click();
-    assert.equal(await button(page, '核对 iPhone 提醒').count(), 0);
+    const review = button(page, '核对 iPhone 提醒');
+    const example = page.locator('article').filter({ has: title });
+    await button(example, '查看投递记录').waitFor();
+    assert.equal(await review.count(), 1, 'unread example must always expose the iPhone action');
+    await example.getByText('未配对', { exact: true }).waitFor();
+    const shot = async (name) => {
+      if (process.env.TRADING_TEST_REPORTS !== '1') return;
+      const dir = join(tmpdir(), 'phone-reports');
+      mkdirSync(dir, { recursive: true });
+      await example.screenshot({ path: join(dir, 'iphone-' + name + '.png') });
+    };
+    await shot('off');
+    failCheck = true;
+    await review.click();
+    await example.getByText('配对状态未知', { exact: true }).waitFor();
+    await page.getByText('暂时无法读取配对状态，请重新检查。').waitFor();
+    assert.equal(await button(page, '生成提醒配对码').count(), 0);
+    assert.equal(invites + previews + enrollments, 0);
+    failCheck = false;
+    await button(page, '重新检查配对').click();
+    await button(page, '生成提醒配对码').waitFor();
+    assert.ok(checks >= 3);
+    assert.equal(invites + previews + enrollments, 0);
+    assert.equal(await button(page, '仅发送这一次').count(), 0);
+    assert.equal(await button(page, '绑定这部 iPhone').count(), 0);
     await capture(page, 'alert-demo');
     await button(page, '生成提醒配对码').click();
     const code = await copyPair(page, '电脑配对码', '复制配对数据');
@@ -532,14 +573,42 @@ test(
       options: { applicationServerKey: parseInvite(code).vapid.buffer },
       toJSON: () => fixture,
     });
+    await example.getByText('等待回执', { exact: true }).waitFor();
     await pastePair(page, '手机回执码', sealed);
+    await example.getByText('待确认绑定', { exact: true }).waitFor();
+    await review.click();
+    assert.equal(previews + enrollments, 0);
     assert.equal(await button(page, '绑定这部 iPhone').isDisabled(), true);
     await page.getByLabel('我已核对这是我本人手机的回执').check();
     await button(page, '绑定这部 iPhone').click();
-    await button(page, '核对 iPhone 提醒').click();
+    await button(page, '前往核对提醒').click();
+    assert.equal(invites, 1);
+    assert.equal(enrollments, 1);
+    assert.equal(previews, 0);
+    assert.equal(await review.evaluate((b) => document.activeElement === b), true);
+    assert.equal(await button(page, '仅发送这一次').count(), 0);
+    await page.reload();
+    await button(page.getByRole('navigation'), '收件箱').click();
+    await example.getByText('已配对', { exact: true }).waitFor();
+    await shot('paired');
+    assert.equal(await button(page, '仅发送这一次').count(), 0);
+    assert.equal(enrollments, 1);
+    assert.equal(previews, 0);
+    await review.click();
     const confirm = button(page, '仅发送这一次');
     await confirm.waitFor();
+    assert.equal(previews, 1);
     assert.equal(await confirm.isDisabled(), true);
+    await shot('review');
+    await button(page, '关闭核对').click();
+    await button(page, '隐藏通知内容').click();
+    assert.equal(await review.count(), 0);
+    await button(page, '显示通知内容').click();
+    await review.waitFor();
+    await button(page, '标记已读').click();
+    await example.getByText(/^已读 ·/).waitFor();
+    assert.equal(await review.count(), 0);
+    assert.equal(previews, 1);
     assert.equal(
       await page
         .locator('body')
@@ -1813,10 +1882,22 @@ for (const mode of ['typed', 'offline', 'unavailable', 'expired'])
           assert.equal(reads.length, 0);
           await field.press(digits.endsWith('8') ? '7' : '8');
           await desk.getByText('未匹配。请检查 12 位回执码，或改用扫码。').waitFor();
+          const card = desk.locator('article').filter({ hasText: 'iPhone 提醒 · 隔离测试' });
+          await card.getByText('回执未匹配', { exact: true }).waitFor();
+          await button(card, '核对 iPhone 提醒').click();
+          await desk
+            .getByText('请用本次邀请生成的手机回执码。旧码和仅扫码模式不能手输。')
+            .waitFor();
+          assert.equal(await bind.isDisabled(), true);
+          assert.equal(await button(desk, '仅发送这一次').count(), 0);
           await locked();
           assert.equal(reads.length, 1);
+          await field.focus();
+          await field.press('ControlOrMeta+ArrowRight');
           await field.press('Backspace');
+          assert.ok((await field.inputValue()) === digits.slice(0, 11));
           await field.press(digits.at(-1));
+          assert.ok((await field.inputValue()) === digits);
           await desk.getByText('回执码已匹配，请确认是你的手机。').waitFor();
           assert.equal(await confirm.isChecked(), false);
           await confirm.check();
@@ -1856,6 +1937,15 @@ for (const mode of ['typed', 'offline', 'unavailable', 'expired'])
         await desk.getByText(/手机提醒已配对/).waitFor();
         assert.deepEqual(bound, [true]);
         assert.equal(await button(desk, '仅发送这一次').count(), 0);
+        await desk.reload();
+        await button(desk.getByRole('navigation'), '收件箱').click();
+        const row = desk.locator('article').filter({ hasText: 'iPhone 提醒 · 隔离测试' });
+        await row.getByText('已配对', { exact: true }).waitFor();
+        await button(row, '核对 iPhone 提醒').click();
+        const once = button(desk, '仅发送这一次');
+        await once.waitFor();
+        assert.equal(await once.isDisabled(), true);
+        assert.deepEqual(bound, [true]);
       }
       for (const p of [desk, phone]) {
         assert.equal(await p.evaluate(() => window.clipboardAttempts), 0);

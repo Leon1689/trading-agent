@@ -1,150 +1,142 @@
 import { DesktopReceipt } from './DesktopReceipt.tsx';
 import { ShowPairCode, type PairInput } from '../../shared/PairingCode.tsx';
-import { useCallback, useEffect, useState, useRef, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { PhoneInstall } from './PhoneInstall.tsx';
 import { useI18n } from '../../shared/i18n.tsx';
-import type { MessageKey } from '../../shared/messages.ts';
 import type { ApiClient } from '../../shared/api.ts';
-import {
-  ApplePairingSchema,
-  type ApplePairing,
-} from '../../../../../packages/contracts/src/phone-push.ts';
+import { usePhonePairing, stateLabel, type PairingState } from './usePhonePairing.ts';
+
+export interface PhonePanel {
+  openFor(notice: string): void;
+}
 
 export function PhoneAlerts({
   client,
   change,
+  ref,
 }: {
   client: ApiClient;
-  change: (active: boolean) => void;
+  change: (state: PairingState) => void;
+  ref: Ref<PhonePanel>;
 }): ReactNode {
   const t = useI18n();
-  const [view, setView] = useState<ApplePairing | null>(null);
+  const { state, view, notice, busy, check, run, expire } = usePhonePairing(client);
+  const panel = useRef<HTMLDetailsElement>(null);
+  const target = useRef<string | null>(null);
+  const [missing, setMissing] = useState(false);
   const [accept, setAccept] = useState(false);
   const [publicQR, setPublicQR] = useState(false);
   const direct = !!view?.direct && !publicQR;
   const [open, setOpen] = useState(false);
   const [reply, setReply] = useState<PairInput | null>(null);
   const [revision, setRevision] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<MessageKey | null>(null);
-  const active = useRef<AbortController | null>(null);
-  const onReceipt = useCallback((value: PairInput | null) => {
+  const [problem, setProblem] = useState<'MISMATCH' | 'RETRY' | null>(null);
+  const stage = state === 'WAITING' ? (reply ? 'MATCHED' : (problem ?? state)) : state;
+  const onReceipt = useCallback((value: PairInput | null, issue?: 'MISMATCH' | 'RETRY') => {
+    setProblem(issue ?? null);
     setAccept(false);
     setReply(value);
-    setNotice(null);
   }, []);
-  const expire = useCallback(() => {
-    setView(null);
-    change(false);
-    setPublicQR(false);
-    setReply(null);
-    setAccept(false);
-    setNotice(view?.state === 'WAITING' ? '配对已过期，请重新生成。' : null);
-  }, [change, view?.state]);
-  useEffect(() => {
-    const ctl = new AbortController();
-    active.current = ctl;
-    void client
-      .get('/api/human/iphone-alerts', ApplePairingSchema, ctl.signal)
-      .then((v) => {
-        if (!ctl.signal.aborted) {
-          setView(v);
-          change(v.state === 'PAIRED');
-        }
-      })
-      .catch(() => {
-        if (!ctl.signal.aborted) change(false);
-      })
-      .finally(() => {
-        if (active.current === ctl) active.current = null;
-      });
-    return () => active.current?.abort();
-  }, [client, change]);
-  useEffect(() => {
-    if (!view?.expiresAt) return;
-    const until = Date.parse(view.expiresAt);
-    const resume = (): void => {
-      if (Date.now() >= until) expire();
-    };
-    const timer = window.setTimeout(expire, Math.max(0, until - Date.now()));
-    document.addEventListener('visibilitychange', resume);
-    window.addEventListener('pageshow', resume);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', resume);
-      window.removeEventListener('pageshow', resume);
-    };
-  }, [view, expire]);
-  useEffect(() => {
-    function clearReceipt(): void {
-      setAccept(false);
-      setReply(null);
-      setRevision((v) => v + 1);
-      setNotice(null);
-    }
-    window.addEventListener('pagehide', clearReceipt);
-    return () => window.removeEventListener('pagehide', clearReceipt);
-  }, []);
-  async function action(name: 'invite' | 'enroll' | 'disconnect'): Promise<void> {
-    if (active.current || busy) return;
-    if (
-      name === 'enroll' &&
-      (!reply || !accept || !view?.expiresAt || Date.parse(view.expiresAt) <= Date.now())
-    )
-      return;
-    const ctl = new AbortController();
-    active.current = ctl;
-    setNotice(null);
-    setBusy(true);
-    const input =
-      name === 'enroll' && reply
-        ? {
-            ...(reply.packet ? { reply: reply.packet } : { code: reply.code }),
-            consent: 'MY_PERSONAL_IPHONE',
-          }
-        : {};
+  const clear = useCallback(() => {
+    onReceipt(null);
     setRevision((v) => v + 1);
-    setReply(null);
-    setAccept(false);
-    try {
-      const v = await client.write(
-        '/api/human/iphone-alerts/' + name,
-        input,
-        ApplePairingSchema,
-        'POST',
-        ctl.signal,
-      );
-      if (!ctl.signal.aborted) {
-        setPublicQR(false);
-        setView(v);
-        change(v.state === 'PAIRED');
-      }
-    } catch {
-      if (!ctl.signal.aborted) setNotice('回执不匹配、已过期或当前无法连接，请重新核对。');
-    } finally {
-      if (!ctl.signal.aborted) setBusy(false);
-      if (active.current === ctl) active.current = null;
+    setPublicQR(false);
+    setMissing(false);
+  }, [onReceipt]);
+  useEffect(() => change(stage), [change, stage]);
+  useEffect(() => {
+    window.addEventListener('pagehide', clear);
+    return () => window.removeEventListener('pagehide', clear);
+  }, [clear]);
+  useEffect(() => {
+    if (state !== 'WAITING') onReceipt(null);
+  }, [state, onReceipt]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      openFor(id: string): void {
+        const section = panel.current;
+        if (!section) return;
+        target.current = id;
+        setMissing(false);
+        section.open = true;
+        section.querySelector('summary')?.focus({ preventScroll: true });
+        section.scrollIntoView({ block: 'start' });
+        // Never interrupt a receipt being typed, scanned, or reviewed.
+        if (state === 'UNAVAILABLE' || state === 'OFF' || state === 'PAIRED') check();
+      },
+    }),
+    [state, check],
+  );
+  function backToReview(): void {
+    const list = document.querySelector('[data-feature-target="notices"]');
+    const origin = target.current
+      ? document.getElementById('notification-' + target.current)
+      : list;
+    const button = origin?.querySelector<HTMLButtonElement>('[data-iphone-review]');
+    if (!button || !list?.contains(button) || button.disabled) {
+      setMissing(true);
+      return;
     }
+    setMissing(false);
+    button.focus({ preventScroll: true });
+    button.scrollIntoView({ block: 'center' });
+  }
+  function action(name: 'invite' | 'enroll' | 'disconnect' | 'check'): void {
+    if (busy) return;
+    if (name === 'enroll') {
+      if (!reply || !accept || state !== 'WAITING') return;
+      if (!view?.expiresAt || Date.parse(view.expiresAt) <= Date.now()) return expire();
+      void run({ name, reply });
+    } else void run({ name });
+    clear();
   }
   return (
     <details
-      className="mobile-access"
+      className="mobile-access iphone-alerts"
+      ref={panel}
+      id="iphone-alerts"
       onToggle={(e) => {
         setOpen(e.currentTarget.open);
-        setPublicQR(false);
-        setReply(null);
-        setAccept(false);
-        setNotice(null);
+        if (!e.currentTarget.open) clear();
       }}
     >
-      <summary>{t('手机提醒')} · iPhone</summary>
+      <summary>
+        <span>{t('手机提醒')} · iPhone</span>
+        <span className="pairing-badge" data-state={stage}>
+          {t(stateLabel[stage])}
+        </span>
+      </summary>
       {open && (
         <>
           <p>{t('手机提醒独立授权，只发送通用文字。配对本身不会发送提醒，也不会打开远程访问。')}</p>
-          {view?.state !== 'PAIRED' && !view?.invite && <PhoneInstall />}
-          {view?.state === 'PAIRED' ? (
-            <p role="status">{t('手机提醒已配对，请在未读通知下逐条核对。')}</p>
-          ) : view?.invite ? (
+          {notice && <p role="status">{t(notice)}</p>}
+          {state === 'OFF' || state === 'EXPIRED' ? (
+            <div className="alert-link-actions">
+              <button type="button" onClick={() => action('invite')}>
+                {t('生成提醒配对码')}
+              </button>
+              <PhoneInstall />
+            </div>
+          ) : state === 'PAIRED' ? (
+            <>
+              <p role="status">{t('手机提醒已配对，请在未读通知下逐条核对。')}</p>
+              <button type="button" onClick={backToReview}>
+                {t('前往核对提醒')}
+              </button>
+              {missing && (
+                <p role="status">{t('没有找到可核对的未读通知，请检查筛选和隐藏设置。')}</p>
+              )}
+            </>
+          ) : state === 'WAITING' && view?.invite ? (
             <div className="receipt-pairing">
               <div>
                 <ShowPairCode
@@ -195,22 +187,22 @@ export function PhoneAlerts({
                 </button>
               </div>
             </div>
-          ) : (
-            <button type="button" disabled={busy} onClick={() => void action('invite')}>
-              {t('生成提醒配对码')}
-            </button>
-          )}
-          {view?.expiresAt && (
-            <>
-              <p>
+          ) : null}
+          <div className="alert-link-actions">
+            {view?.expiresAt && !busy && (
+              <span className="fine-print">
                 {t('配对有效至')} {new Date(view.expiresAt).toLocaleString()}
-              </p>
-              <button type="button" disabled={busy} onClick={() => void action('disconnect')}>
+              </span>
+            )}
+            <button type="button" className="plain" disabled={busy} onClick={() => action('check')}>
+              {t('重新检查配对')}
+            </button>
+            {view?.expiresAt && !busy && (
+              <button type="button" className="plain" onClick={() => action('disconnect')}>
                 {t('解除提醒配对')}
               </button>
-            </>
-          )}
-          {notice && <p role="status">{t(notice)}</p>}
+            )}
+          </div>
         </>
       )}
     </details>

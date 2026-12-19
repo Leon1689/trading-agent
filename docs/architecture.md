@@ -1,5 +1,9 @@
 # trading agent architecture
 
+## v242 · Inbox access to iPhone alerts
+
+An active, visible unread notice now offers one stable action. Until the desktop confirms pairing it only navigates to the phone panel. The panel can focus the originating review button after enrollment. A lookup error exposes a read-only recovery path. The browser has no authority to infer a recipient or retain a previous send approval. This change adds no transport or account permission.
+
 ## v241 · One phone receipt, two desktop inputs
 
 The public companion can [hand off an encrypted receipt](validation/iphone-pairing.md) through one fixed HTTPS service. Only a confirmed phone subscription can start a deposit. Selecting QR-only skips it. The browser cannot call the retrieval path through the companion policy. The desktop server fetches an opaque envelope using a capability derived from the current invitation and the typed reference. A public QR carries the original sealed packet directly and needs no lookup. The private app continues to use its own listener.

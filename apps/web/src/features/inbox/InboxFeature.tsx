@@ -1,4 +1,5 @@
-import { PhoneAlerts } from './PhoneAlerts.tsx';
+import { PhoneAlerts, type PhonePanel } from './PhoneAlerts.tsx';
+import type { PairingState } from './usePhonePairing.ts';
 import { PhoneAccess } from './PhoneAccess.tsx';
 import { usePushChannel } from './RemoteNotification.tsx';
 import { reviewsForClient } from './challenge-session.ts';
@@ -35,7 +36,8 @@ export function InboxFeature({
 }): ReactNode {
   const t = useI18n();
   const push = usePushChannel(client);
-  const [apple, setApple] = useState(false);
+  const [apple, setApple] = useState<PairingState>('CHECKING');
+  const phonePanel = useRef<PhonePanel>(null);
   const reviews = reviewsForClient(client);
   const [data, setData] = useState<z.infer<typeof InboxSchema> | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -109,7 +111,7 @@ export function InboxFeature({
       </header>
       <ErrorNotice error={error} />
       <NotificationDelivery control={delivery} push={push} />
-      <PhoneAlerts client={client} change={setApple} />
+      <PhoneAlerts ref={phonePanel} client={client} change={setApple} />
       <PhoneAccess
         client={client}
         accountId={accountId ?? ''}
@@ -197,6 +199,7 @@ export function InboxFeature({
       ))}
       <NotificationCenter
         apple={apple}
+        onPair={(id) => phonePanel.current?.openFor(id)}
         key={`notices-${epoch}`}
         client={client}
         highlightId={highlightId}

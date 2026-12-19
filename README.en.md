@@ -10,6 +10,8 @@ With Node.js 26, run `npm ci --ignore-scripts`, `npm run hub -- --check`, then `
 
 The [public phone app](https://leon1689.github.io/trading-agent/) provides one-tap dictation into the question field, read-aloud and optional notification pairing. Chat, tools and position costs require your own [private desktop connection](docs/private-mobile.md). The phone cannot approve trades.
 
+**2026-12-19 · v242**. Open a visible, unread inbox notice and choose **Review iPhone alert**. Its status shows whether the phone is paired. The button leads to pairing or a separate preview. Only your explicit confirmation can send the alert. See the [pairing guide](docs/validation/iphone-pairing.md).
+
 **2026-12-19 · v241**. Type the 12 digits shown on your iPhone or scan its QR code. Neither path needs a clipboard. For the public app, manual entry uses a [short-lived encrypted receipt service](docs/validation/iphone-pairing.md). Choose QR only before generating a receipt to bypass it. Pairing and each notification still require separate confirmations.
 
 **2026-12-19 · v240**. Scan the [desktop invitation](docs/validation/iphone-pairing.md) with Camera and tap the link to open the pairing screen. Scanning from the bell in the Home Screen app fills the 12 digits directly. Notification permission and desktop approval remain separate. The [local Hub](docs/local-hub.md) can optionally use the current Tailscale identity.

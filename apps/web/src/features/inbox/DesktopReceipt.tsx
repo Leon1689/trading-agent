@@ -21,7 +21,7 @@ export function DesktopReceipt({
   direct: boolean;
   expires: number;
   disabled: boolean;
-  change: (receipt: PairInput | null) => void;
+  change: (receipt: PairInput | null, issue?: 'MISMATCH' | 'RETRY') => void;
   expire: () => void;
 }): ReactNode {
   const t = useI18n();
@@ -44,9 +44,13 @@ export function DesktopReceipt({
             if (Date.now() >= expires || status === 'EXPIRED') return expire();
             setResult(status);
             if (status === 'MATCH') change(candidate);
+            else change(null, status === 'MISMATCH' ? 'MISMATCH' : 'RETRY');
           })
           .catch(() => {
-            if (!ctl.signal.aborted) setResult('UNAVAILABLE');
+            if (!ctl.signal.aborted) {
+              setResult('UNAVAILABLE');
+              change(null, 'RETRY');
+            }
           });
       },
       candidate.packet ? 0 : 240,
@@ -82,12 +86,18 @@ export function DesktopReceipt({
                   ? t('未匹配。请检查 12 位回执码，或改用扫码。')
                   : t('暂时无法核对，请重试或扫码。')}
           </p>
+          {result === 'MISMATCH' && !direct && !candidate.packet && (
+            <p className="fine-print">
+              {t('请用本次邀请生成的手机回执码。旧码和仅扫码模式不能手输。')}
+            </p>
+          )}
           {result && result !== 'MATCH' && (
             <button
               className="plain"
               type="button"
               disabled={disabled}
               onClick={() => {
+                change(null);
                 setResult(null);
                 setRetry((n) => n + 1);
               }}

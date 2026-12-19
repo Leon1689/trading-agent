@@ -1,5 +1,9 @@
 # trading agent technical design
 
+## v242 · Recovering the alert review
+
+The desktop renders pairing status from the current session. Only a validated, unexpired paired response can open the per-notice review. Matching a code only enables the separate enrollment checkbox. An interrupted write is followed by a single status read, with no write replay. A failed read presents an explicit unknown state. Selection and navigation use the originating notification ID in the current view. If that notice disappears, review does not silently move to another notice. Reloading clears local confirmation state.
+
 ## v241 · Encrypted receipt handoff
 
 A phone pairs using the existing P-256 key agreement, HKDF-SHA-256 and AES-GCM authenticated with the invitation. Only the Mac holds the ephemeral receiver private key. The public manual-entry path pads the encrypted packet to 4,160 bytes and applies an independent AES-GCM wrapper with a fresh 96-bit nonce. The 5,584-character box has a fixed length. The service receives a lookup digest and the deadline with the box. It cannot derive the invitation or desktop private key from those fields.

@@ -46,3 +46,43 @@
     gap: 0.8rem;
   }
 }
+
+.iphone-alerts {
+  scroll-margin-block-start: 6rem;
+}
+.alert-link-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+  margin-block: 0.55rem;
+}
+.pairing-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--muted);
+}
+.pairing-badge::before {
+  content: '';
+  width: 0.46rem;
+  height: 0.46rem;
+  border: 1.5px solid currentColor;
+  border-radius: 100%;
+}
+.pairing-badge[data-state='PAIRED'] {
+  color: var(--taste-action);
+}
+.pairing-badge[data-state='PAIRED']::before {
+  background: currentColor;
+}
+.iphone-alerts > summary .pairing-badge {
+  margin-inline-start: 0.9rem;
+}
+[data-iphone-review]:focus {
+  outline: 2px solid var(--taste-action);
+  outline-offset: 3px;
+}

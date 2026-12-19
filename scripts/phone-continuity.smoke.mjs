@@ -175,25 +175,42 @@ test('a stale pairing code never reappears when the clock has crossed its deadli
 test('the phone discards a ledger rollback across views and rechecks the new version', async (t) => {
   const state = grant();
   let report = amount();
+  const observed = [];
   const { p } = await setup(t, {
     '/phone/state': () => state,
-    '/phone/costs': () => report,
+    '/phone/costs': (filter) => {
+      observed.push([report.revision, report.scope, filter.symbol ?? 'all']);
+      return report;
+    },
     '/phone/result': ({ requestId }) => response(requestId),
   });
   await display(p);
+  assert.deepEqual(observed, [[10, 'LOCAL_ONLY', 'AAPL']]);
+  async function nextReport(next, advance, previous = observed.length) {
+    report = next;
+    // Mounting the input may precede the effect that arms the timer. Step the
+    // paused clock up to the first request, well before another poll is due.
+    if (advance) await p.clock.runFor(advance);
+    for (let i = 0; i < 12 && observed.length === previous; i++) {
+      await p.clock.runFor(50);
+      assert.ok(await p.getByPlaceholder('AAPL').isVisible());
+    }
+    assert.deepEqual(observed.slice(previous), [[next.revision, next.scope, 'all']]);
+  }
+  const hidden = async () => {
+    await p.getByText(/已隐藏旧成本/).waitFor();
+    assert.equal(await p.locator('.stock-cost-card').count(), 0);
+  };
   report = amount(9, '198.00');
   await button(p, '持股成本').click();
   await p.getByPlaceholder('AAPL').waitFor();
-  await p.clock.runFor(300);
-  await p.getByText(/已隐藏旧成本/).waitFor({ timeout: 1600 });
-  assert.equal(await p.locator('.stock-cost-card').count(), 0);
-  report = amount(11, '198.00');
-  await p.clock.runFor(5100);
+  await nextReport(report, 0, 1);
+  await hidden();
+  await nextReport(amount(11, '198.00'), 5000);
   await p.getByText('198.00', { exact: true }).waitFor();
-  report = { ...amount(12), scope: 'ACCOUNT' };
-  await p.clock.runFor(5100);
-  await p.getByText(/已隐藏旧成本/).waitFor({ timeout: 1600 });
-  assert.equal(await p.locator('.stock-cost-card').count(), 0);
+  assert.equal(await p.getByText(/已隐藏旧成本/).count(), 0);
+  await nextReport({ ...amount(12), scope: 'ACCOUNT' }, 5000);
+  await hidden();
 });
 
 test('terminal failure permits one user-initiated new question, while unknown transport can only recover the same request', async (t) => {

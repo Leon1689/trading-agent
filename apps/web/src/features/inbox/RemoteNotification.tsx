@@ -1,3 +1,4 @@
+import { stateLabel, type PairingState } from './usePhonePairing.ts';
 import { appleAlert } from '../../../../../packages/contracts/src/phone-push.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -88,14 +89,15 @@ export function RemoteNotification({
   client,
   notice,
   ready,
-  apple = false,
+  iphone,
 }: {
-  apple?: boolean;
+  iphone?: { stage: PairingState; open: () => void };
   client: ApiClient;
   notice: PushNotice;
   ready: boolean;
 }): ReactNode {
   const t = useI18n();
+  const apple = !!iphone;
   const active = useRef<AbortController | null>(null);
   const [review, setReview] = useState<PushReview | null>(null);
   const [busy, setBusy] = useState<'CHECK' | 'SEND' | null>(null);
@@ -198,15 +200,33 @@ export function RemoteNotification({
   }
   return (
     <div className="remote-notice">
-      {!busy && review?.status !== 'READY' && (
-        <button type="button" onClick={() => void inspect(false)}>
-          {ready && !review && !uncertain
-            ? apple
-              ? t('核对 iPhone 提醒')
-              : t('核对远端投递')
-            : t('查看投递记录')}
-        </button>
-      )}
+      {!busy &&
+        review?.status !== 'READY' &&
+        (iphone && !review && !uncertain ? (
+          <div className="alert-link-actions">
+            <button
+              type="button"
+              data-iphone-review=""
+              aria-controls={ready ? undefined : 'iphone-alerts'}
+              disabled={iphone.stage === 'CHECKING'}
+              onClick={() => (ready ? void inspect(false) : iphone.open())}
+            >
+              {t('核对 iPhone 提醒')}
+            </button>
+            <span className="pairing-badge" data-state={iphone.stage}>
+              {t(stateLabel[iphone.stage])}
+            </span>
+            {error != null && (
+              <button type="button" className="plain" onClick={iphone.open}>
+                {t('重新检查配对')}
+              </button>
+            )}
+          </div>
+        ) : (
+          <button type="button" onClick={() => void inspect(false)}>
+            {ready && !review && !uncertain ? t('核对远端投递') : t('查看投递记录')}
+          </button>
+        ))}
       {busy && (
         <p role="status">
           {busy === 'CHECK' ? t('正在核对本地记录…') : t('正在核对接收端和投递结果…')}

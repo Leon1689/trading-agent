@@ -390,6 +390,41 @@ export const messages = {
   },
   核对电脑码: { en: 'Check desktop code', 'zh-TW': '核對電腦碼' },
   允许通知并生成回执: { en: 'Allow notifications and get code', 'zh-TW': '允許通知並產生回執' },
+  未配对: { en: 'Not paired', 'zh-TW': '未配對' },
+  回执未匹配: { en: 'Code mismatch', 'zh-TW': '回執未匹配' },
+  回执待重试: { en: 'Retry code check', 'zh-TW': '回執待重試' },
+  '请用本次邀请生成的手机回执码。旧码和仅扫码模式不能手输。': {
+    en: 'Enter the phone code for this invitation. Old codes and QR-only codes cannot be entered manually.',
+    'zh-TW': '請用本次邀請產生的手機回執碼。舊碼和僅掃碼模式不能手動輸入。',
+  },
+  等待回执: { en: 'Waiting for code', 'zh-TW': '等待回執' },
+  待确认绑定: { en: 'Confirm pairing', 'zh-TW': '待確認綁定' },
+  已配对: { en: 'Paired', 'zh-TW': '已配對' },
+  检查配对中: { en: 'Checking pairing', 'zh-TW': '檢查配對中' },
+  配对状态未知: { en: 'Pairing unavailable', 'zh-TW': '配對狀態未知' },
+  配对已过期: { en: 'Pairing expired', 'zh-TW': '配對已過期' },
+  '绑定未完成，请重新核对回执。': {
+    en: 'Pairing incomplete. Check the phone reply again.',
+    'zh-TW': '綁定未完成，請重新核對回執。',
+  },
+  '未生成邀请，请重试。': {
+    en: 'No invitation was created. Try again.',
+    'zh-TW': '未產生邀請，請重試。',
+  },
+  '配对仍有效，尚未解除。': {
+    en: 'The pairing is still active.',
+    'zh-TW': '配對仍有效，尚未解除。',
+  },
+  '暂时无法读取配对状态，请重新检查。': {
+    en: 'Could not read pairing status. Check again.',
+    'zh-TW': '暫時無法讀取配對狀態，請重新檢查。',
+  },
+  重新检查配对: { en: 'Check pairing again', 'zh-TW': '重新檢查配對' },
+  前往核对提醒: { en: 'Go to alert review', 'zh-TW': '前往核對提醒' },
+  '没有找到可核对的未读通知，请检查筛选和隐藏设置。': {
+    en: 'No eligible unread alert is visible. Check filters and privacy settings.',
+    'zh-TW': '沒有找到可核對的未讀通知，請檢查篩選和隱藏設定。',
+  },
   生成提醒配对码: { en: 'Create an alert pairing code', 'zh-TW': '產生提醒配對碼' },
   我已核对这是我本人手机的回执: {
     en: 'I have verified the reply came from my own phone',
