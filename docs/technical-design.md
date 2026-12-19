@@ -1,5 +1,15 @@
 # trading agent technical design
 
+## v240 · Camera links and device identity
+
+A fixed public path and query load the static application even when a previous offline worker has cached its root. Only the fragment carries an expiring public invitation. The sheet clears the location before asynchronous validation, checks the reference and both P-256 points, and never navigates to a scanned target. The private path carries the short reference and expiry, accepts only the current origin, and waits for the user to claim the invitation. The desktop enforces the original lease and the device owner still approves binding and individual delivery. No subscription or encrypted receipt travels in an invitation URL.
+
+[Home Screen Web Push](https://webkit.org/blog/13878/) requires a user gesture. A browser landing provides an explicit copy action. Scanning inside the installed application skips the handoff. The two paths are tested separately with local camera frames and synthetic permissions.
+
+The optional Tailscale lookup uses the platform client with a time and output limit. It resolves the current untagged user by an exact decimal ID and checks the device DNS suffix, online state and certificate domain. A successful check cannot establish reachability or issue a certificate. The operator configures [Serve](https://tailscale.com/docs/features/tailscale-serve) independently.
+
+The mobile worker verifies all six offline responses against SHA-256 values generated from the final bundle, including the rewritten HTML. If a rollout mixes versions or an asset is unavailable, installation discards the candidate cache and leaves the previous worker active. The public camera navigation reuses the verified home document. The URL and fragment never become cache keys. No automatic reload interrupts an active pairing.
+
 ## v239 · Short references for encrypted pairing
 
 The [desktop and phone](validation/iphone-pairing.md) calculate a 12-digit reference over the complete invitation or ciphertext using the same domain-separated SHA-256 input. The first six digest bytes map to separate decimal ranges for the two directions. These numbers identify pending packets. They never replace the ECDH exchange, HKDF, authenticated encryption or manual review.

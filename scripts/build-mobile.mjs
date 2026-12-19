@@ -97,6 +97,7 @@ async function generate(privateSite) {
   const digest = createHash('sha256');
   const contents = await Promise.all(publicAssets.map((asset) => readFile(join(outDir, asset))));
   for (const body of contents) digest.update(body);
+  digest.update(await readFile(join(source, 'worker.ts')));
   const revision = digest.digest('hex').slice(0, 20);
   const assetURLs = publicAssets.map((asset) =>
     !privateSite && ['mobile.css', 'mobile.js'].includes(asset) ? asset + '?v=' + revision : asset,
@@ -110,7 +111,20 @@ async function generate(privateSite) {
   }
   await build({
     ...options,
-    define: { MOBILE_ASSETS: JSON.stringify(assetURLs), MOBILE_REVISION: JSON.stringify(revision) },
+    define: {
+      MOBILE_ASSETS: JSON.stringify(assetURLs),
+      MOBILE_REVISION: JSON.stringify(revision),
+      MOBILE_PUBLIC: JSON.stringify(!privateSite),
+      MOBILE_SHA256: JSON.stringify(
+        await Promise.all(
+          publicAssets.map(async (asset) =>
+            createHash('sha256')
+              .update(await readFile(join(outDir, asset)))
+              .digest('hex'),
+          ),
+        ),
+      ),
+    },
     build: {
       outDir,
       emptyOutDir: false,

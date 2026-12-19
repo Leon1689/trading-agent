@@ -35,6 +35,19 @@ macOS 和 Linux 可选 `--open` 在本机打开浏览器。未配置模型时，
 
 [公开手机版](https://leon1689.github.io/trading-agent/) 只分发静态程序。输入问题后，可以点复制或通过右上角菜单朗读。手机通知可单独配对。此页无私人账本、模型和券商通道。
 
+### 已安装 Tailscale 时
+
+在 Mac 或 Linux 上用个人账号登录并确认私人域名和 HTTPS 后，可让本地或研究工作台读取本机身份。使用 HTTPS 前请核对[设备域名的公开记录](https://tailscale.com/docs/how-to/set-up-https-certificates)。在个人的 Tailscale 内使用 Serve，仅转发手机端口。保留你已有的其它服务。
+
+```sh
+npm run hub -- local --tailscale --check
+npm run hub -- local --tailscale --open
+```
+
+使用已配置的 DeepSeek 时，研究工作台可用 `npm run hub -- research --keychain --tailscale --open`。只在自己的电脑上配置密钥。检查命令仅核对本机状态和格式，不会安装、登录、申请证书、启动 Serve 或授权任何手机。实际访问还需本人确认 Serve 配置、在手机登录同一私人网络并逐次配对。收件箱「手机与电脑配对」可按需显示私人入口二维码。只分享给本人的手机。
+
+### 手动指定手机入口
+
 如果要从移动网络访问自己的对话和持股成本，请按 [私人手机方案](private-mobile.md) 配置。手机入口默认关闭。仅在本人完成 Tailscale 安装和 HTTPS 配置后，在自己的电脑指定本机私人域名、Tailscale 登录名和回环端口。以下为格式示例，示例值不能直接登录。
 
 ```sh

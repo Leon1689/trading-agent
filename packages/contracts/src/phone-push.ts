@@ -1,5 +1,6 @@
 import { invitationPattern, receiptPattern, deskDigits, phoneDigits } from './phone-code.ts';
 import { z } from 'zod';
+import { RemoteSettingsSchema } from './private-mobile.ts';
 import { PushPermitSchema } from './notification-push.ts';
 export const appleAlert = '有一条新提醒，请打开电脑上的收件箱查看。';
 export const AppleSendSchema = PushPermitSchema.extend({
@@ -12,10 +13,12 @@ export const ApplePairingSchema = z
     expiresAt: z.iso.datetime().nullable(),
     invite: z.string().regex(invitationPattern).nullable(),
     direct: z.literal(true).optional(),
+    phoneOrigin: RemoteSettingsSchema.shape.origin.optional(),
   })
   .refine(
     (v) =>
       (!v.direct || v.state === 'WAITING') &&
+      (!v.phoneOrigin || v.direct === true) &&
       (v.state === 'WAITING') === (v.invite !== null) &&
       (v.state === 'OFF') === (v.expiresAt === null),
   );

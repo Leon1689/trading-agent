@@ -21,6 +21,7 @@ export function hubOptions(argv) {
     port: '5001',
     keychain: false,
     mobile: false,
+    tailscale: false,
     open: false,
     check: false,
     menu: false,
@@ -42,10 +43,14 @@ export function hubOptions(argv) {
       options.port = value;
     } else if (key === '--authorize-selected-paper') {
       if (!['paper-orders', 'paper-research'].includes(profile)) fail('OPTIONS');
-    } else if (['--keychain', '--mobile', '--open', '--check', '--menu'].includes(key))
+    } else if (
+      ['--keychain', '--mobile', '--tailscale', '--open', '--check', '--menu'].includes(key)
+    )
       options[key.slice(2)] = true;
     else fail('OPTIONS');
   }
+  if (options.tailscale && (options.mobile || !['local', 'research'].includes(profile)))
+    fail('OPTIONS');
   if (options.keychain && !['research', 'paper-research'].includes(profile)) fail('OPTIONS');
   if (options.menu && argv.length !== 1) fail('OPTIONS');
   if (
@@ -107,6 +112,48 @@ export async function readPhoneConfig(env) {
   if (!checked.success) fail('MOBILE');
   return checked.data;
 }
+// Explicit local inspection only. Never enable VPN, HTTPS, Serve or public sharing from the Hub.
+export async function readTailscalePhone(
+  env,
+  run = promisify(execFile),
+  platform = process.platform,
+) {
+  if (env.TRADING_MOBILE_USER !== undefined || env.TRADING_MOBILE_ORIGIN !== undefined)
+    fail('TAILSCALE_CONFLICT');
+  const raw = env.TRADING_MOBILE_PORT ?? '4119';
+  const port = Number(raw);
+  if (!/^[1-9]\d{3,4}$/.test(raw) || port < 1024 || port > 65535 || [5000, 5001].includes(port))
+    fail('MOBILE');
+  const binary =
+    platform === 'darwin'
+      ? '/Applications/Tailscale.app/Contents/MacOS/Tailscale'
+      : platform === 'linux'
+        ? '/usr/bin/tailscale'
+        : undefined;
+  if (!binary) fail('TAILSCALE_CLIENT');
+  const { tailscalePhoneSettings } = await import('../packages/contracts/src/tailscale-mobile.ts');
+  let bytes;
+  try {
+    const result = await run(binary, ['status', '--json', '--peers=false'], {
+      encoding: 'buffer',
+      timeout: 8000,
+      maxBuffer: 512 * 1024,
+      env: { HOME: homedir(), PATH: '/usr/bin:/bin' },
+    });
+    bytes = result.stdout;
+  } catch {
+    fail('TAILSCALE_CLIENT');
+  }
+  try {
+    return tailscalePhoneSettings(bytes, port);
+  } catch (error) {
+    fail(error?.message === 'TAILSCALE_HTTPS' ? 'TAILSCALE_HTTPS' : 'TAILSCALE_STATUS');
+  }
+}
+async function phoneSettings(opts) {
+  if (opts.tailscale) return readTailscalePhone(process.env);
+  if (opts.mobile) return readPhoneConfig(process.env);
+}
 async function localDesk(mobile) {
   const { researchHome } = await import('./deepseek-workbench.mjs');
   const { createStandaloneRuntime } = await import('../apps/trading-agent/runtime.js');
@@ -146,7 +193,9 @@ async function localDesk(mobile) {
 export async function hubDesk(argv) {
   const opts = hubOptions(argv);
   if (opts.menu || opts.check || process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') fail('OPTIONS');
-  const mobile = opts.mobile ? await readPhoneConfig(process.env) : undefined;
+  return launchProfile(opts, await phoneSettings(opts));
+}
+async function launchProfile(opts, mobile) {
   if (opts.profile === 'local') return localDesk(mobile);
   if (opts.profile === 'research' || opts.profile === 'paper-research') {
     const { openDeepSeekDesk } = await import('./deepseek-workbench.mjs');
@@ -176,8 +225,6 @@ async function main(argv) {
   const args = hubOptions(argv);
   const opts = args.menu ? await choose() : args;
   const info = inspectHub();
-  const mobile =
-    opts.mobile && info.nodeReady && info.dependencies ? await readPhoneConfig(process.env) : null;
   console.log(
     'trading agent · Hub · ' +
       opts.profile +
@@ -188,6 +235,8 @@ async function main(argv) {
   );
   if (!info.nodeReady) fail('NODE');
   if (!info.dependencies) fail('INSTALL');
+  if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') fail('OPTIONS');
+  const mobile = await phoneSettings(opts);
   if (opts.check) {
     console.log(
       '依赖版本一致 · 前端 ' +
@@ -195,14 +244,16 @@ async function main(argv) {
         ' · 手机入口 ' +
         (mobile ? '配置格式通过' : '关闭'),
     );
-    console.log('本次只检查安装环境。尚未验证模型、网络或券商登录。');
+    if (opts.tailscale)
+      console.log('本机 Tailscale 身份与 HTTPS 域名匹配。仍需本人核对 Serve、手机连接与配对。');
+    console.log('尚未验证模型、网络可达性或券商登录。');
     return;
   }
   if (opts.open && !['darwin', 'linux'].includes(process.platform)) fail('OPTIONS');
   // Rebuilding keeps the static app and server contracts from different releases apart.
   await import('./build-web.mjs');
   if (mobile) await import('./build-mobile.mjs');
-  const desk = await hubDesk(args.menu ? [opts.profile] : argv);
+  const desk = await launchProfile(opts, mobile);
   let stopping;
   const stop = () => {
     stopping ??= desk.close().catch(() => {
@@ -262,6 +313,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       OPTIONS: '请检查参数。可使用 npm run hub -- --menu 选择工作台。请保留证书校验。',
       PAPER_CONFIRM: '启用 PAPER 订单需要显式 --authorize-selected-paper。只读请用 paper-read。',
       MOBILE: '请核对本人专用的 TRADING_MOBILE_ORIGIN、TRADING_MOBILE_USER 和手机端口。',
+      TAILSCALE_CLIENT: '未读取到 Tailscale 客户端。请检查是否已安装、启动并登录。',
+      TAILSCALE_CONFLICT:
+        '当前已有手动手机配置。请用 --mobile，或清除手动域名和登录名后用 --tailscale。',
+      TAILSCALE_STATUS: '请检查本人设备的 Tailscale 连接和域名。未启动手机服务。',
+      TAILSCALE_HTTPS: '请本人核对 MagicDNS 和 HTTPS 证书设置。设备完整域名会公开，尚未启用转发。',
       HOME: '请检查本人的专用数据目录权限。未覆盖已有配置。',
       KEYCHAIN: '未找到可用的本机钥匙串条目。可使用本人的 DEEPSEEK_API_KEY 环境变量。',
       KEY_FORMAT: '请先配置本人的 DeepSeek API Key，或直接用 npm run hub 使用本地账本。',

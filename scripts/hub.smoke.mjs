@@ -215,3 +215,103 @@ test(
     });
   },
 );
+
+function selfStatus() {
+  return {
+    BackendState: 'Running',
+    Self: { UserID: 9, Online: true, DNSName: 'desk.example.ts.net.' },
+    User: { 9: { ID: 9, LoginName: login } },
+    CurrentTailnet: { MagicDNSEnabled: true, MagicDNSSuffix: 'example.ts.net' },
+    CertDomains: ['desk.example.ts.net'],
+  };
+}
+test('Tailscale lookup is explicit, reads only local status and returns a minimal phone configuration', async () => {
+  const { readTailscalePhone } = await import('./hub.mjs');
+  assert.equal(hubOptions([]).tailscale, false);
+  assert.equal(hubOptions(['research', '--tailscale', '--keychain']).tailscale, true);
+  for (const flags of [
+    ['--mobile', '--tailscale'],
+    ['--tailscale', '--tailscale'],
+    ['paper-orders', '--authorize-selected-paper', '--tailscale'],
+    ['paper-research', '--tailscale', '--check'],
+    ['paper-read', '--tailscale'],
+  ])
+    assert.throws(() => hubOptions(flags));
+  const seen = [];
+  const query = async (path, args, options) => {
+    seen.push({ path, args, env: Object.keys(options.env).sort() });
+    return { stdout: Buffer.from(JSON.stringify(selfStatus())) };
+  };
+  assert.deepEqual(await readTailscalePhone({}, query, 'darwin'), { origin, login, port: 4119 });
+  assert.deepEqual(seen, [
+    {
+      path: '/Applications/Tailscale.app/Contents/MacOS/Tailscale',
+      args: ['status', '--json', '--peers=false'],
+      env: ['HOME', 'PATH'],
+    },
+  ]);
+  for (const input of [
+    { TRADING_MOBILE_USER: login },
+    { TRADING_MOBILE_ORIGIN: origin },
+    { TRADING_MOBILE_PORT: '5001' },
+    { TRADING_MOBILE_PORT: '65536' },
+  ])
+    await assert.rejects(readTailscalePhone(input, query, 'darwin'));
+  assert.equal(seen.length, 1);
+  const custom = await readTailscalePhone({ TRADING_MOBILE_PORT: '4123' }, query, 'linux');
+  assert.equal(custom.port, 4123);
+  assert.equal(seen[1].path, '/usr/bin/tailscale');
+  const clientError = new Error('never show an identity, URL or the original stderr');
+  await assert.rejects(
+    readTailscalePhone(
+      {},
+      async () => {
+        throw clientError;
+      },
+      'linux',
+    ),
+    { message: 'TAILSCALE_CLIENT' },
+  );
+});
+test('Tailscale lookup accepts only the current untagged owner and the exact HTTPS name, without guessing a user ID', async () => {
+  const { readTailscalePhone } = await import('./hub.mjs');
+  const read = (source) =>
+    readTailscalePhone({}, async () => ({ stdout: Buffer.from(source) }), 'darwin');
+  for (const change of [
+    (x) => (x.BackendState = 'NeedsLogin'),
+    (x) => (x.Self.Online = false),
+    (x) => (x.Self.Expired = true),
+    (x) => (x.Self.Tags = ['tag:machine']),
+    (x) => (x.Self.UserID = 0),
+    (x) => (x.User[9].ID = 8),
+    (x) => (x.User[9].LoginName = 'tagged-devices'),
+    (x) => (x.User[9].LoginName = 'invalid\naddress'),
+    (x) => delete x.User,
+    (x) => (x.CurrentTailnet.MagicDNSEnabled = false),
+    (x) => (x.CurrentTailnet.MagicDNSSuffix = 'wrong.ts.net'),
+    (x) => delete x.CertDomains,
+    (x) => (x.CertDomains = ['other.example.ts.net']),
+    (x) => (x.CertDomains = null),
+    (x) => (x.Self.DNSName = 'desk.example.ts.net.evil.'),
+    (x) => (x.Self.DNSName = 'other.example.ts.net.'),
+    (x) => {
+      x.Self.DNSName = 'desk.example.ts.net:5001';
+      x.CertDomains = [x.Self.DNSName];
+    },
+    (x) => (x.Self.AltSharerUserID = 12),
+  ]) {
+    const status = selfStatus();
+    change(status);
+    await assert.rejects(read(JSON.stringify(status)), (error) =>
+      /^TAILSCALE_(?:STATUS|HTTPS)$/.test(error.message),
+    );
+  }
+  const source = JSON.stringify(selfStatus());
+  await assert.rejects(
+    read(source.replace('"LoginName"', '"LoginName":"other@invalid","LoginName"')),
+  );
+  await assert.rejects(read('{bad json'));
+  const big = source.replaceAll('9', '10999999999999999');
+  assert.deepEqual(await read(big), { origin, login, port: 4119 });
+  await assert.rejects(read(big.replace('"ID":10999999999999999', '"ID":11000000000000000')));
+});

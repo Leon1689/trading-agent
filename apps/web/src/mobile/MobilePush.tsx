@@ -4,6 +4,7 @@ import type { MessageKey } from '../shared/messages.ts';
 import { parseInvite, sameSender, sealSubscription } from './pairing.ts';
 import { ShowPairCode, EnterPairCode, type PairInput } from '../shared/PairingCode.tsx';
 import { shortCode, formatCode } from '../shared/phone-code.ts';
+import { invitationURL, type PairEntry, type PairTicket } from '../shared/phone-link.ts';
 
 export interface AlertHandoff {
   claim(code: string, signal: AbortSignal): Promise<{ invite: string; expiresAt: string }>;
@@ -13,14 +14,58 @@ type Props = {
   standalone: boolean;
   registration: ServiceWorkerRegistration | null;
   exchange?: AlertHandoff;
+  entry: PairEntry | null;
 };
-export function MobilePush({ standalone, registration, exchange }: Props): ReactNode {
+function BrowserHandoff({ ticket }: { ticket: PairTicket }): ReactNode {
   const t = useI18n();
-  const [input, setInput] = useState<PairInput | null>(null);
+  const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
+  async function copy(): Promise<void> {
+    if (Date.now() >= ticket.expires) return;
+    try {
+      await navigator.clipboard.writeText(ticket.packet ? invitationURL(ticket) : ticket.code);
+      setCopied('ok');
+    } catch {
+      setCopied('failed');
+    }
+  }
+  return (
+    <>
+      <div className="pair-code">
+        <span>{t('电脑配对码')}</span>
+        <output dir="ltr" aria-label={t('电脑配对码')}>
+          {formatCode(ticket.code)}
+        </output>
+        <div className="pair-actions">
+          <button type="button" onClick={() => void copy()}>
+            {copied === 'ok' ? t('已复制') : ticket.packet ? t('复制配对邀请') : t('复制短码')}
+          </button>
+        </div>
+      </div>
+      <p role="status">
+        {copied === 'failed'
+          ? t('复制失败，请改用扫码或核对短码。')
+          : ticket.packet
+            ? t('从主屏幕打开 trading agent，点铃铛，粘贴到「电脑配对码」。')
+            : t('回到主屏幕的 trading agent，点铃铛，输入上面的数字。')}
+      </p>
+      {ticket.packet && <p>{t('也可在主屏幕应用的铃铛内直接扫码。')}</p>}
+    </>
+  );
+}
+export function MobilePush({ standalone, registration, exchange, entry }: Props): ReactNode {
+  const t = useI18n();
+  const first = entry && typeof entry !== 'string' ? entry : null;
+  const [input, setInput] = useState<PairInput | null>(first);
   const [claimed, setClaimed] = useState('');
   const [reply, setReply] = useState<PairInput | null>(null);
   const [waiting, setWaiting] = useState(false);
-  const [note, setNote] = useState<MessageKey | null>(null);
+  const [note, setNote] = useState<MessageKey | null>(
+    entry === 'expired'
+      ? '配对已过期，请重新生成。'
+      : entry === 'invalid'
+        ? '请检查代码和配对方向。'
+        : null,
+  );
   const [active, setActive] = useState(false);
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
@@ -69,6 +114,13 @@ export function MobilePush({ standalone, registration, exchange }: Props): React
         .catch(() => {
           if (rev === generation.current) setNote('暂时无法订阅 Apple 通知。');
         });
+    return () => {
+      generation.current++;
+      operation.current?.abort();
+    };
+  }, [manager]);
+  useEffect(() => {
+    if (first) limit(first.expires);
     const hide = (): void => reset(null);
     const sync = (): void => {
       expired();
@@ -82,7 +134,7 @@ export function MobilePush({ standalone, registration, exchange }: Props): React
       document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('pagehide', hide);
     };
-  }, [manager]);
+  }, [first]);
 
   function begin(): { signal: AbortSignal; live: () => boolean; done: () => void } {
     const current = ++generation.current;
@@ -199,9 +251,17 @@ export function MobilePush({ standalone, registration, exchange }: Props): React
   }
   return (
     <div className="mobile-alert">
-      <p>{t('仅接收通用提示。不会在手机上显示标的、账户、金额或订单。')}</p>
+      {(!first || manager) && (
+        <p>{t('仅接收通用提示。不会在手机上显示标的、账户、金额或订单。')}</p>
+      )}
       {!manager || !('Notification' in window) ? (
-        <p>{t('请使用 iOS 16.4 或更新版本，从主屏幕打开此页面。')}</p>
+        first && input && !standalone ? (
+          <BrowserHandoff ticket={first} />
+        ) : (
+          <p role="status">
+            {note ? t(note) : t('请使用 iOS 16.4 或更新版本，从主屏幕打开此页面。')}
+          </p>
+        )
       ) : (
         <>
           {reply ? (
@@ -220,12 +280,13 @@ export function MobilePush({ standalone, registration, exchange }: Props): React
               ) : (
                 <EnterPairCode
                   key={revision}
+                  initial={revision === 0 ? first?.code : undefined}
                   desk={false}
                   direct={!!exchange}
                   disabled={waiting}
                   change={(value) => {
                     clearDeadline();
-                    if (value) limit(Date.now() + 300000);
+                    if (value && !limit(value.expires ?? Date.now() + 300000)) return;
                     setInput(value);
                     setNote(null);
                   }}

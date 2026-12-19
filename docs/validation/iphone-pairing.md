@@ -1,25 +1,42 @@
 # iPhone 提醒配对与语音验收
 
-2026-12-18 · S286 · 设计 v239 · [需求矩阵](../agent-requirements.json) · [私人连接](../private-mobile.md)
+2026-12-19 · S287 · 设计 v240 · [需求矩阵](../agent-requirements.json) · [私人连接](../private-mobile.md)
 
 ## 从手机打开
 
 从 iPhone 主屏幕向下滑，搜索 trading。首次添加时，在电脑收件箱展开「手机提醒 · iPhone → 在 iPhone 上打开」。用相机扫安装码，在 Safari 点「共享 → 添加到主屏幕」。安装码只含[公开手机版地址](https://leon1689.github.io/trading-agent/)。安装后打开应用，点右上角铃铛。
 
-## 一次配对
+## 扫电脑码
 
-在电脑同一栏点击「生成提醒配对码」。电脑码与手机回执码各 **12 位数字**，按四位一组显示，两个空格也算在内共 14 个字符。前导零要保留。一次邀请最多有效 5 分钟。
+在电脑收件箱的「手机提醒 · iPhone」点「生成提醒配对码」。核对自己的电脑，邀请最多有效 5 分钟。二维码和 12 位数字同时出现。过期时请重新生成。
+
+- **已安装主屏幕应用**。打开 trading agent，点右上角铃铛，再点「扫码」。扫电脑的二维码，核对两边的 12 位数字，点「允许通知并生成回执」。手机会显示回执二维码。
+- **使用 iPhone 系统相机**。对准电脑二维码，点 [相机下方的链接](https://support.apple.com/guide/iphone/iphe8bda8762/ios)。直接进入 trading agent 的「手机提醒」。如果进入 Safari，点「复制配对邀请」，从主屏幕打开同一版 trading agent，点铃铛，在「电脑配对码」长按粘贴。也可直接使用上面的应用内扫码。私人版可复制短码。
+- **看到一串普通文字**。旧的电脑二维码没有链接。确认电脑已更新并重新生成。若主屏幕应用仍提示格式错误，请联网退出再打开一次，让缓存更新。不要将码或邀请发送给他人。
+- iOS 上，[主屏幕网页应用不能保证接管相机链接](https://web.dev/learn/pwa/os-integration)。[Web Push](https://webkit.org/blog/13878/) 需要从主屏幕应用主动授权。扫码不会代表本人同意通知或开启私人研究。
+
+## 核对与绑定
+
+电脑码与手机回执码各 **12 位数字**，按四位一组显示，两个空格也算在内共 14 个字符。前导零要保留。一次邀请最多有效 5 分钟。
 
 | 使用入口 | 电脑到手机 | 手机到电脑 |
 | --- | --- | --- |
 | 已配置的私人 HTTPS 页面 | 在铃铛中输入电脑码，点「核对电脑码」。也可复制短码。 | 本人点「允许通知并生成回执」并决定系统权限。把手机回执码输入电脑。 |
-| 公开主屏幕应用 | 在电脑点「显示二维码」，在手机的铃铛内点「扫码」。也可在电脑点「复制配对数据」，在手机电脑码框粘贴。 | 同意通知后，在手机点「显示二维码」，用电脑的「扫码」读取。也可点「复制回执数据」，在电脑手机回执码框粘贴。核对两端显示的数字。 |
+| 公开主屏幕应用 | 用手机铃铛内的「扫码」读取电脑上的二维码。也可在电脑点「复制配对数据」，在手机电脑码框粘贴。 | 同意通知后，用电脑的「扫码」读取自动展示的手机回执二维码。也可点「复制回执数据」，在电脑手机回执码框粘贴。核对两端显示的数字。 |
 
 公开页面没有私人服务器连接，单独键入数字无法取回加密数据。两个「复制数据」操作传递完整的机读数据，界面只显示短码。只在本人设备之间传递。选择扫码时摄像头仅在点击后启动，不带音频，画面由本地解码器处理。不要将配对二维码或数据发给他人。
 
 确认接收端是自己的手机，勾选并点「绑定这部 iPhone」。这一步不会发提醒。若出现上一次演练留下的订阅，确认确实需要更换后，在手机上点「解除手机配对」，再用当前仍有效的邀请继续。过期后从电脑重新生成。
 
 实际发送须另行在未读通知下点「核对 iPhone 提醒」，本人核对固定文案并点击「仅发送这一次」。服务受理、手机收到、点开提醒三者分开记录。测试完成后在手机和电脑分别解除配对。
+
+## 已核对的版本
+
+S287 · 公开构建 `e0eea5c874598d75d0c3` · 私人构建 `e07c6884388ceda1c1bf`。初版相机链接 `150ce8d202d1ad6a55e6` 现增加离线缓存校验。测试从电脑渲染出的二维码解码并打开等价本地静态入口，核对接续、地址清理、主屏幕模式、到期、错误数字、关闭后重开、旧订阅、密文回传、单次批准和后台取消。WebKit 与 Chrome 均为隔离环境，摄像头画面、剪贴板、授权与服务响应使用合成数据。模拟设备模式不能证明系统相机或通知服务已在本人设备上完成验证。
+
+[固定静态入口](https://leon1689.github.io/trading-agent/)只分发应用。邀请中的单次随机数与公钥随 [URL 片段](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment)传递，网页读取后清除。扫描器或剪贴板仍可能保留完整链接，避免公开分享。私人地址的链接只携带数字和截止时间，公开版不访问电脑。手机回执只经回扫、主动复制或私人同源通道传送。
+
+升级时按最终文件校验六份离线资源。反例让服务器成功返回另一版本的脚本，旧逻辑仍会启用不一致的资源。修复后 Chrome 和 WebKit 均拒绝切换，原网页断网可重开，扫码配对页只使用已核对的首页。缓存中不写入邀请，订阅与投递仍需联网。
 
 ## 证据
 
@@ -36,10 +53,10 @@
 ```sh
 npm run build:web
 npm run build:mobile
-node --test packages/trading/test/iphone-alerts.test.js apps/api/test/private-mobile.test.js
+node --test apps/web/test/phone-link.test.js packages/trading/test/iphone-alerts.test.js apps/api/test/private-mobile.test.js
 npm run check:mobile
 TRADING_TEST_HTTPS=1 node --test --test-name-pattern='two typed' scripts/phone.smoke.mjs
-TRADING_TEST_WEBKIT=1 node --test --test-name-pattern='two typed|public encrypted QR|published companion|two isolated|the public iPhone entry' scripts/phone.smoke.mjs
+TRADING_TEST_WEBKIT=1 node --test --test-name-pattern='system camera opens|two typed|public encrypted QR|published companion|two isolated|the public iPhone entry|private entry|partial static rollout' scripts/phone.smoke.mjs
 ```
 
 最后两条使用 OpenSSL 在临时目录创建一次性回环证书。WebKit 检查还需安装与 Playwright 匹配的浏览器。所有摄像头、订阅、语音和剪贴板操作由测试替身提供，二维码由真实渲染图像解码。WebKit 请求拦截方式遗漏了浏览器已有的临时凭据，改为使用隔离的 HTTPS 测试服务后，浏览器自行携带凭据，原有身份校验保持有效。

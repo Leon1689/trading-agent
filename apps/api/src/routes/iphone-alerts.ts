@@ -29,19 +29,21 @@ export function registerPhoneAlerts(
   app: Hono<ApiEnv>,
   api: PhoneAlertPort | undefined,
   bytes: number,
-  direct = false,
+  phoneOrigin?: (session: string) => string | null,
 ): void {
-  function display(view: ApplePairing): ApplePairing {
-    return direct && view.state === 'WAITING' ? { ...view, direct: true } : view;
+  function display(c: Context<ApiEnv>, view: ApplePairing): ApplePairing {
+    if (view.state !== 'WAITING' || !phoneOrigin) return view;
+    const origin = phoneOrigin(c.get('session').id);
+    return origin ? { ...view, direct: true, phoneOrigin: origin } : view;
   }
   const port = (): PhoneAlertPort => {
     if (!api) throw new ApiFailure('PUSH_UNAVAILABLE', '本次未启用手机提醒。', 409);
     return api;
   };
-  app.get('/api/human/iphone-alerts', (c) => success(c, display(port().state(c.get('human')))));
+  app.get('/api/human/iphone-alerts', (c) => success(c, display(c, port().state(c.get('human')))));
   app.post('/api/human/iphone-alerts/invite', async (c) => {
     await readJson(c, EmptyBodySchema, bytes);
-    return success(c, display(port().invite(owner(c))));
+    return success(c, display(c, port().invite(owner(c))));
   });
   app.post('/api/human/iphone-alerts/enroll', async (c) => {
     const input = await readJson(c, EnrollPhoneSchema, Math.min(8192, bytes));

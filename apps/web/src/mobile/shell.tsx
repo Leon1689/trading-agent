@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, type ReactNode } from 'react';
 import type { Language } from '../../../../packages/contracts/src/language.ts';
 import { useI18n } from '../shared/i18n.tsx';
 import { MobilePush } from './MobilePush.tsx';
+import { readInvitation, takeInvitation, type PairEntry } from '../shared/phone-link.ts';
 
 type Shell = { standalone: boolean; registration: ServiceWorkerRegistration | null };
 export function useShell(): Shell {
@@ -95,6 +96,39 @@ export function PhoneBar({ lang, change, shell, children, onOverlay, exchange }:
   const t = useI18n();
   const [panel, setPanel] = useState<'alerts' | 'menu' | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const [entry, setEntry] = useState<PairEntry | null>(null);
+  useEffect(() => {
+    let revision = 0;
+    async function receive(): Promise<void> {
+      const current = ++revision;
+      let ticket: PairEntry = 'invalid';
+      try {
+        const raw = takeInvitation(!!exchange);
+        if (raw === null || dialog.current?.open) return;
+        ticket = await readInvitation(raw, exchange ? location.origin : undefined);
+      } catch {
+        /* A failed history cleanup or validation must never prefill a code. */
+      }
+      if (current !== revision || !dialog.current || dialog.current.open) return;
+      setEntry(ticket);
+      setPanel('alerts');
+      onOverlay?.(true);
+      dialog.current.showModal();
+    }
+    const hide = (): void => {
+      revision++;
+      setEntry(null);
+      // MobilePush clears the invitation and cancels pending work. Keep the user's sheet open.
+    };
+    void receive();
+    window.addEventListener('hashchange', receive);
+    window.addEventListener('pagehide', hide);
+    return () => {
+      revision++;
+      window.removeEventListener('hashchange', receive);
+      window.removeEventListener('pagehide', hide);
+    };
+  }, [exchange, onOverlay]);
   function show(kind: 'alerts' | 'menu'): void {
     setPanel(kind);
     onOverlay?.(true);
@@ -126,6 +160,7 @@ export function PhoneBar({ lang, change, shell, children, onOverlay, exchange }:
         className="phone-sheet"
         aria-labelledby="sheet-title"
         onClose={() => {
+          setEntry(null);
           setPanel(null);
           onOverlay?.(false);
         }}
@@ -141,7 +176,7 @@ export function PhoneBar({ lang, change, shell, children, onOverlay, exchange }:
             <SymbolIcon name="close" />
           </button>
         </div>
-        {panel === 'alerts' && <MobilePush {...shell} exchange={exchange} />}
+        {panel === 'alerts' && <MobilePush {...shell} exchange={exchange} entry={entry} />}
         {panel === 'menu' && (
           <>
             <label>

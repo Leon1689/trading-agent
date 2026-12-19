@@ -21,19 +21,42 @@ declare const self: {
 };
 declare const MOBILE_REVISION: string;
 declare const MOBILE_ASSETS: string[];
+declare const MOBILE_SHA256: string[];
+declare const MOBILE_PUBLIC: boolean;
 const base = new URL('./', self.location.href);
 const cachePrefix = 'trading-agent-mobile:' + base.pathname + ':';
 const version = cachePrefix + MOBILE_REVISION;
 const allowed = new Set(MOBILE_ASSETS.map((p) => new URL(p, base).href));
+const home = new URL('index.html', base).href;
+const pairing = new URL('?pair=1', base).href;
+
+// Different CDN edges can temporarily serve files from different releases.
+// Keep the previous offline app in control until this entire bundle agrees.
+async function verify(store: Cache, url: string, index: number): Promise<void> {
+  const response = await store.match(url);
+  if (!response?.ok) throw Error('MISSING_ASSET');
+  const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+  const actual = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join(
+    '',
+  );
+  if (actual !== MOBILE_SHA256[index]) throw Error('INCONSISTENT_RELEASE');
+}
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async (): Promise<void> => {
       const store = await caches.open(version);
-      await store.addAll(
-        [...allowed].map(
-          (url) => new Request(url, { cache: 'reload', redirect: 'error', credentials: 'omit' }),
-        ),
-      );
+      try {
+        const urls = [...allowed];
+        await store.addAll(
+          urls.map(
+            (url) => new Request(url, { cache: 'reload', redirect: 'error', credentials: 'omit' }),
+          ),
+        );
+        await Promise.all(urls.map((url, i) => verify(store, url, i)));
+      } catch {
+        await caches.delete(version);
+        throw Error('MOBILE_RELEASE_INCOMPLETE');
+      }
       await self.skipWaiting();
     })(),
   );
@@ -53,11 +76,16 @@ self.addEventListener('activate', (event) => {
 });
 self.addEventListener('fetch', (event) => {
   const r = event.request;
-  const url = r.url === base.href ? new URL('index.html', base).href : r.url;
-  if (r.method !== 'GET' || !allowed.has(url)) return;
+  if (r.method !== 'GET') return;
+  const address = new URL(r.url);
+  address.hash = '';
+  const camera = MOBILE_PUBLIC && r.mode === 'navigate' && address.href === pairing;
+  const url = address.href === base.href || camera ? home : address.href;
+  if (!allowed.has(url)) return;
   event.respondWith(
     (async (): Promise<Response> => {
       const store = await caches.open(version);
+      // The public camera route has no server data. Use only the verified shell.
       return (await store.match(url)) ?? fetch(r);
     })(),
   );

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useI18n } from '../../shared/i18n.tsx';
 import './phone-install.css';
 
-const publicURL = 'https://leon1689.github.io/trading-agent/';
+import { publicPhoneURL as publicURL } from '../../shared/phone-link.ts';
 export function PhoneInstall(): ReactNode {
   const t = useI18n();
   const [open, setOpen] = useState(false);

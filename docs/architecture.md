@@ -1,5 +1,11 @@
 # trading agent architecture
 
+## v240 · Opening the right phone screen
+
+A [desktop invitation](validation/iphone-pairing.md) opens the alert sheet on the public companion or the owner's configured HTTPS origin. The static build has no API access. The private build can resolve the short reference only through its existing same-origin exchange. Neither entry grants a research session, account access or delivery permission. The separate research QR encodes only the private root address.
+
+The opt-in [Hub](local-hub.md) can check the signed-in Tailscale device locally without enumerating peers. The operator owns network configuration and HTTPS. The desktop, the brokerage gateway and the mobile listener retain separate boundaries.
+
 ## v239 · iPhone alerts
 
 The optional private listener receives a narrow alert exchange with just two operations. The first resolves a desktop invitation on the authenticated private origin. The second accepts one sealed subscription from the same temporary connection. The desktop retains the original five-minute lease, owns enrollment and checks every send separately. The static public client has no relay. QR and user-initiated transfer work locally. See [device evidence](validation/iphone-pairing.md).
@@ -14,7 +20,7 @@ The [local Hub](local-hub.md) starts an isolated journal, a user-configured Deep
 
 The private client uses a dedicated Pi chat and a bounded number of research questions. It can read the same cost projection as the desktop without passing ledger values to the model. Public Pages distributes an independent static bundle without access to any private endpoint. Each client fills a single editable question from a microphone gesture. No automatic message or order follows. A separately paired iPhone can receive one generic alert following a per-notice desktop confirmation.
 
-See [mobile and Hub validation](validation/mobile-hub.md). The current [matrix](agent-requirements.json) covers 117 requirements as of 2026-12-18, design v235.
+See [mobile and Hub validation](validation/mobile-hub.md). The current [matrix](agent-requirements.json) covers 117 requirements as of 2026-12-19, design v240.
 
 2026-12-16 · design v232 · S277 and S278. The [design](agent-design.md) covers 114 requirements. The [acceptance matrix](agent-requirements.json) records 100 verified, 12 implemented and 2 blocked. Dated sections describe their respective versions.
 

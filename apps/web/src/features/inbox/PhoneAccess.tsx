@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { PhoneQr } from '../../shared/PhoneQr.tsx';
+import './phone-install.css';
 import type { ApiClient } from '../../shared/api.ts';
 import { useI18n } from '../../shared/i18n.tsx';
 import {
@@ -9,7 +11,8 @@ type Props = { client: ApiClient; accountId: string; selectionRevision: number }
 function AccessPanel({ client, accountId, selectionRevision }: Props): ReactNode {
   const t = useI18n();
   const [status, setStatus] = useState<PhoneAdmin | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<'load' | 'review' | null>(null);
+  const [showOrigin, setShowOrigin] = useState(false);
   const [research, setResearch] = useState(false);
   const [costs, setCosts] = useState(false);
   const [code, setCode] = useState('');
@@ -19,6 +22,7 @@ function AccessPanel({ client, accountId, selectionRevision }: Props): ReactNode
   const action = useRef(false);
   const current = useRef<AbortController | null>(null);
   const clear = useCallback(() => {
+    setShowOrigin(false);
     setCode('');
     setCosts(false);
     setResearch(false);
@@ -29,10 +33,13 @@ function AccessPanel({ client, accountId, selectionRevision }: Props): ReactNode
     current.current = ctl;
     try {
       const view = await client.get('/api/human/mobile', PhoneAdminSchema, ctl.signal);
-      if (!ctl.signal.aborted) setStatus(view);
+      if (!ctl.signal.aborted) {
+        setError((old) => (old === 'review' && view.pending ? old : null));
+        setStatus(view);
+      }
     } catch {
       if (!ctl.signal.aborted) {
-        setFailed(true);
+        setError('load');
         setStatus(null);
       }
     } finally {
@@ -42,15 +49,28 @@ function AccessPanel({ client, accountId, selectionRevision }: Props): ReactNode
   useEffect(() => {
     void load();
     const tick = window.setInterval(() => void load(), 5000);
-    const visibility = (): void => {
-      if (document.hidden) clear();
-      else void load();
+    const hide = (): void => {
+      current.current?.abort();
+      current.current = null;
+      setStatus(null);
+      clear();
     };
+    const resume = (): void => {
+      void load();
+    };
+    const visibility = (): void => {
+      if (document.hidden) hide();
+      else resume();
+    };
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', resume);
     document.addEventListener('visibilitychange', visibility);
     return () => {
       current.current?.abort();
       window.clearInterval(tick);
       document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', resume);
     };
   }, [load, clear]);
   useEffect(() => {
@@ -63,7 +83,7 @@ function AccessPanel({ client, accountId, selectionRevision }: Props): ReactNode
     const ctl = new AbortController();
     current.current = ctl;
     setBusy(true);
-    setFailed(false);
+    setError(null);
     const input = revoke
       ? { revision: status.revision }
       : {
@@ -84,16 +104,20 @@ function AccessPanel({ client, accountId, selectionRevision }: Props): ReactNode
       );
       if (!ctl.signal.aborted) setStatus(view);
     } catch {
-      if (!ctl.signal.aborted) setFailed(true);
+      if (!ctl.signal.aborted) {
+        setError('review');
+        setStatus(null);
+      }
     } finally {
       if (current.current === ctl) current.current = null;
       action.current = false;
-      if (!ctl.signal.aborted) setBusy(false);
+      setBusy(false);
     }
   }
   return (
     <>
-      {failed && <p role="alert">{t('请核对手机显示的数字、权限和有效时间。')}</p>}
+      {error === 'load' && <p role="alert">{t('暂时无法核对手机连接。')}</p>}
+      {error === 'review' && <p role="alert">{t('请核对手机显示的数字、权限和有效时间。')}</p>}
       {status && !status.enabled && (
         <p>{t('手机入口默认关闭。请用 Hub 的私人访问选项启动，勿转发本机工作台或 IBKR。')}</p>
       )}
@@ -113,8 +137,27 @@ function AccessPanel({ client, accountId, selectionRevision }: Props): ReactNode
             </>
           ) : (
             <>
-              <p>{t('只在本人的手机打开此私人地址，点击申请。核对手机显示的数字，再选择权限。')}</p>
-              <code>{status.origin}</code>
+              {!status.pending && status.origin && (
+                <div className="phone-install">
+                  <button
+                    type="button"
+                    className="plain"
+                    aria-expanded={showOrigin}
+                    onClick={() => setShowOrigin((value) => !value)}
+                  >
+                    {t('扫码打开私人页')}
+                  </button>
+                  {showOrigin && (
+                    <div className="phone-install-body">
+                      <PhoneQr value={status.origin} label={t('私人手机页二维码')} side={222} />
+                      <div>
+                        <p>{t('用已连接 Tailscale 的手机扫码并申请连接。')}</p>
+                        <code>{status.origin}</code>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               {status.pending && (
                 <fieldset disabled={busy}>
                   <legend>{t('已收到配对申请')}</legend>
@@ -195,7 +238,7 @@ function AccessPanel({ client, accountId, selectionRevision }: Props): ReactNode
         type="button"
         disabled={busy}
         onClick={() => {
-          setFailed(false);
+          setError(null);
           void load();
         }}
       >

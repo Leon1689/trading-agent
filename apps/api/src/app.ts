@@ -85,7 +85,9 @@ export function createTradingApi(options: {
     app,
     ports.phoneAlerts,
     sessions.requestBytes,
-    Boolean(ports.phone && ports.phoneAlerts?.exchange),
+    ports.phone && ports.phoneAlerts?.exchange
+      ? (session) => ports.phone?.admin(session).origin ?? null
+      : undefined,
   );
   registerPhoneLink(app, ports.phone, sessions.requestBytes);
   app.get('/api/bootstrap', async (context) =>

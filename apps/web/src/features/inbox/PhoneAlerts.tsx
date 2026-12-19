@@ -130,13 +130,15 @@ export function PhoneAlerts({
               <ShowPairCode
                 desk
                 direct={view.direct}
+                phoneOrigin={view.phoneOrigin}
+                expires={view.expiresAt ? Date.parse(view.expiresAt) : undefined}
                 packet={view.invite}
                 copyAllowed={() => !!view.expiresAt && Date.parse(view.expiresAt) > Date.now()}
               />
               <p className="fine-print">
                 {view.direct
                   ? t('私人手机可输入短码。公开版请扫码或复制。')
-                  : t('在手机铃铛内扫码或粘贴，再核对数字。')}
+                  : t('用 iPhone 相机打开配对页，或在手机铃铛内扫码。')}
               </p>
               <EnterPairCode
                 key={revision}

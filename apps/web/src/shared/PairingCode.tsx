@@ -8,31 +8,38 @@ import {
 import { useI18n } from './i18n.tsx';
 import { PhoneQr, ScanCode } from './PhoneQr.tsx';
 import { formatCode, shortCode } from './phone-code.ts';
+import { invitationURL, readInvitation } from './phone-link.ts';
 import './pairing-code.css';
 
-export type PairInput = { code: string; packet?: string };
+export type PairInput = { code: string; packet?: string; expires?: number };
 export function ShowPairCode({
   desk,
   packet,
   direct,
   code,
   copyAllowed,
+  phoneOrigin,
+  expires,
 }: {
   desk: boolean;
   packet?: string;
   direct?: boolean;
   code?: string;
   copyAllowed: () => boolean;
+  phoneOrigin?: string;
+  expires?: number;
 }): ReactNode {
   const t = useI18n();
   const [view, setView] = useState<{ packet: string; code: string } | null>(null);
-  const [qr, setQr] = useState(false);
+  const [qr, setQr] = useState(true);
+  const [offline, setOffline] = useState(false);
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
     let current = true;
     setCopied(null);
-    setQr(false);
+    setQr(true);
+    setOffline(false);
     setError(false);
     if (packet)
       void shortCode(packet)
@@ -47,6 +54,11 @@ export function ShowPairCode({
     };
   }, [packet, code]);
   const digits = packet && view?.packet === packet ? view.code : code;
+  const symbol = !desk
+    ? packet
+    : digits && packet && expires
+      ? invitationURL({ code: digits, packet, expires }, offline ? undefined : phoneOrigin)
+      : undefined;
   const label = desk ? t('电脑配对码') : t('手机回执码');
   async function copy(value: string): Promise<void> {
     if (!copyAllowed()) return;
@@ -89,8 +101,13 @@ export function ShowPairCode({
           </>
         )}
       </div>
-      {qr && packet && (
-        <PhoneQr value={packet} label={desk ? t('电脑配对二维码') : t('手机回执二维码')} />
+      {qr && symbol && (
+        <PhoneQr value={symbol} label={desk ? t('电脑配对二维码') : t('手机回执二维码')} />
+      )}
+      {qr && phoneOrigin && (
+        <button type="button" className="plain" onClick={() => setOffline(!offline)}>
+          {offline ? t('改用私人版二维码') : t('改用公开版二维码')}
+        </button>
       )}
       {copied && (
         <p role="status">{copied === 'ok' ? t('已复制') : t('复制失败，请改用扫码或核对短码。')}</p>
@@ -105,16 +122,20 @@ export function EnterPairCode({
   change,
   disabled,
   expectedInvite,
+  initial,
 }: {
   desk: boolean;
   direct: boolean;
   change: (next: PairInput | null) => void;
   disabled: boolean;
   expectedInvite?: string;
+  initial?: string;
 }): ReactNode {
   const t = useI18n();
-  const [digits, setDigits] = useState('');
-  const [status, setStatus] = useState<'invalid' | 'paste' | 'ready' | null>(null);
+  const [digits, setDigits] = useState(initial ?? '');
+  const [status, setStatus] = useState<'expired' | 'invalid' | 'paste' | 'ready' | null>(
+    initial ? 'ready' : null,
+  );
   const version = useRef(0);
   const [scan, setScan] = useState(0);
   useEffect(
@@ -137,6 +158,22 @@ export function EnterPairCode({
       return;
     }
     const value = raw.trim();
+    if (!desk && value.startsWith('https://')) {
+      setDigits('');
+      void readInvitation(value, direct ? window.location.origin : undefined)
+        .then((ticket) => {
+          if (version.current !== n) return;
+          if (typeof ticket === 'string') return setStatus(ticket);
+          if (ticket.expires <= Date.now()) return setStatus('expired');
+          setDigits(ticket.code);
+          setStatus('ready');
+          change(ticket);
+        })
+        .catch(() => {
+          if (version.current === n) setStatus('invalid');
+        });
+      return;
+    }
     const numeric = value.replace(/[ -]/g, '');
     if (value.length <= 15 && /^[0-9]{0,12}$/.test(numeric)) {
       setDigits(numeric);
@@ -193,6 +230,7 @@ export function EnterPairCode({
         />
       </label>
       <ScanCode key={scan} disabled={disabled} read={receive} startScan={() => receive('')} />
+      {status === 'expired' && <p role="alert">{t('配对已过期，请重新生成。')}</p>}
       {status === 'invalid' && <p role="alert">{t('请检查代码和配对方向。')}</p>}
       {status === 'paste' && (
         <p role="status">{desk ? t('请扫码或粘贴回执数据。') : t('请扫码或粘贴配对数据。')}</p>

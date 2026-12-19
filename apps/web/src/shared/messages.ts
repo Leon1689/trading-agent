@@ -269,6 +269,25 @@ export const messages = {
   复制配对数据: { en: 'Copy pairing data', 'zh-TW': '複製配對資料' },
   复制回执数据: { en: 'Copy encrypted reply', 'zh-TW': '複製回執資料' },
   复制短码: { en: 'Copy code', 'zh-TW': '複製短碼' },
+  改用私人版二维码: { en: 'Use private QR code', 'zh-TW': '改用私人版行動條碼' },
+  改用公开版二维码: { en: 'Use public QR code', 'zh-TW': '改用公開版行動條碼' },
+  '用 iPhone 相机打开配对页，或在手机铃铛内扫码。': {
+    en: 'Use Camera to open pairing or scan from the bell in the app.',
+    'zh-TW': '用 iPhone 相機開啟配對頁，或在手機鈴鐺內掃碼。',
+  },
+  复制配对邀请: { en: 'Copy invitation', 'zh-TW': '複製配對邀請' },
+  '从主屏幕打开 trading agent，点铃铛，粘贴到「电脑配对码」。': {
+    en: 'Open trading agent from the Home Screen, tap the bell, then paste in Desktop pairing code.',
+    'zh-TW': '從主畫面開啟 trading agent，點鈴鐺，貼到「電腦配對碼」。',
+  },
+  '回到主屏幕的 trading agent，点铃铛，输入上面的数字。': {
+    en: 'Open trading agent from the Home Screen, tap the bell and enter the digits above.',
+    'zh-TW': '回到主畫面的 trading agent，點鈴鐺，輸入上方數字。',
+  },
+  '也可在主屏幕应用的铃铛内直接扫码。': {
+    en: 'Or scan directly from the bell in the Home Screen app.',
+    'zh-TW': '也可在主畫面 App 的鈴鐺內直接掃碼。',
+  },
   电脑配对二维码: { en: 'Desktop pairing QR code', 'zh-TW': '電腦配對行動條碼' },
   手机回执二维码: { en: 'iPhone receipt QR code', 'zh-TW': '手機回執行動條碼' },
   '复制失败，请改用扫码或核对短码。': {
@@ -380,9 +399,15 @@ export const messages = {
     en: 'Phone access is off. Start the Hub with private access. Never forward the desktop app or IBKR.',
     'zh-TW': '手機入口預設關閉。請用 Hub 的私人存取選項啟動，請勿轉發本機工作台或 IBKR。',
   },
-  '只在本人的手机打开此私人地址，点击申请。核对手机显示的数字，再选择权限。': {
-    en: 'Open this private address on your own phone and request access. Enter the digits shown there and choose permissions.',
-    'zh-TW': '請只在自己的手機開啟此私人網址，按下申請。核對手機上的數字，再選擇權限。',
+  扫码打开私人页: { en: 'Scan to open the private page', 'zh-TW': '掃碼開啟私人頁' },
+  私人手机页二维码: { en: 'Private mobile page QR code', 'zh-TW': '私人手機頁行動條碼' },
+  '用已连接 Tailscale 的手机扫码并申请连接。': {
+    en: 'Scan on your phone with Tailscale connected, then request access.',
+    'zh-TW': '用已連接 Tailscale 的手機掃碼並申請連線。',
+  },
+  '暂时无法核对手机连接。': {
+    en: 'Unable to check the phone connection right now.',
+    'zh-TW': '暫時無法核對手機連線。',
   },
   '手机显示的 8 位数字': { en: '8 digits on your phone', 'zh-TW': '手機顯示的 8 位數字' },
   已收到配对申请: { en: 'Pairing requested', 'zh-TW': '已收到配對申請' },

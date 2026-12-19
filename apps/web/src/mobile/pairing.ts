@@ -1,33 +1,8 @@
+import { encode, parseInvite } from '../shared/phone-code.ts';
+export { encode, decode, parseInvite } from '../shared/phone-code.ts';
 // The text travelling from the phone to the desktop contains encrypted data only.
 // A service worker supplies the subscription. No secret is accepted as URL input.
 export const pairingLabel = 'trading-agent-iphone-v1';
-export function encode(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '');
-}
-export function decode(value: string): Uint8Array<ArrayBuffer> {
-  if (!/^[\w-]{1,1024}$/.test(value)) throw new Error('FORMAT');
-  const decoded = Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
-    c.charCodeAt(0),
-  );
-  if (encode(decoded) !== value) throw new Error('FORMAT');
-  return decoded;
-}
-export function parseInvite(value: string): {
-  challenge: Uint8Array<ArrayBuffer>;
-  vapid: Uint8Array<ArrayBuffer>;
-  receiver: Uint8Array<ArrayBuffer>;
-} {
-  const match = /^ta1\.([\w-]{22})\.([\w-]{87})\.([\w-]{87})$/.exec(value);
-  if (!match) throw new Error('FORMAT');
-  const challenge = decode(match[1]!);
-  const vapid = decode(match[2]!);
-  const receiver = decode(match[3]!);
-  if (vapid[0] !== 4 || receiver[0] !== 4 || match[2] === match[3]) throw new Error('KEY');
-  return { challenge, vapid, receiver };
-}
 export function sameSender(subscription: PushSubscription, invite: string): boolean {
   const key = subscription.options.applicationServerKey;
   return !!key && encode(new Uint8Array(key)) === encode(parseInvite(invite).vapid);

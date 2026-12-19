@@ -40,7 +40,7 @@ async function capture(page, file) {
   await page.screenshot({ fullPage: true, path: join(dir, file + '.png') });
 }
 
-async function startPublic(t) {
+async function startPublic(t, asset = (_name, body) => body) {
   const seen = [];
   const files = {
     'index.html': 'text/html',
@@ -61,7 +61,7 @@ async function startPublic(t) {
       return;
     }
     res.writeHead(200, { 'content-type': files[file] });
-    res.end(readFileSync(join('dist/mobile', file)));
+    res.end(asset(file, readFileSync(join('dist/mobile', file))));
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   t.after(() => server.close());
@@ -959,6 +959,31 @@ test(
     const fromDesk = desk.getByLabel('电脑配对码', { exact: true });
     await fromDesk.waitFor();
     const digits = await fromDesk.innerText();
+    const matrix = desk.getByRole('img', { name: '电脑配对二维码' });
+    const link = new URL(await readSymbol(desk, matrix));
+    assert.equal(link.origin, origin);
+    assert.equal(link.pathname, '/');
+    assert.equal(link.search, '');
+    assert.match(link.hash, /^#pair=[0-4]\d{11}\.\d{13}$/);
+    assert.equal(link.hash.slice(6, 18), digits.replaceAll(' ', ''));
+    await button(desk, '改用公开版二维码').click();
+    const offline = new URL(await readSymbol(desk, matrix));
+    assert.equal(offline.origin, 'https://leon1689.github.io');
+    assert.equal(offline.hash.slice(1, 13), digits.replaceAll(' ', ''));
+    assert.equal(offline.href.includes('ts.net'), false);
+    await button(desk, '改用私人版二维码').click();
+    assert.equal(await readSymbol(desk, matrix), link.href);
+    await phone.goto(address + '/' + link.hash);
+    const initial = phone.getByRole('textbox', { name: '电脑配对码' });
+    await initial.waitFor();
+    assert.equal(await initial.inputValue(), digits.replaceAll(' ', ''));
+    assert.equal(phone.url(), address + '/');
+    assert.equal(
+      posts.some((p) => p.startsWith('/phone/alerts/')),
+      false,
+    );
+    assert.equal(await phone.evaluate(() => window.alertFixture.grants), 0);
+    await button(phone, '关闭').click();
     await button(desk, '复制短码').click();
     assert.equal(await desk.evaluate(() => window.codeFixture), digits.replaceAll(' ', ''));
     assert.match(digits, /^[0-4]\d{3} \d{4} \d{4}$/);
@@ -1073,6 +1098,27 @@ async function fakeCamera(page) {
     });
   });
 }
+async function readSymbol(desk, qr) {
+  const { default: decode } = await import('qr/decode.js');
+  const shot = await qr.screenshot();
+  const raster = await desk.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(
+      new Blob([Uint8Array.from(data)], { type: 'image/png' }),
+    );
+    const c = document.createElement('canvas');
+    c.width = bitmap.width;
+    c.height = bitmap.height;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return {
+      width: c.width,
+      height: c.height,
+      data: Array.from(ctx.getImageData(0, 0, c.width, c.height).data),
+    };
+  }, Array.from(shot));
+  return decode({ ...raster, data: Uint8ClampedArray.from(raster.data) });
+}
 async function feedSymbol(page, svg) {
   const bytes = await svg.screenshot();
   await page.evaluate(async (data) => {
@@ -1123,6 +1169,8 @@ test(
     await button(desk.getByRole('navigation'), '收件箱').click();
     await desk.getByText('手机提醒 · iPhone', { exact: true }).click();
     await button(desk, '生成提醒配对码').click();
+    await button(desk, '收起二维码').click();
+    assert.equal(await desk.getByRole('img', { name: '电脑配对二维码' }).count(), 0);
     await button(desk, '显示二维码').click();
     await button(phone, '手机提醒').click();
     await button(phone, '扫码').waitFor();
@@ -1158,7 +1206,7 @@ test(
       window.alertFixture.allowed = true;
     });
     await button(phone, '允许通知并生成回执').click();
-    await button(phone, '显示二维码').click();
+    await button(phone, '收起二维码').waitFor();
     await feedSymbol(desk, phone.getByRole('img', { name: '手机回执二维码' }));
     await width(phone);
     await button(desk, '扫码').click();
@@ -1181,5 +1229,353 @@ test(
       assert.equal(await p.evaluate(() => window.testScanner.hadAudio), false);
     assert.ok(seen.every(([method, file]) => method === 'GET' && !file.includes('api')));
     assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  'private entry is local and temporary, encodes only the device HTTPS origin and retires on a request',
+  { timeout: 60000 },
+  async (t) => {
+    const root = fresh(t);
+    const port = await freePort();
+    const server = await startTradingServer({
+      home: join(root, 'desk'),
+      config: {
+        pi: { enabled: false },
+        providers: {},
+        scheduler: { enabled: false },
+        execution: { mode: 'READ_ONLY' },
+      },
+      port: 0,
+      mobile: { origin, login, port },
+    });
+    t.after(() => server.close());
+    const b = await browser(t, root);
+    const desk = await b.newPage({
+      locale: 'zh-CN',
+      viewport: { width: 1280, height: 860 },
+      serviceWorkers: 'block',
+    });
+    desk.setDefaultTimeout(7000);
+    const base = new URL(server.url).origin;
+    const errors = [];
+    let unreachable = false;
+    desk.on('pageerror', (e) => errors.push(e.name));
+    await desk.context().route('**/*', (r) => {
+      const req = r.request();
+      const u = new URL(req.url());
+      if (u.origin !== base || (req.method() !== 'GET' && u.pathname.startsWith('/api/human/'))) {
+        errors.push('unexpected effect');
+        return r.abort();
+      }
+      if (u.pathname === '/api/human/mobile' && unreachable)
+        return r.fulfill({ status: 503, body: '' });
+      return r.continue();
+    });
+    await desk.goto(server.url).catch(() => {
+      throw Error('Isolated workbench offline');
+    });
+    await button(desk.getByRole('navigation'), '收件箱').click();
+    const section = desk.getByText('手机与电脑配对', { exact: true });
+    await section.click();
+    const toggle = button(desk, '扫码打开私人页');
+    const qr = desk.getByRole('img', { name: '私人手机页二维码' });
+    const address = desk.getByText(origin, { exact: true });
+    await toggle.waitFor();
+    assert.equal(await qr.count(), 0);
+    assert.equal(await address.count(), 0);
+    await toggle.focus();
+    await toggle.press('Enter');
+    await qr.waitFor();
+    await address.waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    for (const size of [1280, 390, 320]) {
+      await desk.setViewportSize({ width: size, height: 870 });
+      const box = await qr.boundingBox();
+      assert.ok(
+        box &&
+          box.width >= 140 &&
+          box.width === box.height &&
+          box.x >= 0 &&
+          box.x + box.width <= size,
+      );
+      await width(desk);
+      assert.equal(await readSymbol(desk, qr), origin);
+      if (process.env.TRADING_TEST_REPORTS === '1') {
+        const dir = join(tmpdir(), 'phone-reports');
+        mkdirSync(dir, { recursive: true });
+        await desk
+          .locator('details.mobile-access[open]')
+          .screenshot({ path: join(dir, 'private-' + size + '.png') });
+      }
+    }
+    await desk.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await qr.waitFor({ state: 'detached' });
+    assert.equal(await address.count(), 0);
+    await desk.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+    await toggle.click();
+    await qr.waitFor();
+    unreachable = true;
+    await button(desk, '核对连接状态').click();
+    await desk.getByText('暂时无法核对手机连接。').waitFor();
+    assert.equal(await address.count(), 0);
+    assert.equal(await qr.count(), 0);
+    unreachable = false;
+    await button(desk, '核对连接状态').click();
+    await toggle.waitFor();
+    assert.equal(await desk.getByText('暂时无法核对手机连接。').count(), 0);
+    assert.equal(await qr.count(), 0);
+    await toggle.click();
+    await qr.waitFor();
+    await section.click();
+    await qr.waitFor({ state: 'detached' });
+    await section.click();
+    await toggle.waitFor();
+    assert.equal(await qr.count(), 0);
+    await toggle.click();
+    await qr.waitFor();
+    const invite = await privateHop(port, '/phone/request');
+    assert.equal(invite.status, 200);
+    await button(desk, '核对连接状态').click();
+    await desk.getByLabel('手机显示的 8 位数字').waitFor();
+    assert.equal(await qr.count(), 0);
+    assert.equal(await address.count(), 0);
+    assert.equal(await toggle.count(), 0);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  'system camera opens the pairing sheet and clears the link, with an explicit Safari handoff and no implicit permissions',
+  { timeout: 60000 },
+  async (t) => {
+    const root = fresh(t);
+    const demo = await startAlertDemo();
+    t.after(() => demo.close());
+    const b = await browser(t, root);
+    const { target } = await startPublic(t);
+    const unexpected = [];
+    const page = async (url, small) => {
+      const p = await b.newPage({
+        locale: 'zh-CN',
+        viewport: { width: small ? 375 : 1280, height: 850 },
+        deviceScaleFactor: 2,
+      });
+      p.setDefaultTimeout(6200);
+      p.on('pageerror', () => unexpected.push('pageerror'));
+      await p.context().route('**/*', (r) => {
+        const u = new URL(r.request().url());
+        if (
+          u.origin !== new URL(url).origin ||
+          (small &&
+            (r.request().method() !== 'GET' ||
+              (!['', '?pair=1'].includes(u.search) && !/^\?v=[a-f\d]{20}$/.test(u.search)))) ||
+          /\/(?:send|enroll|preview|disconnect)$/.test(u.pathname) ||
+          /ta[12]\./.test(u.pathname + u.search)
+        ) {
+          unexpected.push('unexpected request');
+          return r.abort();
+        }
+        return r.continue();
+      });
+      return p;
+    };
+    const desk = await page(demo.url, false);
+    await desk.goto(demo.url).catch(() => {
+      throw Error('No isolated desktop');
+    });
+    await button(desk.getByRole('navigation'), '收件箱').click();
+    await desk.getByText('手机提醒 · iPhone', { exact: true }).click();
+    await button(desk, '生成提醒配对码').click();
+    const symbol = desk.getByRole('img', { name: '电脑配对二维码' });
+    await desk.getByLabel('电脑配对码', { exact: true }).waitFor();
+    await button(desk, '收起二维码').waitFor();
+    const value = await readSymbol(desk, symbol);
+    assert.ok(
+      value.startsWith('https://leon1689.github.io/trading-agent/?pair=1#'),
+      'Camera needs an agent HTTPS link',
+    );
+    const digits = (await desk.getByLabel('电脑配对码', { exact: true }).innerText()).replaceAll(
+      ' ',
+      '',
+    );
+    const link = new URL(value);
+    assert.equal(link.hash.slice(1, 13), digits);
+    assert.equal(link.search, '?pair=1');
+    assert.doesNotMatch(value, /ta2\.|push\.apple|localhost|ts\.net|\/api\//);
+    const open = target + link.search + link.hash;
+    const safari = await page(target, true);
+    await safari.addInitScript(() => {
+      window.pairClip = null;
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text) => {
+            window.pairClip = text;
+          },
+          readText: () => {
+            throw Error('Unexpected clipboard read');
+          },
+        },
+      });
+    });
+    await safari.goto(open);
+    const dialog = safari.getByRole('dialog', { name: '手机提醒' });
+    await dialog.waitFor();
+    assert.equal(safari.url(), target);
+    assert.equal(await safari.evaluate(() => window.pairClip), null);
+    assert.equal(
+      (await dialog.getByLabel('电脑配对码', { exact: true }).innerText()).replaceAll(' ', ''),
+      digits,
+    );
+    await width(safari);
+    await capture(safari, 'pair-browser');
+    assert.equal(await button(safari, '允许通知并生成回执').count(), 0);
+    await button(safari, '复制配对邀请').click();
+    const copied = await safari.evaluate(() => window.pairClip);
+    assert.ok(copied === value);
+    assert.doesNotMatch(await safari.locator('body').innerText(), /ta[12]\.|#pair|github\.io/);
+    await safari.reload();
+    await button(safari, '手机提醒').waitFor();
+    assert.equal(await safari.getByRole('dialog').count(), 0);
+    const phone = await page(target, true);
+    await simulatedPush(phone);
+    await phone.goto(open);
+    const field = phone.getByRole('textbox', { name: '电脑配对码' });
+    await field.waitFor();
+    assert.equal(phone.url(), target);
+    assert.equal(await field.inputValue(), digits);
+    assert.equal(await button(phone, '允许通知并生成回执').isDisabled(), false);
+    assert.doesNotMatch(await phone.locator('body').innerText(), /ta[12]\.|#pair|github\.io/);
+    assert.deepEqual(
+      await phone.evaluate(() => [window.alertFixture.grants, window.alertFixture.subscribeCalls]),
+      [0, 0],
+    );
+    await capture(phone, 'pair-standalone');
+    await button(phone, '关闭').click();
+    await button(phone, '手机提醒').click();
+    assert.equal(await field.inputValue(), '');
+    await field.evaluate((e, text) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', text);
+      e.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    }, copied);
+    await phone.getByText('请核对两边显示的数字。').waitFor();
+    assert.equal(await field.inputValue(), digits);
+    assert.equal(await phone.evaluate(() => window.alertFixture.grants), 0);
+    await button(phone, '关闭').click();
+    const parts = link.hash.slice(1).split('.');
+    for (const [fragment, note] of [
+      [parts.with(1, String(Date.now() - 200)).join('.'), '配对已过期，请重新生成。'],
+      [
+        parts
+          .with(0, digits.startsWith('0') ? '1' + digits.slice(1) : '0' + digits.slice(1))
+          .join('.'),
+        '请检查代码和配对方向。',
+      ],
+      ['ta2.invalid', '请检查代码和配对方向。'],
+    ]) {
+      await phone.goto(target + '?pair=1#' + fragment);
+      await phone.getByText(note).waitFor();
+      assert.equal(phone.url(), target);
+      await field.waitFor();
+      assert.equal(await field.inputValue(), '');
+      assert.equal(await button(phone, '允许通知并生成回执').isDisabled(), true);
+      assert.equal(await phone.evaluate(() => window.alertFixture.grants), 0);
+    }
+    assert.deepEqual(unexpected, []);
+  },
+);
+
+test(
+  'a partial static rollout keeps the previous offline app and a camera link uses only its cached shell offline',
+  { timeout: 60000 },
+  async (t) => {
+    const root = fresh(t);
+    const b = await browser(t, root);
+    const version = readFileSync('dist/mobile/index.html', 'utf8').match(
+      /mobile.js\?v=(\w{20})/,
+    )[1];
+    const incoming = version.replace(/^./, version[0] === '0' ? '1' : '0');
+    let skew = false;
+    let mixed = 0;
+    const { target } = await startPublic(t, (file, body) => {
+      if (!skew) return body;
+      if (file === 'mobile-worker.js') return body.toString().replaceAll(version, incoming);
+      if (file === 'mobile.js') {
+        mixed++;
+        return '/* Different release, HTTP 200 */';
+      }
+      return body;
+    });
+    const p = await b.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 840 } });
+    p.setDefaultTimeout(12000);
+    const unexpected = [];
+    p.on('pageerror', () => unexpected.push('pageerror'));
+    p.on('request', (r) => {
+      const u = new URL(r.url());
+      if (
+        u.origin !== new URL(target).origin ||
+        r.method() !== 'GET' ||
+        /ta[12]\./.test(u.search + u.pathname)
+      )
+        unexpected.push('request');
+    });
+    await p.goto(target);
+    await p.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await button(p, '手机提醒').waitFor();
+    skew = true;
+    const state = await p.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      return new Promise((resolve, reject) => {
+        const deadline = setTimeout(() => reject(Error('No update outcome')), 9500);
+        reg.addEventListener(
+          'updatefound',
+          () => {
+            const worker = reg.installing;
+            const observe = () => {
+              if (['redundant', 'activated'].includes(worker.state)) {
+                clearTimeout(deadline);
+                resolve(worker.state);
+              }
+            };
+            worker.addEventListener('statechange', observe);
+            observe();
+          },
+          { once: true },
+        );
+        reg.update().catch(reject);
+      });
+    });
+    assert.ok(mixed > 0);
+    assert.equal(state, 'redundant', 'the browser must discard the incomplete release');
+    const versions = await p.evaluate(() => caches.keys());
+    assert.equal(versions.length, 1);
+    assert.ok(versions[0].endsWith(version));
+    skew = false;
+    await p.context().setOffline(true);
+    await p.reload();
+    await button(p, '手机提醒').waitFor();
+    const point = () => createECDH('prime256v1').generateKeys().toString('base64url');
+    const packet = ['ta1', randomBytes(16).toString('base64url'), point(), point()].join('.');
+    const digits = await shortCode(packet);
+    await p.goto(target + '?pair=1#' + digits + '.' + (Date.now() + 250000) + '.' + packet);
+    await button(p, '复制配对邀请').waitFor();
+    assert.equal(p.url(), target);
+    assert.equal((await p.getByLabel('电脑配对码').innerText()).replaceAll(' ', ''), digits);
+    const paths = await p.evaluate(async () =>
+      (await (await caches.open((await caches.keys())[0])).keys()).map((r) => r.url),
+    );
+    assert.equal(paths.length, 6);
+    assert.equal(
+      paths.some((path) => path.includes('?pair=') || path.includes('ta1.')),
+      false,
+    );
+    assert.deepEqual(unexpected, []);
   },
 );
