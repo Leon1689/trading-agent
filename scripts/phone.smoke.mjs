@@ -666,7 +666,7 @@ async function pastePair(page, label, packet) {
       new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
     );
   }, packet);
-  const code = await shortCode(packet);
+  const code = /^[5-9]\d{11}$/.test(packet) ? packet : await shortCode(packet);
   await page.waitForFunction(
     ({ label, code }) =>
       Array.from(document.querySelectorAll('input')).some(
@@ -807,9 +807,12 @@ test(
       window.alertFixture.allowed = true;
     });
     await subscribe.click();
-    const receipt = phone.getByLabel('手机回执码', { exact: true });
+    const receipt = phone.getByLabel('扫码核对码', { exact: true });
+    const sealed = await readSymbol(phone, phone.getByRole('img', { name: '手机回执二维码' }));
+    assert.equal((await receipt.innerText()).replaceAll(' ', ''), await shortCode(sealed));
     await button(phone, '收起二维码').click();
-    const sealed = await copyPair(phone, '手机回执码', '复制回执数据');
+    assert.equal(await button(phone, '复制回执数据').count(), 0);
+    assert.equal(await button(phone, '复制 12 位回执码').count(), 0);
     assert.match(sealed, /^ta2\./);
     assert.doesNotMatch(sealed, /web\.push|endpoint|private/);
     assert.equal(await phone.evaluate(() => window.alertFixture.subscribeCalls), 1);
@@ -1115,7 +1118,7 @@ test(
     await fromPhone.waitFor();
     const received = await fromPhone.innerText();
     await button(phone, '收起二维码').click();
-    await button(phone, '复制短码').click();
+    await button(phone, '复制 12 位回执码').click();
     assert.equal(await phone.evaluate(() => window.codeFixture), received.replaceAll(' ', ''));
     await button(phone, '显示二维码').click();
     assert.match(received, /^[5-9]\d{3} \d{4} \d{4}$/);
@@ -1317,7 +1320,7 @@ test(
     await desk.getByText('请核对两边显示的数字。').waitFor();
     assert.equal(
       await desk.getByRole('textbox', { name: '手机回执码' }).inputValue(),
-      (await phone.getByLabel('手机回执码').innerText()).replaceAll(' ', ''),
+      (await phone.getByLabel('扫码核对码').innerText()).replaceAll(' ', ''),
     );
     assert.equal(await button(desk, '绑定这部 iPhone').isDisabled(), true);
     assert.equal(await desk.evaluate(() => window.testScanner.ended), 1);
@@ -1685,11 +1688,9 @@ test(
 );
 
 const companion = 'https://leon1689.github.io/trading-agent/';
-for (const mode of ['typed', 'offline', 'unavailable', 'expired'])
+for (const mode of ['typed', 'copy', 'legacy', 'retry', 'offline', 'unavailable', 'expired'])
   test(
-    'no clipboard: one public iPhone receipt supports ' +
-      mode +
-      ' with independent desktop consent',
+    'one public iPhone receipt supports ' + mode + ' with independent desktop consent',
     { timeout: 60000 },
     async (t) => {
       const b = await browser(t, fresh(t));
@@ -1708,7 +1709,10 @@ for (const mode of ['typed', 'offline', 'unavailable', 'expired'])
       const store = new Map();
       const mobileOrigin = new URL(companion).origin;
       const path = new URL(companion).pathname;
-      const typed = mode === 'typed';
+      const typed = ['typed', 'copy', 'legacy', 'retry'].includes(mode);
+      const gate = Promise.withResolvers();
+      const sending = Promise.withResolvers();
+      await fakeCamera(phone);
       await fakeCamera(desk);
       await simulatedPush(phone);
       if (mode === 'expired') await desk.clock.install();
@@ -1775,7 +1779,7 @@ for (const mode of ['typed', 'offline', 'unavailable', 'expired'])
         }
         return r.continue();
       });
-      await phone.context().route('**/*', (r) => {
+      await phone.context().route('**/*', async (r) => {
         const req = r.request();
         const u = new URL(req.url());
         if (u.origin === mobileOrigin && u.pathname.startsWith(path) && req.method() === 'GET') {
@@ -1799,7 +1803,11 @@ for (const mode of ['typed', 'offline', 'unavailable', 'expired'])
             return r.abort();
           }
           posted.push(packet);
-          if (mode === 'unavailable') return r.abort();
+          if (mode === 'unavailable' || (mode === 'retry' && posted.length === 1)) return r.abort();
+          if (mode === 'typed') {
+            sending.resolve();
+            await gate.promise;
+          }
           store.set(parts[1], parts[3]);
           return r.fulfill({
             status: 201,
@@ -1819,9 +1827,26 @@ for (const mode of ['typed', 'offline', 'unavailable', 'expired'])
       await button(desk, '生成提醒配对码').click();
       const address = await readSymbol(desk, desk.getByRole('img', { name: '电脑配对二维码' }));
       assert.ok(address.startsWith(companion + '?pair=1#'));
-      await phone.goto(address).catch(() => {
+      const fromBell = mode === 'copy' || mode === 'legacy' || mode === 'typed';
+      await phone.goto(fromBell ? companion : address).catch(() => {
         throw Error('Simulated companion unavailable');
       });
+      if (fromBell) {
+        await button(phone, '手机提醒').click();
+        if (mode === 'legacy') {
+          const invitation = address.split('#')[1].split('.').slice(2).join('.');
+          await pastePair(phone, '电脑配对码', invitation);
+          assert.equal(
+            await phone.getByLabel('仅用扫码，不经加密中转').count(),
+            1,
+            'verified old-format invite must not silently skip transfer',
+          );
+        } else {
+          await feedSymbol(phone, desk.getByRole('img', { name: '电脑配对二维码' }));
+          await button(phone, '扫码').click();
+          await phone.getByText('请核对两边显示的数字。').waitFor();
+        }
+      }
       await phone.getByText('仅用扫码，不经加密中转').waitFor();
       assert.equal(posted.length, 0);
       assert.equal(await phone.evaluate(() => window.alertFixture.grants), 0);
@@ -1830,6 +1855,30 @@ for (const mode of ['typed', 'offline', 'unavailable', 'expired'])
         window.alertFixture.allowed = true;
       });
       await button(phone, '允许通知并生成回执').click();
+      if (mode === 'typed') {
+        try {
+          await phone.getByText('正在准备手输，也可直接扫码。').waitFor();
+          await sending.promise;
+          assert.equal(
+            await phone.getByLabel('手机回执码', { exact: true }).count(),
+            0,
+            'pending transfer cannot offer manual digits',
+          );
+          assert.equal(await button(phone, '复制 12 位回执码').count(), 0);
+          await phone.getByRole('img', { name: '手机回执二维码' }).waitFor();
+        } finally {
+          gate.resolve();
+        }
+      }
+      if (mode === 'retry') {
+        await phone.getByText('手输暂不可用，请用电脑扫码。').waitFor();
+        assert.equal(await button(phone, '复制 12 位回执码').count(), 0);
+        const grants = await phone.evaluate(() => window.alertFixture.grants);
+        await button(phone, '重试手输').click();
+        await phone.getByText('在电脑输入 12 位，或用电脑扫码。').waitFor();
+        assert.equal(await phone.evaluate(() => window.alertFixture.grants), grants);
+        assert.equal(await phone.evaluate(() => window.alertFixture.subscribeCalls), 1);
+      }
       const expected =
         mode === 'offline'
           ? '仅扫码模式，请用电脑扫码。'
@@ -1838,14 +1887,18 @@ for (const mode of ['typed', 'offline', 'unavailable', 'expired'])
             : '在电脑输入 12 位，或用电脑扫码。';
       await phone.getByText(expected).waitFor();
       assert.equal(await button(phone, '复制回执数据').count(), 0);
-      const numbers = await phone.getByLabel('手机回执码', { exact: true }).innerText();
+      const scanOnly = mode === 'offline' || mode === 'unavailable';
+      const numbers = await phone
+        .getByLabel(scanOnly ? '扫码核对码' : '手机回执码', { exact: true })
+        .innerText();
+      assert.equal(await button(phone, '复制 12 位回执码').count(), scanOnly ? 0 : 1);
       assert.match(numbers, /^[5-9]\d{3} \d{4} \d{4}$/);
       const digits = numbers.replaceAll(' ', '');
       const symbol = phone.getByRole('img', { name: '手机回执二维码' });
       await symbol.waitFor();
       const raw = await readSymbol(phone, symbol);
       assert.equal(await shortCode(raw), digits);
-      assert.equal(posted.length, mode === 'offline' ? 0 : 1);
+      assert.equal(posted.length, mode === 'offline' ? 0 : mode === 'retry' ? 2 : 1);
       for (const p of posted) {
         for (const v of [
           digits,
@@ -1876,7 +1929,40 @@ for (const mode of ['typed', 'offline', 'unavailable', 'expired'])
         await button(desk, '生成提醒配对码').waitFor();
         assert.equal(await desk.getByRole('img', { name: '电脑配对二维码' }).count(), 0);
       } else {
-        if (typed) {
+        if (mode === 'copy') {
+          await phone.evaluate(() => {
+            window.testCopies = [];
+            Object.defineProperty(navigator, 'clipboard', {
+              configurable: true,
+              value: {
+                writeText: async (x) => window.testCopies.push(x),
+                readText: () => {
+                  window.clipboardAttempts++;
+                  throw Error('No reading');
+                },
+              },
+            });
+          });
+          for (const qr of ['收起二维码', '显示二维码']) {
+            await button(phone, '复制 12 位回执码').click();
+            await button(phone, qr).click();
+            assert.equal(await button(phone, '复制回执数据').count(), 0);
+          }
+          const copied = await phone.evaluate(() => window.testCopies);
+          assert.ok(
+            copied.length === 2 &&
+              copied.every((value) => value === digits && /^[5-9]\d{11}$/.test(value)),
+          );
+          await pastePair(desk, '手机回执码', copied.at(-1));
+          await desk.getByText('回执码已匹配，请确认是你的手机。').waitFor();
+          assert.equal(reads.length, 1);
+          assert.equal(await desk.evaluate(() => window.testScanner.starts), 0);
+        } else if (mode === 'legacy' || mode === 'retry') {
+          await field.pressSequentially(digits);
+          await desk.getByText('回执码已匹配，请确认是你的手机。').waitFor();
+          assert.equal(reads.length, 1);
+          assert.equal(await desk.evaluate(() => window.testScanner.starts), 0);
+        } else if (typed) {
           await field.pressSequentially(digits.slice(0, 11));
           await locked();
           assert.equal(reads.length, 0);

@@ -17,6 +17,8 @@ export type ReceiptRelay = (
   expires: number,
   signal: AbortSignal,
 ) => Promise<void>;
+type PhoneReply = PairInput &
+  ({ mode: 'MANUAL' | 'SCAN' | 'PENDING' } | { mode: 'RETRY'; invite: string });
 type Props = {
   relay?: ReceiptRelay;
   standalone: boolean;
@@ -65,7 +67,7 @@ export function MobilePush({ standalone, registration, exchange, entry, relay }:
   const first = entry && typeof entry !== 'string' ? entry : null;
   const [input, setInput] = useState<PairInput | null>(first);
   const [claimed, setClaimed] = useState('');
-  const [reply, setReply] = useState<PairInput | null>(null);
+  const [reply, setReply] = useState<PhoneReply | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [note, setNote] = useState<MessageKey | null>(
     entry === 'expired'
@@ -75,7 +77,9 @@ export function MobilePush({ standalone, registration, exchange, entry, relay }:
         : null,
   );
   const [qrOnly, setQrOnly] = useState(false);
-  const offerManual = !exchange && !!relay && !!input?.packet && !!input.expires;
+  // A legacy QR may contain only the validated public packet. Its local
+  // deadline is set on input. The original desktop lease is still authoritative.
+  const offerManual = !exchange && !!relay && !!input?.packet;
   const [active, setActive] = useState(false);
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
@@ -180,6 +184,49 @@ export function MobilePush({ standalone, registration, exchange, entry, relay }:
     }
   }
 
+  async function publish(
+    invite: string,
+    digits: string,
+    packet: string,
+    request: ReturnType<typeof begin>,
+  ): Promise<void> {
+    if (!relay || exchange || qrOnly || !request.live() || !deadline.current) return;
+    setReply({ packet, code: digits, mode: 'PENDING' });
+    try {
+      await relay(invite, digits, packet, deadline.current, request.signal);
+      if (!request.live()) return;
+      setReply({ packet, code: digits, mode: 'MANUAL' });
+      setNote('在电脑输入 12 位，或用电脑扫码。');
+    } catch {
+      if (!request.live()) return;
+      setReply({ packet, code: digits, mode: 'RETRY', invite });
+      setNote('手输暂不可用，请用电脑扫码。');
+    }
+  }
+  async function retryManual(): Promise<void> {
+    if (!manager || !relay || exchange || qrOnly || waiting || reply?.mode !== 'RETRY' || expired())
+      return;
+    const request = begin();
+    try {
+      const sub = await manager.getSubscription();
+      if (!request.live()) return;
+      if (!sub || !sameSender(sub, reply.invite)) {
+        reset('回执传输未确认，请在电脑重新配对。');
+        return;
+      }
+      // The previous envelope may have arrived before its acknowledgement was
+      // lost. Re-seal for a new one-time slot. Never extend the invitation.
+      const sealed = await sealSubscription(reply.invite, sub);
+      if (!request.live()) return;
+      const digits = await shortCode(sealed);
+      if (request.live()) await publish(reply.invite, digits, sealed, request);
+    } catch {
+      if (request.live()) setNote('手输暂不可用，请用电脑扫码。');
+    } finally {
+      request.done();
+    }
+  }
+
   async function subscribe(): Promise<void> {
     if (!manager || waiting || expired()) return;
     const code = claimed || input?.packet;
@@ -216,29 +263,22 @@ export function MobilePush({ standalone, registration, exchange, entry, relay }:
       if (!request.live()) return;
       const digits = await shortCode(sealed);
       if (!request.live()) return;
-      let result: MessageKey = '在电脑输入 12 位，或用电脑扫码。';
       if (claimed && exchange) {
         depositing = true;
         const stored = await exchange.deposit(sealed, request.signal);
         if (!request.live() || !limit(Date.parse(stored.expiresAt))) return;
         if (stored.code !== digits) throw Error('MISMATCH');
-        setReply({ code: digits });
+        setReply({ code: digits, mode: 'MANUAL' });
+        setNote('在电脑输入 12 位，或用电脑扫码。');
+      } else if (offerManual && !qrOnly) {
+        await publish(code, digits, sealed, request);
+        if (!request.live()) return;
       } else {
-        setReply({ packet: sealed, code: digits });
-        if (offerManual && relay && !qrOnly) {
-          try {
-            await relay(code, digits, sealed, deadline.current, request.signal);
-          } catch {
-            result = '手输暂不可用，请用电脑扫码。';
-          }
-          if (!request.live()) return;
-        } else {
-          result = qrOnly ? '仅扫码模式，请用电脑扫码。' : '请用电脑扫码或粘贴回执数据。';
-        }
+        setReply({ packet: sealed, code: digits, mode: 'SCAN' });
+        setNote(qrOnly ? '仅扫码模式，请用电脑扫码。' : '请用电脑扫码，此页面未开启手输。');
       }
       setClaimed('');
       setInput(null);
-      setNote(result);
     } catch {
       if (request.live()) {
         if (depositing) reset('回执传输未确认，请在电脑重新配对。');
@@ -286,13 +326,21 @@ export function MobilePush({ standalone, registration, exchange, entry, relay }:
       ) : (
         <>
           {reply ? (
-            <ShowPairCode
-              desk={false}
-              code={reply.code}
-              guidance={waiting ? t('正在准备手输，也可直接扫码。') : note ? t(note) : undefined}
-              packet={reply.packet}
-              copyAllowed={() => !!deadline.current && !expired()}
-            />
+            <>
+              <ShowPairCode
+                desk={false}
+                code={reply.code}
+                receiptMode={waiting ? 'PENDING' : reply.mode === 'RETRY' ? 'SCAN' : reply.mode}
+                guidance={waiting ? t('正在准备手输，也可直接扫码。') : note ? t(note) : undefined}
+                packet={reply.packet}
+                copyAllowed={() => !!deadline.current && !expired()}
+              />
+              {reply.mode === 'RETRY' && !waiting && (
+                <button type="button" onClick={() => void retryManual()}>
+                  {t('重试手输')}
+                </button>
+              )}
+            </>
           ) : (
             <>
               {claimed && input ? (

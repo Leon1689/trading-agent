@@ -1,5 +1,9 @@
 # trading agent technical design
 
+## v243 · Short-code readiness
+
+The receipt view distinguishes pending, confirmed, QR-only and retryable transfers. Only a confirmed transfer offers a copy button, which accepts exactly the displayed digits. A valid bare public invitation uses the phone’s existing five-minute bound. Timestamped invitations keep their shorter limit. The desktop enforces its original session and deadline. Manual retry reuses the same subscription, checks the sender, generates a fresh envelope and preserves the original deadline. No transfer confirmation can substitute for the desktop operator’s approval.
+
 ## v242 · Recovering the alert review
 
 The desktop renders pairing status from the current session. Only a validated, unexpired paired response can open the per-notice review. Matching a code only enables the separate enrollment checkbox. An interrupted write is followed by a single status read, with no write replay. A failed read presents an explicit unknown state. Selection and navigation use the originating notification ID in the current view. If that notice disappears, review does not silently move to another notice. Reloading clears local confirmation state.

@@ -10,6 +10,8 @@ With Node.js 26, run `npm ci --ignore-scripts`, `npm run hub -- --check`, then `
 
 The [public phone app](https://leon1689.github.io/trading-agent/) provides one-tap dictation into the question field, read-aloud and optional notification pairing. Chat, tools and position costs require your own [private desktop connection](docs/private-mobile.md). The phone cannot approve trades.
 
+**2026-12-19 · v243**. Once **Copy 12-digit code** appears on the phone, type the digits on your desktop or copy and paste them. Only the digits are copied. You can also scan the QR code on the phone. If the handoff fails, select **Retry manual entry**. See the [pairing guide](docs/validation/iphone-pairing.md).
+
 **2026-12-19 · v242**. Open a visible, unread inbox notice and choose **Review iPhone alert**. Its status shows whether the phone is paired. The button leads to pairing or a separate preview. Only your explicit confirmation can send the alert. See the [pairing guide](docs/validation/iphone-pairing.md).
 
 **2026-12-19 · v241**. Type the 12 digits shown on your iPhone or scan its QR code. Neither path needs a clipboard. For the public app, manual entry uses a [short-lived encrypted receipt service](docs/validation/iphone-pairing.md). Choose QR only before generating a receipt to bypass it. Pairing and each notification still require separate confirmations.

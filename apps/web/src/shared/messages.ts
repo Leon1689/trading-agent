@@ -303,7 +303,13 @@ export const messages = {
   显示二维码: { en: 'Show QR code', 'zh-TW': '顯示行動條碼' },
   收起二维码: { en: 'Hide QR code', 'zh-TW': '收起行動條碼' },
   复制配对数据: { en: 'Copy pairing data', 'zh-TW': '複製配對資料' },
-  复制回执数据: { en: 'Copy encrypted reply', 'zh-TW': '複製回執資料' },
+  '复制 12 位回执码': { en: 'Copy 12-digit code', 'zh-TW': '複製 12 位回執碼' },
+  扫码核对码: { en: 'QR verification number', 'zh-TW': '掃碼核對碼' },
+  重试手输: { en: 'Retry manual entry', 'zh-TW': '重試手動輸入' },
+  '请用电脑扫码，此页面未开启手输。': {
+    en: 'Scan with your computer. Manual entry is unavailable on this page.',
+    'zh-TW': '請用電腦掃碼，此頁面未開啟手動輸入。',
+  },
   复制短码: { en: 'Copy code', 'zh-TW': '複製短碼' },
   改用私人版二维码: { en: 'Use private QR code', 'zh-TW': '改用私人版行動條碼' },
   改用公开版二维码: { en: 'Use public QR code', 'zh-TW': '改用公開版行動條碼' },
@@ -379,10 +385,6 @@ export const messages = {
   '请在电脑输入手机回执码。': {
     en: 'Enter this receipt code on the desktop.',
     'zh-TW': '請在電腦輸入手機回執碼。',
-  },
-  '请用电脑扫码或粘贴回执数据。': {
-    en: 'Scan with your computer or paste the encrypted reply there.',
-    'zh-TW': '請用電腦掃碼或貼上回執資料。',
   },
   '回执传输未确认，请在电脑重新配对。': {
     en: 'Transfer unconfirmed. Restart pairing on the desktop.',

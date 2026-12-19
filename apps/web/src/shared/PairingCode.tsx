@@ -21,6 +21,7 @@ export function ShowPairCode({
   phoneOrigin,
   onPublicChange,
   guidance,
+  receiptMode,
   expires,
 }: {
   desk: boolean;
@@ -31,6 +32,7 @@ export function ShowPairCode({
   phoneOrigin?: string;
   onPublicChange?: (value: boolean) => void;
   guidance?: string;
+  receiptMode?: 'PENDING' | 'MANUAL' | 'SCAN';
   expires?: number;
 }): ReactNode {
   const t = useI18n();
@@ -63,9 +65,11 @@ export function ShowPairCode({
     : digits && packet && expires
       ? invitationURL({ code: digits, packet, expires }, offline ? undefined : phoneOrigin)
       : undefined;
-  const label = desk ? t('电脑配对码') : t('手机回执码');
+  const manual = !desk && receiptMode === 'MANUAL';
+  const label = desk ? t('电脑配对码') : manual ? t('手机回执码') : t('扫码核对码');
   async function copy(value: string): Promise<void> {
     if (!copyAllowed()) return;
+    if (!desk && (!manual || value !== digits || !phoneDigits.test(value))) return;
     try {
       await navigator.clipboard.writeText(value);
       setCopied('ok');
@@ -75,8 +79,8 @@ export function ShowPairCode({
   }
   return (
     <section className="pair-code">
-      <span>{label}</span>
-      {digits && (
+      {receiptMode !== 'PENDING' && <span>{label}</span>}
+      {digits && receiptMode !== 'PENDING' && (
         <output dir="ltr" aria-label={label}>
           {formatCode(digits)}
         </output>
@@ -84,7 +88,12 @@ export function ShowPairCode({
       {error && <p role="alert">{t('无法生成短码，请重试。')}</p>}
       {guidance && <p role="status">{guidance}</p>}
       <div className="pair-actions">
-        {(desk || !qr) && (!packet || direct) && digits && (
+        {manual && digits && phoneDigits.test(digits) && (
+          <button type="button" onClick={() => void copy(digits)}>
+            {t('复制 12 位回执码')}
+          </button>
+        )}
+        {desk && (!packet || direct) && digits && (
           <button type="button" onClick={() => void copy(digits)}>
             {t('复制短码')}
           </button>
@@ -101,19 +110,13 @@ export function ShowPairCode({
             >
               {qr ? t('收起二维码') : t('显示二维码')}
             </button>
-            {packet && (desk || !qr) && (
+            {desk && packet && expires && digits && (
               <button
                 type="button"
                 className="plain"
-                onClick={() =>
-                  void copy(
-                    desk && expires && digits
-                      ? invitationURL({ code: digits, packet, expires })
-                      : packet,
-                  )
-                }
+                onClick={() => void copy(invitationURL({ code: digits, packet, expires }))}
               >
-                {desk ? t('复制配对数据') : t('复制回执数据')}
+                {t('复制配对数据')}
               </button>
             )}
           </>

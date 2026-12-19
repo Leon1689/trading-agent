@@ -1,5 +1,9 @@
 # trading agent architecture
 
+## v243 · Manual receipt codes
+
+The phone exposes manual entry after its encrypted handoff has been acknowledged. The phone copy action writes exactly the twelve digits displayed to the owner. A direct QR transfer stays available while a handoff is pending or unavailable. The relay and the desktop approval boundary are unchanged.
+
 ## v242 · Inbox access to iPhone alerts
 
 An active, visible unread notice now offers one stable action. Until the desktop confirms pairing it only navigates to the phone panel. The panel can focus the originating review button after enrollment. A lookup error exposes a read-only recovery path. The browser has no authority to infer a recipient or retain a previous send approval. This change adds no transport or account permission.
