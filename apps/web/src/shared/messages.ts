@@ -313,22 +313,22 @@ export const messages = {
   复制短码: { en: 'Copy code', 'zh-TW': '複製短碼' },
   改用私人版二维码: { en: 'Use private QR code', 'zh-TW': '改用私人版行動條碼' },
   改用公开版二维码: { en: 'Use public QR code', 'zh-TW': '改用公開版行動條碼' },
-  '用 iPhone 相机打开配对页，或在手机铃铛内扫码。': {
-    en: 'Use Camera to open pairing or scan from the bell in the app.',
-    'zh-TW': '用 iPhone 相機開啟配對頁，或在手機鈴鐺內掃碼。',
+  '用 iPhone 相机打开，或点手机铃铛 → 配对设置 → 扫码。': {
+    en: 'Use Camera, or tap the bell → Pairing → Scan QR code.',
+    'zh-TW': '用 iPhone 相機開啟，或點手機鈴鐺 → 配對設定 → 掃碼。',
   },
   复制配对邀请: { en: 'Copy invitation', 'zh-TW': '複製配對邀請' },
-  '从主屏幕打开 trading agent，点铃铛，粘贴到「电脑配对码」。': {
-    en: 'Open trading agent from the Home Screen, tap the bell, then paste in Desktop pairing code.',
-    'zh-TW': '從主畫面開啟 trading agent，點鈴鐺，貼到「電腦配對碼」。',
+  '主屏幕打开 trading agent，点铃铛 → 配对设置，粘贴到「电脑配对码」。': {
+    en: 'Open trading agent from the Home Screen. Tap the bell → Pairing and paste into Desktop pairing code.',
+    'zh-TW': '從主畫面開啟 trading agent，點鈴鐺 → 配對設定，貼到「電腦配對碼」。',
   },
-  '回到主屏幕的 trading agent，点铃铛，输入上面的数字。': {
-    en: 'Open trading agent from the Home Screen, tap the bell and enter the digits above.',
-    'zh-TW': '回到主畫面的 trading agent，點鈴鐺，輸入上方數字。',
+  '回到主屏幕的 trading agent，点铃铛 → 配对设置，输入上面的数字。': {
+    en: 'Open trading agent from the Home Screen. Tap the bell → Pairing and enter the digits above.',
+    'zh-TW': '回到主畫面的 trading agent，點鈴鐺 → 配對設定，輸入上方數字。',
   },
-  '也可在主屏幕应用的铃铛内直接扫码。': {
-    en: 'Or scan directly from the bell in the Home Screen app.',
-    'zh-TW': '也可在主畫面 App 的鈴鐺內直接掃碼。',
+  '也可在「配对设置」里扫码。': {
+    en: 'You can also scan from Pairing.',
+    'zh-TW': '也可在「配對設定」裡掃碼。',
   },
   电脑配对二维码: { en: 'Desktop pairing QR code', 'zh-TW': '電腦配對行動條碼' },
   手机回执二维码: { en: 'iPhone receipt QR code', 'zh-TW': '手機回執行動條碼' },
@@ -370,9 +370,9 @@ export const messages = {
     en: 'Enter the short code in the private app. For the public app, scan or copy.',
     'zh-TW': '私人手機可輸入短碼。公開版請掃碼或複製。',
   },
-  '在手机铃铛内扫码或粘贴，再核对数字。': {
-    en: 'Tap the bell on your phone, scan or paste, then check the digits.',
-    'zh-TW': '在手機鈴鐺內掃碼或貼上，再核對數字。',
+  '点手机铃铛 → 配对设置，扫码或粘贴，再核对数字。': {
+    en: 'Tap the bell → Pairing. Scan or paste and check the digits.',
+    'zh-TW': '點手機鈴鐺 → 配對設定，掃碼或貼上，再核對數字。',
   },
   '配对已过期，请重新生成。': {
     en: 'Pairing expired. Start again.',
@@ -565,6 +565,39 @@ export const messages = {
     'zh-TW': '如何將收到的權利金和買入長期選擇權的支出一起計入個人持股成本？',
   },
   手机提醒: { en: 'Phone alerts', 'zh-TW': '手機提醒' },
+  '读取中…': { en: 'Loading…', 'zh-TW': '讀取中…' },
+  历史通知: { en: 'Notification history', 'zh-TW': '歷史通知' },
+  配对设置: { en: 'Pairing', 'zh-TW': '配對設定' },
+  返回通知中心: { en: 'Back to notifications', 'zh-TW': '返回通知中心' },
+  '{count} 条未读通知': { en: 'Unread notifications: {count}', 'zh-TW': '{count} 則未讀通知' },
+  '有一条新提醒，请打开电脑上的收件箱查看。': {
+    en: 'New alert. Open your desktop inbox for details.',
+    'zh-TW': '有一則新提醒，請開啟電腦上的收件匣查看。',
+  },
+  今天: { en: 'Today', 'zh-TW': '今天' },
+  昨天: { en: 'Yesterday', 'zh-TW': '昨天' },
+  全部: { en: 'All', 'zh-TW': '全部' },
+  暂无通知: { en: 'No notifications yet', 'zh-TW': '尚無通知' },
+  暂无未读通知: { en: 'No unread notifications', 'zh-TW': '沒有未讀通知' },
+  全部已读: { en: 'Mark all read', 'zh-TW': '全部已讀' },
+  本机记录暂不可用: { en: 'History unavailable on this device', 'zh-TW': '本機紀錄暫時無法使用' },
+  重新读取: { en: 'Try again', 'zh-TW': '重新讀取' },
+  '一条提醒未能保存，请查看电脑收件箱。': {
+    en: 'An alert could not be saved. Check your desktop inbox.',
+    'zh-TW': '有一則提醒未能儲存，請查看電腦收件匣。',
+  },
+  '本机没有这条记录，请查看电脑收件箱。': {
+    en: 'This alert is not on this device. Check your desktop inbox.',
+    'zh-TW': '本機沒有這則紀錄，請查看電腦收件匣。',
+  },
+  '仅本机 · 最近 {count} 条': {
+    en: 'On this device · Last {count}',
+    'zh-TW': '僅本機 · 最近 {count} 則',
+  },
+  清空记录: { en: 'Clear history', 'zh-TW': '清空紀錄' },
+  '清空本机通知？': { en: 'Clear phone history?', 'zh-TW': '清空本機通知？' },
+  确认清空: { en: 'Clear', 'zh-TW': '確認清空' },
+  取消: { en: 'Cancel', 'zh-TW': '取消' },
   '仅接收通用提示。不会在手机上显示标的、账户、金额或订单。': {
     en: 'Receive generic alerts only. No symbols, accounts, amounts or orders appear on your phone.',
     'zh-TW': '只接收一般提示。手機上不顯示標的、帳戶、金額或訂單。',

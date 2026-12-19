@@ -155,7 +155,7 @@ export function PhoneAlerts({
                 <p className="fine-print">
                   {direct
                     ? t('私人手机可输入短码。公开版请扫码或复制。')
-                    : t('用 iPhone 相机打开配对页，或在手机铃铛内扫码。')}
+                    : t('用 iPhone 相机打开，或点手机铃铛 → 配对设置 → 扫码。')}
                 </p>
               </div>
               <div className="receipt-entry">

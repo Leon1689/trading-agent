@@ -8,7 +8,9 @@
 
 安装 Node.js 26，在项目目录运行 `npm ci --ignore-scripts`、`npm run hub -- --check` 和 `npm run hub`。无需密钥就能管理本地账本。选择研究、PAPER 只读或其他工作台，见[本机 Hub](docs/local-hub.md)。使用者各自保管账本和凭据。
 
-[公开手机版](https://leon1689.github.io/trading-agent/) 提供输入、朗读和提醒配对。点「示例对话」可查看固定的期权成本试算。点击输入框旁的麦克风，说完自动填字。连接自己电脑上的 DeepSeek、研究工具和持股成本，请另用[私人手机入口](docs/private-mobile.md)。手机不能确认交易。
+[公开手机版](https://leon1689.github.io/trading-agent/) 提供输入、朗读、提醒配对及本机通知历史。点「示例对话」可查看固定的期权成本试算。点击输入框旁的麦克风，说完自动填字。连接自己电脑上的 DeepSeek、研究工具和持股成本，请另用[私人手机入口](docs/private-mobile.md)。手机不能确认交易。
+
+**2026-12-19 · 设计 v244**。点右上角铃铛，在「通知中心」回看本机最近 50 条通用提醒，按未读筛选或标记已读。点「配对设置」可以扫码。新版开始记录，旧横幅和其他设备的记录不会导入。电脑收件箱保留详情和审批。见[手机操作与限制](docs/validation/iphone-pairing.md)。
 
 **2026-12-19 · 设计 v243**。手机扫码后，等「复制 12 位回执码」出现。可以直接在电脑输入屏幕上的 12 位，或点复制再粘贴。复制只包含数字。手输准备失败时可点「重试手输」或用电脑扫码。见[配对步骤](docs/validation/iphone-pairing.md)。
 
@@ -16,7 +18,7 @@
 
 **2026-12-19 · 设计 v241**。在 [iPhone 提醒配对](docs/validation/iphone-pairing.md)中，手机出码后直接在电脑输入 12 位或扫码。手输通过一次性加密回执服务，生成前可勾选「仅用扫码，不经加密中转」。电脑核对通过后，请本人勾选并绑定。发送提醒还要逐条确认。
 
-**2026-12-19 · 设计 v240**。电脑生成[提醒二维码](docs/validation/iphone-pairing.md)后，用 iPhone 相机扫码并点链接即可打开 trading agent 的配对页。已安装主屏幕应用时，点铃铛里的「扫码」可直接填好 12 位数字。通知权限和电脑端确认由本人完成。[私人 Hub](docs/local-hub.md) 可选用本机 Tailscale 身份，默认关闭。
+**2026-12-19 · 设计 v240**。电脑生成[提醒二维码](docs/validation/iphone-pairing.md)后，用 iPhone 相机扫码并点链接即可打开 trading agent 的配对页。已安装主屏幕应用时，点铃铛 → 配对设置 → 扫码可直接填好 12 位数字。通知权限和电脑端确认由本人完成。[私人 Hub](docs/local-hub.md) 可选用本机 Tailscale 身份，默认关闭。
 
 **2026-12-18 · 设计 v239**。[手机提醒配对](docs/validation/iphone-pairing.md)的电脑码和手机回执码各 12 位。私人版可直接输入，公开版扫码或复制配对数据。收件箱的「在 iPhone 上打开」可找回安装入口。
 

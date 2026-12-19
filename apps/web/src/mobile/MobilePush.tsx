@@ -55,10 +55,10 @@ function BrowserHandoff({ ticket }: { ticket: PairTicket }): ReactNode {
         {copied === 'failed'
           ? t('复制失败，请改用扫码或核对短码。')
           : ticket.packet
-            ? t('从主屏幕打开 trading agent，点铃铛，粘贴到「电脑配对码」。')
-            : t('回到主屏幕的 trading agent，点铃铛，输入上面的数字。')}
+            ? t('主屏幕打开 trading agent，点铃铛 → 配对设置，粘贴到「电脑配对码」。')
+            : t('回到主屏幕的 trading agent，点铃铛 → 配对设置，输入上面的数字。')}
       </p>
-      {ticket.packet && <p>{t('也可在主屏幕应用的铃铛内直接扫码。')}</p>}
+      {ticket.packet && <p>{t('也可在「配对设置」里扫码。')}</p>}
     </>
   );
 }

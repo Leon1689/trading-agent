@@ -4352,7 +4352,10 @@
         "apps/web/src/mobile/main.tsx",
         "apps/web/src/mobile/shell.tsx",
         "scripts/build-mobile.mjs",
-        "apps/web/src/features/inbox/usePhonePairing.ts"
+        "apps/web/src/features/inbox/usePhonePairing.ts",
+        "apps/web/src/mobile/alert-history.ts",
+        "apps/web/src/mobile/PhoneHistory.tsx",
+        "apps/web/src/mobile/history.css"
       ],
       "validationPaths": [
         "apps/web/test/desktop-delivery.test.js",
@@ -4381,9 +4384,12 @@
         "apps/api/test/private-mobile.test.js",
         "scripts/phone-test-tls.mjs",
         "apps/web/test/receipt-relay.test.js",
-        "docs/api-catalog.md"
+        "docs/api-catalog.md",
+        "apps/web/test/phone-history.test.js",
+        "scripts/phone-history.mjs",
+        "docs/ui/notifications.png"
       ],
-      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S075：预测价格提醒的严格身份/报价/单位/时区契约、重复检查与源时点拒绝、暂停/重启恢复、Hono/React流程已实现；881全量/22专项通过。F30还含普通价格/事件提醒的统一流程与时区语义，真实源未联调，保持进行中。 S080：通知内容隐藏/筛选、只读身份feed与显式桌面控制；927全量/31专项及合成浏览器通过；保留周期和真实OS/远端投递继续。 S081：通知保留分层、版本化预览/归档/恢复和审计同事务，SQL筛选后分页；935全量/37专项与105合成通知浏览器通过，实际OS/远端未验收。 S253 远端仅限本人确认的通用提示。未请求系统权限，未访问真实接收端。 S265 撤权或离页停止桌面通知，收件箱和搜索共用隐藏设置。真实系统显示及远端送达待验。 S277 本人完成未读筛选和标读并确认收到 Mac 横幅。远端实际投递仍待授权与验证。 S279 本人授权准备独立演示。模拟订阅与模拟投递覆盖配对和单次审核，尚未记录本人 iPhone 的真实到达。 S282 隔离浏览器配对、模拟受理一次及离页失效。真实 iPhone 到达待验。 S286 两端各显示 12 位数字。私人 HTTPS 手输、公开扫码及主动复制均经隔离测试。本人曾在旧版生成回执，新版真机配对、本人单次核对和设备送达待验。 S288 本人确认旧版回执数字与二维码可见，并要求无需复制。新版支持公开与私人两种连接下的手输或回扫。合成数据的 Chrome、WebKit、线上 HTTPS 中转和本机单次核验通过。本人真机绑定和单次通知签收待验。 S289 本人反馈旧版未读卡片缺少入口，新版已在 Mac Chrome 看到「核对 iPhone 提醒」与「未配对」。隔离演练覆盖读失败、回执未匹配、本人绑定、绑定回复丢失、刷新、回到原卡片和独立复核。真实绑定和设备签收单独验证。 S290 本人反馈手输未匹配，复制出现密文。手机交接成功后才给出可手输和复制的 12 位数字，保留扫码。旧格式邀请和慢交接有复现。Chrome 与 WebKit 在真实 HTTPS 服务使用合成数据验证手输、复制粘贴和旧格式邀请。真机绑定与单次通知送达另验。",
+      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S075：预测价格提醒的严格身份/报价/单位/时区契约、重复检查与源时点拒绝、暂停/重启恢复、Hono/React流程已实现；881全量/22专项通过。F30还含普通价格/事件提醒的统一流程与时区语义，真实源未联调，保持进行中。 S080：通知内容隐藏/筛选、只读身份feed与显式桌面控制；927全量/31专项及合成浏览器通过；保留周期和真实OS/远端投递继续。 S081：通知保留分层、版本化预览/归档/恢复和审计同事务，SQL筛选后分页；935全量/37专项与105合成通知浏览器通过，实际OS/远端未验收。 S253 远端仅限本人确认的通用提示。未请求系统权限，未访问真实接收端。 S265 撤权或离页停止桌面通知，收件箱和搜索共用隐藏设置。真实系统显示及远端送达待验。 S277 本人完成未读筛选和标读并确认收到 Mac 横幅。远端实际投递仍待授权与验证。 S279 本人授权准备独立演示。模拟订阅与模拟投递覆盖配对和单次审核，尚未记录本人 iPhone 的真实到达。 S282 隔离浏览器配对、模拟受理一次及离页失效。真实 iPhone 到达待验。 S286 两端各显示 12 位数字。私人 HTTPS 手输、公开扫码及主动复制均经隔离测试。本人曾在旧版生成回执，新版真机配对、本人单次核对和设备送达待验。 S288 本人确认旧版回执数字与二维码可见，并要求无需复制。新版支持公开与私人两种连接下的手输或回扫。合成数据的 Chrome、WebKit、线上 HTTPS 中转和本机单次核验通过。本人真机绑定和单次通知签收待验。 S289 本人反馈旧版未读卡片缺少入口，新版已在 Mac Chrome 看到「核对 iPhone 提醒」与「未配对」。隔离演练覆盖读失败、回执未匹配、本人绑定、绑定回复丢失、刷新、回到原卡片和独立复核。真实绑定和设备签收单独验证。 S290 本人反馈手输未匹配，复制出现密文。手机交接成功后才给出可手输和复制的 12 位数字，保留扫码。旧格式邀请和慢交接有复现。Chrome 与 WebKit 在真实 HTTPS 服务使用合成数据验证手输、复制粘贴和旧格式邀请。真机绑定与单次通知送达另验。 S291 上版本人手输 12 位绑定，Mac 显示服务已受理，本人看到单条 iPhone 横幅，点按没有打开，系统记录未找到。本人要求手机应用内回看。新版以本机时间和读状态展示最近 50 条通用提醒。Chrome 与 WebKit 用隔离推送和系统点击替身验证记录、筛选、本机标读、离线重开、并发清空、窗口复用和新开。新版 iPhone 点按和留存仍待本人实测。",
       "trace": {
         "sourceEvidence": [
           "T",
@@ -4621,9 +4627,21 @@
           {
             "path": "packages/trading/test/iphone-alerts.test.js",
             "test": "receipt completion cannot survive revocation, expiry or a new desktop invitation"
+          },
+          {
+            "path": "apps/web/test/phone-history.test.js",
+            "test": "phone history accepts only its three local fields, never a message, a URL, an invalid time or a server ID"
+          },
+          {
+            "path": "apps/web/test/phone-history.test.js",
+            "test": "phone history caps the most recent 50, orders concurrent arrivals, and keeps same-time alerts separate"
+          },
+          {
+            "path": "apps/web/test/phone-history.test.js",
+            "test": "read all and clear are bound to the visible snapshot and never consume a new push"
           }
         ],
-        "personalScope": "手机同时显示 12 位和二维码，电脑可照抄或扫码，不需要复制。公开版经单次加密中转，可跳过中转仅扫码。本人绑定、逐条发送分开审核。 未隐藏的未读通知显示核对入口和配对状态，点击可定位到手机提醒，配对后可回到原通知。 交接完成后可手输或主动复制纯数字，失败可重试。"
+        "personalScope": "手机同时显示 12 位和二维码，电脑可照抄或扫码，不需要复制。公开版经单次加密中转，可跳过中转仅扫码。本人绑定、逐条发送分开审核。 未隐藏的未读通知显示核对入口和配对状态，点击可定位到手机提醒，配对后可回到原通知。 交接完成后可手输或主动复制纯数字，失败可重试。 手机通知中心保存最近 50 条本机通用提醒，支持点击定位、重开和本机标读，配对入口独立。"
       }
     },
     {

@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
 import type { Language } from '../../../../packages/contracts/src/language.ts';
 import { useI18n } from '../shared/i18n.tsx';
 import { MobilePush } from './MobilePush.tsx';
+import { PhoneHistory, takeAlertLink, useAlertHistory } from './PhoneHistory.tsx';
 import { readInvitation, takeInvitation, type PairEntry } from '../shared/phone-link.ts';
 
 type Shell = { standalone: boolean; registration: ServiceWorkerRegistration | null };
@@ -103,15 +104,36 @@ export function PhoneBar({
   relay,
 }: Bar): ReactNode {
   const t = useI18n();
-  const [panel, setPanel] = useState<'alerts' | 'menu' | null>(null);
+  const [panel, setPanel] = useState<'alerts' | 'history' | 'menu' | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [entry, setEntry] = useState<PairEntry | null>(null);
+  const [opened, setOpened] = useState({ id: '', revision: 0 });
+  const openHistory = useCallback(
+    (id: string): void => {
+      setOpened((prev) => ({ id, revision: prev.revision + 1 }));
+      setEntry(null);
+      setPanel('history');
+      onOverlay?.(true);
+      if (dialog.current && !dialog.current.open) dialog.current.showModal();
+    },
+    [onOverlay],
+  );
+  const alerts = useAlertHistory(openHistory);
+  const unread = alerts.failed ? 0 : (alerts.rows?.filter((row) => !row.read).length ?? 0);
+  useEffect(() => {
+    if (panel === 'history') alerts.update();
+  }, [panel, opened, alerts.update]);
   useEffect(() => {
     let revision = 0;
     async function receive(): Promise<void> {
       const current = ++revision;
       let ticket: PairEntry = 'invalid';
       try {
+        const alert = takeAlertLink();
+        if (alert !== null) {
+          openHistory(alert);
+          return;
+        }
         const raw = takeInvitation(!!exchange);
         if (raw === null || dialog.current?.open) return;
         ticket = await readInvitation(raw, exchange ? location.origin : undefined);
@@ -137,11 +159,11 @@ export function PhoneBar({
       window.removeEventListener('hashchange', receive);
       window.removeEventListener('pagehide', hide);
     };
-  }, [exchange, onOverlay]);
+  }, [exchange, onOverlay, openHistory]);
   function show(kind: 'alerts' | 'menu'): void {
     setPanel(kind);
     onOverlay?.(true);
-    dialog.current?.showModal();
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }
   return (
     <>
@@ -156,17 +178,19 @@ export function PhoneBar({
         </button>
         <strong>trading agent</strong>
         <button
-          className="symbol"
+          className="symbol history-bell"
           type="button"
           aria-label={t('手机提醒')}
-          onClick={() => show('alerts')}
+          aria-description={unread ? t('{count} 条未读通知', { count: unread }) : undefined}
+          onClick={() => openHistory('')}
         >
           <SymbolIcon name="bell" />
+          {unread > 0 && <span aria-hidden="true">{unread}</span>}
         </button>
       </header>
       <dialog
         ref={dialog}
-        className="phone-sheet"
+        className={panel === 'history' ? 'phone-sheet history-sheet' : 'phone-sheet'}
         aria-labelledby="sheet-title"
         onClose={() => {
           setEntry(null);
@@ -175,7 +199,28 @@ export function PhoneBar({
         }}
       >
         <div className="sheet-title">
-          <h2 id="sheet-title">{panel === 'alerts' ? t('手机提醒') : t('更多选项')}</h2>
+          {panel === 'alerts' && (
+            <button
+              type="button"
+              className="symbol"
+              aria-label={t('返回通知中心')}
+              onClick={() => openHistory('')}
+            >
+              <SymbolIcon name="return" />
+            </button>
+          )}
+          <h2 id="sheet-title">
+            {panel === 'history'
+              ? t('通知中心')
+              : panel === 'alerts'
+                ? t('手机提醒')
+                : t('更多选项')}
+          </h2>
+          {panel === 'history' && (
+            <button type="button" className="history-action" onClick={() => show('alerts')}>
+              {t('配对设置')}
+            </button>
+          )}
           <button
             type="button"
             className="symbol"
@@ -185,6 +230,9 @@ export function PhoneBar({
             <SymbolIcon name="close" />
           </button>
         </div>
+        {panel === 'history' && (
+          <PhoneHistory key={opened.revision} state={alerts} highlight={opened.id} />
+        )}
         {panel === 'alerts' && (
           <MobilePush {...shell} exchange={exchange} relay={relay} entry={entry} />
         )}

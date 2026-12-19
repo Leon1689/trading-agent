@@ -841,12 +841,12 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 收件箱 › 通知投递与隐私、手机提醒、未读筛选和逐条发送确认
 
-手机同时显示 12 位和二维码，电脑可照抄或扫码，不需要复制。公开版经单次加密中转，可跳过中转仅扫码。本人绑定、逐条发送分开审核。 未隐藏的未读通知显示核对入口和配对状态，点击可定位到手机提醒，配对后可回到原通知。 交接完成后可手输或主动复制纯数字，失败可重试。
+手机同时显示 12 位和二维码，电脑可照抄或扫码，不需要复制。公开版经单次加密中转，可跳过中转仅扫码。本人绑定、逐条发送分开审核。 未隐藏的未读通知显示核对入口和配对状态，点击可定位到手机提醒，配对后可回到原通知。 交接完成后可手输或主动复制纯数字，失败可重试。 手机通知中心保存最近 50 条本机通用提醒，支持点击定位、重开和本机标读，配对入口独立。
 
 - 界面组件　[`NotificationCenter`](../apps/web/src/features/inbox/NotificationCenter.tsx)、[`NotificationRetention`](../apps/web/src/features/inbox/NotificationRetention.tsx)、[`NotificationDelivery`](../apps/web/src/features/inbox/NotificationDelivery.tsx)、[`RemoteNotification`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`RemotePushStatus`](../apps/web/src/features/inbox/RemoteNotification.tsx)、[`PhoneAlerts`](../apps/web/src/features/inbox/PhoneAlerts.tsx)、[`ShowPairCode`](../apps/web/src/shared/PairingCode.tsx)、[`EnterPairCode`](../apps/web/src/shared/PairingCode.tsx)、[`ScanCode`](../apps/web/src/shared/PhoneQr.tsx)、[`DesktopReceipt`](../apps/web/src/features/inbox/DesktopReceipt.tsx)、[`usePhonePairing`](../apps/web/src/features/inbox/usePhonePairing.ts)
 - 应用服务　[`list`](../packages/application/src/notification-retention.ts)、[`markRead`](../packages/application/src/personal-workspace.ts)、[`preview`](../packages/application/src/notification-push.ts)、[`deliver`](../packages/application/src/notification-push.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`GET /api/inbox/notices`、`POST /api/inbox/:id/read`、`GET /api/inbox/retention`、`PATCH /api/inbox/retention`、`POST /api/inbox/retention/archive`、`POST /api/inbox/notices/:id/restore`、`GET /api/inbox/push`、`POST /api/human/notification-push/preview`、`POST /api/human/notification-push/send`、`GET /api/inbox/notifications`、`GET /api/human/iphone-alerts`、`POST /api/human/iphone-alerts/invite`、`POST /api/human/iphone-alerts/enroll`、`POST /api/human/iphone-alerts/disconnect`、`POST /api/human/iphone-alerts/preview`、`POST /api/human/iphone-alerts/send`、`POST /api/human/iphone-alerts/verify`
-- 原验收条件　通知有未读、标读、过滤、保留周期与隐私控制；本地/桌面/远端投递能力及失败状态明确。电脑提醒配对码和手机回执码分别不超过 15 个字符，完整加密数据由程序传递。手机用系统相机扫码后，点链接直达 trading agent 的提醒配对页，应用内扫码自动填入短码。通知授权、本人绑定与每次发送分别确认。同一张手机回执同时提供 12 位数字和二维码。电脑可直接照抄数字自动核对或扫码，均无需复制或剪贴板。公开手输只经短时加密回执服务，保留不经中转的扫码选择。未隐藏的活动未读通知保留「核对 iPhone 提醒」入口并显示当前配对状态。未绑定时定位配对栏，绑定后可返回原通知。状态读取失败时只允许重新检查，恢复绑定不恢复发送确认。手机收到有效交接确认后才展示可手输的回执码，点「复制 12 位回执码」只复制与屏幕相同的 12 位纯数字。电脑分别支持逐位键入、粘贴数字和扫码，无需复制完整密文。
+- 原验收条件　通知有未读、标读、过滤、保留周期与隐私控制；本地/桌面/远端投递能力及失败状态明确。电脑提醒配对码和手机回执码分别不超过 15 个字符，完整加密数据由程序传递。手机用系统相机扫码后，点链接直达 trading agent 的提醒配对页，应用内扫码自动填入短码。通知授权、本人绑定与每次发送分别确认。同一张手机回执同时提供 12 位数字和二维码。电脑可直接照抄数字自动核对或扫码，均无需复制或剪贴板。公开手输只经短时加密回执服务，保留不经中转的扫码选择。未隐藏的活动未读通知保留「核对 iPhone 提醒」入口并显示当前配对状态。未绑定时定位配对栏，绑定后可返回原通知。状态读取失败时只允许重新检查，恢复绑定不恢复发送确认。手机收到有效交接确认后才展示可手输的回执码，点「复制 12 位回执码」只复制与屏幕相同的 12 位纯数字。电脑分别支持逐位键入、粘贴数字和扫码，无需复制完整密文。手机右上角铃铛默认显示本机收到的历史通知，支持重开回看、按未读筛选和本机标读，配对另设入口。点系统通知可到手机通知中心。仅展示固定通用提示和时间，保留电脑未读状态和逐条人工确认。
 - 关联行为测试
   - [eligibility uses exact last-change cutoff, preserves unread/future/archived notices and ignores untrusted creation dates](../packages/trading/test/notification-retention.test.js)
   - [desktop feed exposes only notification identity/read state and never orders or private text](../apps/api/test/composition.test.js)
@@ -885,6 +885,9 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [untrusted or unavailable delivery cannot unlock a receipt, while the original QR remains valid](../packages/trading/test/iphone-alerts.test.js)
   - [three missed lookups close the original lease without granting any new authority](../packages/trading/test/iphone-alerts.test.js)
   - [receipt completion cannot survive revocation, expiry or a new desktop invitation](../packages/trading/test/iphone-alerts.test.js)
+  - [phone history accepts only its three local fields, never a message, a URL, an invalid time or a server ID](../apps/web/test/phone-history.test.js)
+  - [phone history caps the most recent 50, orders concurrent arrivals, and keeps same-time alerts separate](../apps/web/test/phone-history.test.js)
+  - [read all and clear are bound to the visible snapshot and never consume a new push](../apps/web/test/phone-history.test.js)
 
 ## F32
 

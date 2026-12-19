@@ -1,5 +1,9 @@
 # trading agent architecture
 
+## v244 · On-device notification history
+
+The public and private companions each have a local [notification center](validation/iphone-pairing.md). A push starts the normal fixed system alert and a separate, bounded IndexedDB transaction. The worker ignores payloads and generates a local key. Only that key, the device timestamp and a local read flag are stored. A worker message or a return to the foreground refreshes the view. A notification opens the matching local entry. The home screen bell opens history, with separate access to pairing. No notification content is fetched from the desktop. No read state, approvals, history, or analytics leave the phone.
+
 ## v243 · Manual receipt codes
 
 The phone exposes manual entry after its encrypted handoff has been acknowledged. The phone copy action writes exactly the twelve digits displayed to the owner. A direct QR transfer stays available while a handoff is pending or unavailable. The relay and the desktop approval boundary are unchanged.

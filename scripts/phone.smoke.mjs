@@ -1,3 +1,4 @@
+import { phoneHistoryTests } from './phone-history.mjs';
 import { shortCode } from '../apps/web/src/shared/phone-code.ts';
 import test from 'node:test';
 import { startAlertDemo } from './phone-alert-demo.mjs';
@@ -69,6 +70,7 @@ async function startPublic(t, asset = (_name, body) => body) {
   const target = 'http://127.0.0.1:' + server.address().port + '/trading-agent/';
   return { target, seen, files };
 }
+phoneHistoryTests({ browser, fresh, startPublic, capture, width });
 async function simulatedVoice(page) {
   await page.addInitScript(() => {
     let rec;
@@ -259,6 +261,7 @@ test(
     await button(page, '关闭').click();
     assert.equal(await input.inputValue(), '');
     await button(page, '手机提醒').click();
+    await button(page, '配对设置').click();
     await page
       .getByRole('dialog')
       .getByText(/iOS 16.4/)
@@ -791,6 +794,7 @@ test(
     await button(page, '生成提醒配对码').click();
     const code = await copyPair(page, '电脑配对码', '复制配对数据');
     await button(phone, '手机提醒').click();
+    await button(phone, '配对设置').click();
     const input = phone.getByLabel('电脑配对码', { exact: true });
     const subscribe = button(phone, '允许通知并生成回执');
     await input.fill('not-an-invite');
@@ -1033,7 +1037,10 @@ test(
       });
       Object.defineProperty(navigator, 'serviceWorker', {
         configurable: true,
-        value: { register: async () => fake, ready: Promise.resolve(fake) },
+        value: Object.assign(new EventTarget(), {
+          register: async () => fake,
+          ready: Promise.resolve(fake),
+        }),
       });
     });
     for (const page of [desk, phone])
@@ -1087,6 +1094,13 @@ test(
     assert.equal(await desk.evaluate(() => window.codeFixture), digits.replaceAll(' ', ''));
     assert.match(digits, /^[0-4]\d{3} \d{4} \d{4}$/);
     await button(phone, '手机提醒').click();
+    await phone.getByRole('dialog', { name: '通知中心' }).waitFor();
+    await phone.getByText('暂无通知', { exact: true }).waitFor();
+    assert.equal(
+      posts.some((p) => p.startsWith('/phone/alerts/')),
+      false,
+    );
+    await button(phone, '配对设置').click();
     const input = phone.getByRole('textbox', { name: '电脑配对码' });
     const check = button(phone, '核对电脑码');
     await input.fill('9847 6352 8912');
@@ -1280,6 +1294,7 @@ test(
     assert.equal(await desk.getByRole('img', { name: '电脑配对二维码' }).count(), 0);
     await button(desk, '显示二维码').click();
     await button(phone, '手机提醒').click();
+    await button(phone, '配对设置').click();
     await button(phone, '扫码').waitFor();
     assert.equal(await phone.evaluate(() => window.testScanner.starts), 0);
     await phone.evaluate(() => {
@@ -1561,6 +1576,7 @@ test(
     await capture(phone, 'pair-standalone');
     await button(phone, '关闭').click();
     await button(phone, '手机提醒').click();
+    await button(phone, '配对设置').click();
     assert.equal(await field.inputValue(), '');
     await field.evaluate((e, text) => {
       const data = new DataTransfer();
@@ -1739,7 +1755,10 @@ for (const mode of ['typed', 'copy', 'legacy', 'retry', 'offline', 'unavailable'
         });
         Object.defineProperty(navigator, 'serviceWorker', {
           configurable: true,
-          value: { register: async () => fake, ready: Promise.resolve(fake) },
+          value: Object.assign(new EventTarget(), {
+            register: async () => fake,
+            ready: Promise.resolve(fake),
+          }),
         });
       });
       t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -1833,6 +1852,7 @@ for (const mode of ['typed', 'copy', 'legacy', 'retry', 'offline', 'unavailable'
       });
       if (fromBell) {
         await button(phone, '手机提醒').click();
+        await button(phone, '配对设置').click();
         if (mode === 'legacy') {
           const invitation = address.split('#')[1].split('.').slice(2).join('.');
           await pastePair(phone, '电脑配对码', invitation);

@@ -29,6 +29,8 @@ async function generate(privateSite) {
       'mobile/shell.tsx',
       'mobile/Composer.tsx',
       'mobile/MobilePush.tsx',
+      'mobile/PhoneHistory.tsx',
+      'mobile/alert-history.ts',
       'shared/PairingCode.tsx',
       'shared/PhoneQr.tsx',
       'features/voice/VoiceInput.tsx',

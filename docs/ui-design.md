@@ -10,6 +10,14 @@
 
 图为本版应用的浏览器截屏。语音、财报和金额均用测试数据。[体验公开页](https://leon1689.github.io/trading-agent/) · [私人入口](private-mobile.md) · [验收方法](validation/mobile-design.md)
 
+## 手机通知中心
+
+2026-12-19 · v244 · S291。铃铛在有未读时显示数字，轻点打开[通知中心](ui/notifications.png)。这张截图来自隔离的合成数据。
+
+- 面板顶端保留标题、「配对设置」及关闭。下方的「全部 / 未读」与「全部已读」不会随列表滚动。小屏横向显示时可滚动整张面板。
+- 今天、昨天和较早日期分组，时间使用手机本地时区。未读以浅蓝底、实心点与「标记已读」区分，已读以灰底、空心点和「已读」区分。点开横幅后，对应记录有深蓝描边。
+- 底栏显示本机保留上限与清空入口。清空需再次确认。无记录、暂无未读、本机存储不可用分别呈现。没有样本通知或自动推送。
+
 ## 参考与取舍
 
 通过 [Bobby 下载页](https://bobby.ai/download) 确认独立应用。使用 [extract-taste](https://github.com/ibelick/skills/tree/main/skills/extract-taste) 取样 [iOS 商店](https://apps.apple.com/us/app/bobby-ai-trade-invest-agent/id6759138386) 香港区第三张图，结合第四张语音图、[Android 商店](https://play.google.com/store/apps/details?id=team.flowai.bobby&hl=zh_HK) 和 [RockFlow 指南](https://help.rockflow.ai/zh-Hans/docs/innvative-products/rockflow-bobby/) 交叉核对。指南呈现的是集成入口。独立应用商店图有宣传排版，无法由此确认真机动效、精确字体、权限流程和工具生命周期。

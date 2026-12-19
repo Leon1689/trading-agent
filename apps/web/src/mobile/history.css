@@ -1,0 +1,221 @@
+.history-bell {
+  position: relative;
+}
+.history-bell span {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  min-width: 20px;
+  padding: 0 4px;
+  background: var(--taste-action);
+  color: white;
+  font-weight: 650;
+  border: 2px solid white;
+  border-radius: 20px;
+}
+dialog.history-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(76dvh, 42rem);
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.history-sheet .sheet-title {
+  margin-bottom: 6px;
+}
+.history-sheet h2 {
+  font-size: 21px;
+  margin-right: auto;
+}
+button.history-action {
+  font-size: 14px;
+  color: var(--taste-accent);
+  background: transparent;
+  border: 0;
+  padding: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+button.history-action:active {
+  background: var(--taste-wash);
+}
+.history-filter,
+.history-footer,
+.history-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.history-filter {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--taste-line);
+}
+.history-filter [role='group'] {
+  display: flex;
+  align-items: center;
+  border-radius: 15px;
+  background: var(--surface-raised);
+  padding: 3px;
+}
+.history-filter [aria-pressed] {
+  color: var(--taste-ink-soft);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 550;
+  min-width: 64px;
+  padding: 5px 12px;
+  border-radius: 12px;
+}
+.history-filter [aria-pressed='true'] {
+  background: var(--taste-paper);
+  box-shadow: 0 1px 4px #12386b19;
+  color: var(--taste-action);
+  font-weight: 650;
+}
+.history-filter button span {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--taste-accent);
+}
+.history-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  gap: 14px;
+  color: var(--taste-ink-soft);
+}
+.history-empty strong {
+  font-weight: 550;
+}
+.history-empty svg {
+  width: 60px;
+  height: 60px;
+  padding: 14px;
+  border-radius: 20px;
+  color: var(--taste-accent);
+  background: var(--taste-wash);
+}
+.history-list {
+  flex: 1;
+  margin: 0 -6px;
+  padding: 0 6px 12px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+.history-list h3 {
+  margin: 18px 0 10px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--taste-ink-soft);
+}
+.history-row {
+  padding: 1px 14px 14px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  margin-bottom: 8px;
+  color: var(--taste-ink);
+  background: var(--taste-wash);
+}
+.history-row[aria-current='true'] {
+  border-color: var(--taste-accent);
+}
+.history-line {
+  min-height: 44px;
+  color: var(--taste-accent);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 550;
+}
+.history-line time {
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.history-line time::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.history-row .history-action {
+  margin-right: -5px;
+  font-size: 13px;
+}
+.history-row p {
+  color: inherit;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.history-row.seen {
+  color: var(--taste-ink-soft);
+  background: var(--surface-subtle);
+}
+.history-row.seen .history-line {
+  color: inherit;
+  font-weight: 450;
+}
+.history-row.seen time::before {
+  background: transparent;
+  border: 1px solid currentColor;
+}
+.history-footer {
+  font-size: 12px;
+  color: var(--taste-ink-soft);
+  padding-top: 6px;
+  border-top: 1px solid var(--taste-line);
+  min-height: 50px;
+}
+.history-footer span {
+  margin-right: auto;
+}
+.history-footer button {
+  font-size: 13px;
+}
+.history-footer .danger {
+  color: var(--negative);
+}
+@media (max-width: 370px) {
+  dialog.history-sheet[open] {
+    padding-inline: 14px;
+  }
+  .history-sheet h2 {
+    font-size: 18px;
+  }
+  .history-sheet .sheet-title {
+    gap: 3px;
+  }
+  .history-filter [aria-pressed] {
+    min-width: 48px;
+    padding-inline: 7px;
+  }
+  .history-filter .history-action {
+    font-size: 13px;
+  }
+}
+@media (max-height: 460px) {
+  dialog.history-sheet[open] {
+    height: 93dvh;
+    max-height: 93dvh;
+    overflow-y: auto;
+  }
+  .history-empty,
+  .history-list {
+    flex: none;
+    overflow: visible;
+  }
+}

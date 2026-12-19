@@ -8,7 +8,9 @@ A personal trading assistant designed and maintained by Leon1689. React/Vite con
 
 With Node.js 26, run `npm ci --ignore-scripts`, `npm run hub -- --check`, then `npm run hub` from the project root. Your local journal works without API credentials. Each user configures their own model and IBKR Paper connection. See [local deployment](docs/local-hub.md).
 
-The [public phone app](https://leon1689.github.io/trading-agent/) provides one-tap dictation into the question field, read-aloud and optional notification pairing. Chat, tools and position costs require your own [private desktop connection](docs/private-mobile.md). The phone cannot approve trades.
+The [public phone app](https://leon1689.github.io/trading-agent/) provides one-tap dictation into the question field, read-aloud, optional notification pairing and local notification history. Chat, tools and position costs require your own [private desktop connection](docs/private-mobile.md). The phone cannot approve trades.
+
+**2026-12-19 · v244**. Tap the bell to see the last 50 generic alerts received by this installation. Filter unread items or mark them read locally. Pairing is under **Bell → Pairing**. History starts with this release. The desktop inbox keeps the original details, read state and approvals. See the [phone guide](docs/validation/iphone-pairing.md).
 
 **2026-12-19 · v243**. Once **Copy 12-digit code** appears on the phone, type the digits on your desktop or copy and paste them. Only the digits are copied. You can also scan the QR code on the phone. If the handoff fails, select **Retry manual entry**. See the [pairing guide](docs/validation/iphone-pairing.md).
 
@@ -16,7 +18,7 @@ The [public phone app](https://leon1689.github.io/trading-agent/) provides one-t
 
 **2026-12-19 · v241**. Type the 12 digits shown on your iPhone or scan its QR code. Neither path needs a clipboard. For the public app, manual entry uses a [short-lived encrypted receipt service](docs/validation/iphone-pairing.md). Choose QR only before generating a receipt to bypass it. Pairing and each notification still require separate confirmations.
 
-**2026-12-19 · v240**. Scan the [desktop invitation](docs/validation/iphone-pairing.md) with Camera and tap the link to open the pairing screen. Scanning from the bell in the Home Screen app fills the 12 digits directly. Notification permission and desktop approval remain separate. The [local Hub](docs/local-hub.md) can optionally use the current Tailscale identity.
+**2026-12-19 · v240**. Scan the [desktop invitation](docs/validation/iphone-pairing.md) with Camera and tap the link to open the pairing screen. Scanning from the bell → Pairing in the Home Screen app fills the 12 digits directly. Notification permission and desktop approval remain separate. The [local Hub](docs/local-hub.md) can optionally use the current Tailscale identity.
 
 **2026-12-18 · v239** adds [two 12-digit pairing codes](docs/validation/iphone-pairing.md). Enter the codes on the private connection, or use the public app to scan or copy encrypted data. Each alert still requires its own desktop review.
 

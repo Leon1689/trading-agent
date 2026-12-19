@@ -1,5 +1,11 @@
 # trading agent technical design
 
+## v244 · Phone notification history and navigation
+
+The worker and foreground share a scoped IndexedDB object store, independent of the release-specific cache of six static assets. The newest 50 receipt times are retained with locally generated UUIDs and read flags. Transactions apply reads and clears to the selected IDs in the current committed snapshot. A concurrent receipt survives. Blocked or failed storage does not prevent the visible alert. A storage error in the view is distinct from an empty list.
+
+The notification carries a same-scope navigation fragment derived exclusively from the local UUID. Supporting browsers can follow [the notification navigation URL](https://developer.mozilla.org/en-US/docs/Web/API/Notification/navigate). The click handler for other browsers focuses an existing app window and posts a typed navigation message, or opens the same local route if focus fails. The page accepts messages from its controlling worker only, consumes the fragment once, and highlights the matching row. A stale target cannot restore deleted data or change desktop status. Pairing links still lead directly to the enrollment sheet.
+
 ## v243 · Short-code readiness
 
 The receipt view distinguishes pending, confirmed, QR-only and retryable transfers. Only a confirmed transfer offers a copy button, which accepts exactly the displayed digits. A valid bare public invitation uses the phone’s existing five-minute bound. Timestamped invitations keep their shorter limit. The desktop enforces its original session and deadline. Manual retry reuses the same subscription, checks the sender, generates a fresh envelope and preserves the original deadline. No transfer confirmation can substitute for the desktop operator’s approval.

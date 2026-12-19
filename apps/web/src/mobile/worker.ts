@@ -1,3 +1,10 @@
+import { alertBody, alertChange, alertOpen, isAlertId, phoneHistory } from './alert-history.ts';
+
+interface PhoneWindow {
+  url: string;
+  focus(): Promise<PhoneWindow>;
+  postMessage(message: unknown): void;
+}
 interface Lifetime {
   waitUntil(p: Promise<unknown>): void;
 }
@@ -5,7 +12,11 @@ declare const self: {
   location: Location;
   registration: ServiceWorkerRegistration;
   skipWaiting(): Promise<void>;
-  clients: { claim(): Promise<void>; openWindow(url: string): Promise<unknown> };
+  clients: {
+    claim(): Promise<void>;
+    matchAll(options: { type: 'window' }): Promise<PhoneWindow[]>;
+    openWindow(url: string): Promise<PhoneWindow | null>;
+  };
   addEventListener(
     type: 'install' | 'activate' | 'push',
     callback: (event: Lifetime) => void,
@@ -90,17 +101,64 @@ self.addEventListener('fetch', (event) => {
     })(),
   );
 });
-// Ignore all payload text, links and identifiers. A receipt never marks a notice as read.
+function historyAddress(id: unknown): string {
+  return new URL(isAlertId(id) ? '#alerts/' + id : '#alerts', base).href;
+}
+async function phoneWindows(): Promise<PhoneWindow[]> {
+  const windows = await self.clients.matchAll({ type: 'window' });
+  return windows.filter((client) => {
+    const address = new URL(client.url);
+    return (
+      address.origin === base.origin &&
+      (address.pathname === base.pathname || address.pathname === base.pathname + 'index.html')
+    );
+  });
+}
+async function recordPush(id: string, at: number): Promise<void> {
+  let stored = true;
+  try {
+    await phoneHistory({ type: 'received', item: { id, at, read: false } });
+  } catch {
+    stored = false;
+  }
+  // Sending only an invalidation keeps each page responsible for its local view.
+  for (const client of await phoneWindows()) {
+    client.postMessage({ type: alertChange, stored });
+  }
+}
+
+// Ignore the whole remote payload. The push and local history contain no account,
+// desktop notice ID, title, link, order, pairing material or research data.
 self.addEventListener('push', (event) => {
-  event.waitUntil(
-    self.registration.showNotification('trading agent', {
-      body: '有一条新提醒，请打开电脑上的收件箱查看。',
-      icon: new URL('icon-192.png', base).href,
-    }),
-  );
+  const id = crypto.randomUUID();
+  const options = {
+    body: alertBody,
+    icon: new URL('icon-192.png', base).href,
+    data: { id },
+    // Supporting user agents can navigate even without a notificationclick callback.
+    navigate: historyAddress(id),
+  };
+  event.waitUntil(self.registration.showNotification('trading agent', options));
+  event.waitUntil(recordPush(id, Date.now()).catch(() => undefined));
 });
+async function openHistory(notification: Notification): Promise<void> {
+  const data: unknown = notification.data;
+  const id =
+    data && typeof data === 'object' && 'id' in data && isAlertId(data.id) ? data.id : null;
+  try {
+    const [current] = await phoneWindows();
+    if (current) {
+      const focused = await current.focus();
+      focused.postMessage({ type: alertOpen, id });
+      notification.close();
+      return;
+    }
+  } catch {
+    /* The existing window may have been evicted. */
+  }
+  const opened = await self.clients.openWindow(historyAddress(id));
+  if (opened) notification.close();
+}
 self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  event.waitUntil(self.clients.openWindow(base.href));
+  event.waitUntil(openHistory(event.notification));
 });
-export {};
