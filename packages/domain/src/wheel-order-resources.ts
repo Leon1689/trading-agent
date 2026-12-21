@@ -1,3 +1,4 @@
+import { receiptEvidenceMatches } from './order-receipt-quantities.ts';
 import { orderState } from './order-state.ts';
 import type { OrderRecord } from './order-state.ts';
 import { orderResourceState, OrderResourceError } from './order-resources.ts';
@@ -43,6 +44,7 @@ function object(value: unknown): value is Record<string, unknown> {
 function quantitiesConsistent(row: OrderRecord): boolean {
   const receipt = row.receipt;
   if (!receipt) return true;
+  if (!receiptEvidenceMatches(row)) return false;
   try {
     const total = decimal(row.fields.quantity);
     const filled = receipt.filledQuantity == null ? null : decimal(receipt.filledQuantity);

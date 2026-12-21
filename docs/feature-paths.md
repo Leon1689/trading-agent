@@ -370,12 +370,12 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **现金、持仓、订单和成交查询**　H/E/D
 
-持仓简报 › 选择账户与快照 › 账户资金与成交
+持仓简报 › 选择账户与快照 › 现金、持仓、委托、成交及来源 / 收件箱 › 原单复查
 
 分别呈现账户资料与本机仿真。券商订单和成交完整性取决于只读授权及真实回执，待验。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。 S274 单笔查询保留未激活原单的实报数量。详情不符、不可用或未启用时不推测原因。成交与结算仍需外部证据。 S275 重连后独立核对唯一模拟账户、原单和可见成交。空列表保留未知，单笔复查缺失不构成委托终态。
 
 - 界面组件　[`PositionsFeature`](../apps/web/src/features/positions/PositionsFeature.tsx)、[`PortfolioBrief`](../apps/web/src/features/positions/PortfolioBrief.tsx)、[`LocalPaperWorkspace`](../apps/web/src/features/positions/LocalPaperWorkspace.tsx)、[`AccountActivityPanel`](../apps/web/src/features/positions/AccountActivity.tsx)、[`AccountActivityView`](../apps/web/src/features/positions/AccountActivity.tsx)、[`ActivityCheck`](../apps/web/src/features/inbox/ActivityCheck.tsx)
-- 应用服务　[`capture`](../packages/application/src/accounts.ts)、[`preparePortfolioBrief`](../packages/application/src/tasks/portfolio-brief.ts)、[`accounts`](../packages/application/src/local-paper.ts)、[`readAccountActivity`](../packages/application/src/account-activity.ts)、[`accountPolicy`](../packages/application/src/account-activity.ts)、[`createHistoryCheck`](../packages/application/src/ibkr-history.ts)
+- 应用服务　[`capture`](../packages/application/src/accounts.ts)、[`preparePortfolioBrief`](../packages/application/src/tasks/portfolio-brief.ts)、[`accounts`](../packages/application/src/local-paper.ts)、[`readAccountActivity`](../packages/application/src/account-activity.ts)、[`accountPolicy`](../packages/application/src/account-activity.ts)、[`createHistoryCheck`](../packages/application/src/ibkr-history.ts)、[`ibkrExecutionAliasesDisagree`](../packages/application/src/account-activity.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`GET /api/accounts`、`POST /api/tasks/prepare_portfolio_brief`、`GET /api/local-paper/accounts`、`POST /api/positions/activity`、`POST /api/human/orders/:id/history`
 - 原验收条件　按账户查询现金、可用余额、持仓、订单、成交及时间；本地仿真与券商PAPER清晰区分。
 - 关联行为测试
@@ -411,6 +411,13 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [failed observations surface the persisted retry time and remain read-only without resubmitting](../packages/trading/test/ibkr-history.test.js)
   - [a partial activity envelope reports only missing confirmation fields without assuming zero trades](../packages/trading/test/ibkr-history.test.js)
   - [only fixed evidence labels may travel with an incomplete history result](../packages/trading/test/ibkr-history.test.js)
+  - [IBKR keeps the requested cash and positions without querying the active account of a different selection](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR rejects overlapping position pages and overfull pages without counting duplicate holdings](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR full gateway page warns even with one owned row and keeps only its own order](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR: equivalent execution aliases preserve the original size and conflicting aliases invalidate only the execution section](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR: a fixed execution keeps exact amounts and rejects opposing side or price in the original trade](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR desktop: missing flags never select a port implicitly and gateway errors are safe to display](../packages/trading/test/ibkr-order-readback.test.js)
+  - [IBKR order source decimals preserve secondary quantities even when ordinary JSON would round them away](../packages/trading/test/read-transport.test.js)
 
 ## F14
 
@@ -893,11 +900,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **自然语言订单预览与人工确认**　T
 
-对话 › 拟定订单或查询已有订单，收件箱 › 核对回执与 Human in the loop
+对话 › 拟定订单 › 单句填表或模型准备草案 / 收件箱 › 冻结、Human in the loop 与同一订单回执
 
 模型只可拟单和查单。单笔查询核对账户、原单和数量，未匹配时保留历史标记。已验本地模型与合成网关，预览由本人单次复核，真实券商 PAPER 联调仍待。 S268 一次经授权的股票 What-If 返回预估佣金和提示，审批卡分列预览提示和行情信息。未确认、提交或成交。 S270 启动不预览或自动发送。收件箱区分订单编号、撤单请求及未核实状态，三次独立审批通过合成回归。 S271 空白订单台可从对话选择股票合约并预览。逐层警告单独审核，回执身份不一致时停止。实际券商回报待验。 S274 用本轮匹配快照解释未激活和剩余数量。禁止把原单重新提交或凭同一账户同一合约的另一张预览绕过核对。 S275 当轮查单未匹配时显示历史数量并使旧确认失效。取得完整同单快照后才重新评估。
 
-- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`InboxFeature`](../apps/web/src/features/inbox/InboxFeature.tsx)、[`OrderTurnResult`](../apps/web/src/features/chat/OrderTurnResult.tsx)、[`orderPresentation`](../apps/web/src/features/inbox/order-presentation.ts)、[`useAccountSelection`](../apps/web/src/app/useAccountSelection.ts)
+- 界面组件　[`TaskWorkbench`](../apps/web/src/features/chat/TaskWorkbench.tsx)、[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`InboxFeature`](../apps/web/src/features/inbox/InboxFeature.tsx)、[`OrderTurnResult`](../apps/web/src/features/chat/OrderTurnResult.tsx)、[`orderPresentation`](../apps/web/src/features/inbox/order-presentation.ts)、[`useAccountSelection`](../apps/web/src/app/useAccountSelection.ts)、[`StockSentence`](../apps/web/src/features/chat/StockSentence.tsx)、[`parseStockSentence`](../apps/web/src/features/chat/stock-sentence.ts)
 - 应用服务　[`draftOrder`](../packages/application/src/tasks/order-draft.ts)、[`prepare`](../packages/application/src/orders.ts)、[`confirm`](../packages/application/src/orders.ts)、[`release`](../packages/application/src/orders.ts)、[`checkExistingOrder`](../packages/application/src/tasks/order-check.ts)、[`requestedOrderStatus`](../packages/application/src/order-question.ts)、[`checkedOrderAnswer`](../packages/application/src/order-answer.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/tasks/draft_order`、`POST /api/order-drafts/:id/preview`、`POST /api/human/order-drafts/:id/challenge`、`POST /api/human/order-drafts/:id/confirm`、`POST /api/human/order-drafts/:id/release`、`POST /api/orders/:id/refresh`
 - 原验收条件　对话生成冻结预览，收件箱由人点击Human in the loop后才执行；修改、超时、重放、伪造身份和后台提交均受服务端拒绝。
@@ -949,6 +956,9 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [IBKR reconnect: the persisted inbox rejects cancel and replacement actions after a lost working order](../apps/api/test/order-flow.test.js)
   - [the read-only command flags incomplete status, missing time in force and unresolved quantity evidence independently](../packages/trading/test/ibkr-order-readback.test.js)
   - [order readback refuses contradictory client, quantity and execution aliases](../packages/trading/test/ibkr-order-readback.test.js)
+  - [a local stock sentence prepares editable terms only, with a fresh contract selection and no authority](../apps/web/test/stock-sentence.test.js)
+  - [the whole sentence must identify one unambiguous USD regular-session limit purchase or long exit](../apps/web/test/stock-sentence.test.js)
+  - [the optional stock sentence starts empty in all three languages without collecting account or submission fields](../apps/web/test/language-task-forms.test.js)
 
 ## F33
 
@@ -970,7 +980,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **止盈止损、条件规则、复杂订单**　T/E/D
 
-对话 › 条件与多腿演练 › 读取本地演练 › 只读查询各腿的 IBKR 规则，或单独查询 IBKR 期权链
+对话 › 条件与多腿演练 › 查看条款、查询各腿规则或核对参考股票 / IBKR 期权链
 
 按本人输入核对规则与每条腿。仅只读查询单项合约订单类型和有效期，未授权券商触发、OCO、组合或自动交易。
 
@@ -996,17 +1006,26 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [a missing or mismatched reference discards the entire condition, including a late result after cancellation](../packages/trading/test/ibkr-option-research.test.js)
   - [two valid leg reports must still agree on shared underlying identity and the contract rule source must be unambiguous](../packages/trading/test/ibkr-option-research.test.js)
   - [order study distinguishes trigger-time exclusion, split-fill risk and conditional order types from ordinary limits](../packages/trading/test/ibkr-option-research.test.js)
+  - [Synthetic OCO and combo outcomes are valid for their exact rules](../packages/trading/test/order-study-response.test.js)
+  - [No native approval or split is accepted for these observations](../packages/trading/test/order-study-response.test.js)
+  - [OCO uses last for exclusion even when the quote gaps beyond the chosen limit](../packages/trading/test/order-study-response.test.js)
+  - [the reference controls a price condition, the traded contract sets the limit and cash flow](../packages/trading/test/order-study-response.test.js)
+  - [a combo binds the same set of quotes to the declared leg order, units, multiplier and amounts](../packages/trading/test/order-study-response.test.js)
+  - [a study page cannot present a duplicate revision as another rule](../packages/trading/test/order-study-response.test.js)
+  - [Hono binds valid study replies to the requested observation, action and revision](../apps/api/test/conditional-workspace.test.js)
+  - [a selected study cannot change terms or replace its last quote while closing or expiring](../packages/trading/test/order-study.test.js)
+  - [an older study event must still reconcile when replayed after another observation and restart](../packages/trading/test/order-study.test.js)
 
 ## F35
 
 **实盘下单、撤单、换汇、实盘跟投**　D/G
 
-收件箱 › 订单状态、原单改价与替换计划 / PAPER 换汇 / PAPER 策略资金跟踪 / 原单未匹配时只读核对近 7 天活动
+收件箱 › 查单、改价、撤单与替换计划 / PAPER 换汇、策略资金跟踪 / 待核原单独立活动
 
 仅获准的模拟账户。独立启用原单改价和美元支出换汇，按本人会话逐次核对预览、警告、撤单与订单状态。资金跟踪只调整本地计划，不划款。外部 IBKR PAPER 仍待验收，LIVE 拒绝。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。 S271 核对单笔下单、警告与撤单回执。错误与订单编号并存、重复警告、拒绝警告后收到矛盾回报时保留待核状态。个人 PAPER 全流程及结算待验。 S274 未激活时保留查单，收起改价、撤单及替代单操作。只有独立核实原单状态后才能重新评估。外部 PAPER 有效挂单、改价及撤单仍待核验。LIVE 未开放。 S275 未匹配的原单可继续只读查询，阻断改价、撤单、替代和重复预览。单笔详情单独显示，不据此更新成交或释放占用。实际改撤待验。
 
 - 界面组件　[`OrderCard`](../apps/web/src/features/inbox/OrderCard.tsx)、[`OrderReplacement`](../apps/web/src/features/inbox/OrderReplacement.tsx)、[`FundingTracking`](../apps/web/src/features/inbox/FundingTracking.tsx)、[`FundingReview`](../apps/web/src/features/inbox/FundingReview.tsx)、[`PaperAmendment`](../apps/web/src/features/inbox/PaperAmendment.tsx)、[`AmendmentReview`](../apps/web/src/features/inbox/AmendmentReview.tsx)、[`AmendmentRecord`](../apps/web/src/features/inbox/AmendmentReview.tsx)、[`PaperConversion`](../apps/web/src/features/inbox/PaperConversion.tsx)、[`ConversionReview`](../apps/web/src/features/inbox/ConversionReview.tsx)、[`ConversionHistory`](../apps/web/src/features/inbox/ConversionReview.tsx)、[`orderPresentation`](../apps/web/src/features/inbox/order-presentation.ts)、[`ActivityCheck`](../apps/web/src/features/inbox/ActivityCheck.tsx)
-- 应用服务　[`refresh`](../packages/application/src/orders.ts)、[`plan`](../packages/application/src/order-replacement.ts)、[`watch`](../packages/application/src/order-monitor.ts)、[`FundingTrackingService`](../packages/application/src/funding-tracking.ts)、[`freezeTracking`](../packages/application/src/funding-decision.ts)、[`PaperAmendments`](../packages/application/src/paper-amendment.ts)、[`verifyDispatch`](../packages/application/src/amendment-checks.ts)、[`recordAmendment`](../packages/application/src/amendment-outcomes.ts)、[`PaperConversions`](../packages/application/src/paper-conversion.ts)、[`verifyConversionDispatch`](../packages/application/src/conversion-checks.ts)、[`observedConversion`](../packages/application/src/conversion-outcomes.ts)、[`createHistoryCheck`](../packages/application/src/ibkr-history.ts)
+- 应用服务　[`refresh`](../packages/application/src/orders.ts)、[`plan`](../packages/application/src/order-replacement.ts)、[`watch`](../packages/application/src/order-monitor.ts)、[`FundingTrackingService`](../packages/application/src/funding-tracking.ts)、[`freezeTracking`](../packages/application/src/funding-decision.ts)、[`PaperAmendments`](../packages/application/src/paper-amendment.ts)、[`verifyDispatch`](../packages/application/src/amendment-checks.ts)、[`recordAmendment`](../packages/application/src/amendment-outcomes.ts)、[`PaperConversions`](../packages/application/src/paper-conversion.ts)、[`verifyConversionDispatch`](../packages/application/src/conversion-checks.ts)、[`observedConversion`](../packages/application/src/conversion-outcomes.ts)、[`createHistoryCheck`](../packages/application/src/ibkr-history.ts)、[`OrderReplacements`](../packages/application/src/order-replacement.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/orders/:id/refresh`、`POST /api/human/orders/:id/replacement/plan`、`POST /api/human/orders/:id/replacement/draft`、`PUT /api/monitoring/orders/:id`、`POST /api/human/funding/status`、`POST /api/human/funding/review`、`POST /api/human/funding/release`、`POST /api/human/funding/confirm`、`POST /api/human/amendments/status`、`POST /api/human/amendments/review`、`POST /api/human/amendments/release`、`POST /api/human/amendments/confirm`、`POST /api/human/amendments/reconcile`、`POST /api/human/conversions/status`、`POST /api/human/conversions/review`、`POST /api/human/conversions/confirm`、`POST /api/human/conversions/release`、`POST /api/human/conversions/reconcile`、`POST /api/human/orders/:id/history`
 - 原验收条件　实现提交/查单/撤单/改单/换汇/资金跟踪的状态及审批契约；当前只在获准PAPER能力范围验收，LIVE路径必须拒绝，不能以本条自动授权实盘。
 - 关联行为测试
@@ -1140,6 +1159,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [failed observations surface the persisted retry time and remain read-only without resubmitting](../packages/trading/test/ibkr-history.test.js)
   - [a partial activity envelope reports only missing confirmation fields without assuming zero trades](../packages/trading/test/ibkr-history.test.js)
   - [only fixed evidence labels may travel with an incomplete history result](../packages/trading/test/ibkr-history.test.js)
+  - [FX preflight refuses an apparently closed stock order when another field still shows a working order](../packages/trading/test/ibkr-conversion.test.js)
+  - [FX reconciliation checks secondary references, amounts and instrument fields without mixing the debit and credit units](../packages/trading/test/ibkr-conversion.test.js)
+  - [IBKR: unresolved local state prevents an old zero-fill cancellation from releasing capital](../packages/trading/test/order-receipt-continuity.test.js)
+  - [IBKR: an old cancellation card cannot send another request once a pending cancellation is reported](../packages/trading/test/order-state.test.js)
+  - [a human may explicitly align tracking with the newer checked protection snapshot without another broker request or approval](../apps/api/test/funding-tracking.test.js)
 
 ## F36
 
@@ -1568,7 +1592,7 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **多账户选择及能力标识**　E
 
-持仓简报 › 选择账户 › 账户资金与成交 › 会话与权限
+持仓简报 › 选择账户 › 会话能力、活动和切换失效 / Mac 启动权限复核
 
 选择与授权分离。草案、查单与回执在读取前后核对账户和选择版本，未匹配不重复提交。实际多券商环境与交易权限需再验。 S268 IBKR 只读工作台锁定单个 PAPER 账户。失联、选中账户变化和非 PAPER 拒绝已在合成环境测试。真实跨账户仍待核对。 S270 新订单工作台独立授权唯一模拟账户，启动和交易操作分别核对身份。多账户实际切换待验。
 
@@ -1598,6 +1622,13 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [IBKR: status-only chat lookup preserves the entire account token and rejects ambiguity](../packages/trading/test/ibkr-paper-identity.test.js)
   - [IBKR: PAPER-only discards a newly ambiguous session even if the selection has not changed](../packages/trading/test/ibkr-paper-identity.test.js)
   - [IBKR: order lookups reject conflicting account aliases, local references and recycled identifiers](../packages/trading/test/ibkr-paper-boundary.test.js)
+  - [IBKR selected read rechecks the account and PAPER flag after activity before returning](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR: a single local permission does not prove that the actual gateway has a single account](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR: an unverified multi-account gateway supplies scoped cash and positions without requesting account-wide activity](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR: legacy fixed snapshots cannot expose a foreign activity row without stored session metadata](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR: fixed activity does not silently choose one inconsistent value or modify historical evidence](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR: an incomplete selection for another account cannot fall back to single-account activity](../packages/trading/test/ibkr-activity-consistency.test.js)
+  - [IBKR reconnect: the persisted inbox rejects cancel and replacement actions after a lost working order](../apps/api/test/order-flow.test.js)
 
 ## F58
 
@@ -1652,12 +1683,12 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **Arena 策略详情与收益切换**　T
 
-对话 › 策略研究榜单 › 固定记录详情、期间选择、本地模拟和已保存的 IBKR PAPER 成交核对
+对话 › 策略研究榜单 › 固定版本详情、期间切换、PAPER 成交历史与单日结单核对
 
 按同一批档案重算收益、回撤、持仓和成交。独立区分模拟与实际记录，全区间实源核对待验。
 
-- 界面组件　[`StrategyArena`](../apps/web/src/features/chat/StrategyArena.tsx)、[`StrategyFlowDetails`](../apps/web/src/features/chat/StrategyFlowDetails.tsx)、[`StrategyHistory`](../apps/web/src/features/chat/StrategyHistory.tsx)、[`StrategyLocalCapture`](../apps/web/src/features/chat/StrategyLocalCapture.tsx)、[`StrategySettlementDetails`](../apps/web/src/features/chat/StrategyHistory.tsx)、[`StrategyPaperComparison`](../apps/web/src/features/chat/StrategyPaperComparison.tsx)
-- 应用服务　[`createStrategyArena`](../packages/application/src/strategy-arena.ts)、[`LocalStrategyHistory`](../packages/application/src/strategy-local-history.ts)、[`compareSavedPaper`](../packages/application/src/strategy-paper-check.ts)
+- 界面组件　[`StrategyArena`](../apps/web/src/features/chat/StrategyArena.tsx)、[`StrategyFlowDetails`](../apps/web/src/features/chat/StrategyFlowDetails.tsx)、[`StrategyHistory`](../apps/web/src/features/chat/StrategyHistory.tsx)、[`StrategyLocalCapture`](../apps/web/src/features/chat/StrategyLocalCapture.tsx)、[`StrategySettlementDetails`](../apps/web/src/features/chat/StrategyHistory.tsx)、[`StrategyPaperComparison`](../apps/web/src/features/chat/StrategyPaperComparison.tsx)、[`PaperCloseReview`](../apps/web/src/features/chat/PaperCloseReview.tsx)、[`parsePaperStatement`](../apps/web/src/features/chat/ibkr-statement.ts)、[`readPaperStatements`](../apps/web/src/features/chat/ibkr-statement.ts)
+- 应用服务　[`createStrategyArena`](../packages/application/src/strategy-arena.ts)、[`LocalStrategyHistory`](../packages/application/src/strategy-local-history.ts)、[`compareSavedPaper`](../packages/application/src/strategy-paper-check.ts)、[`comparePaperCloses`](../packages/application/src/strategy-paper-close.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/strategy-research/detail`、`POST /api/strategy-research/history`、`POST /api/strategy-research/local/preview`、`POST /api/strategy-research/local/save`
 - 原验收条件　策略详情可切换30天/创建以来等期间，收益、回撤、持仓、交易共用一致数据；回测、仿真及真实记录分开展示。
 - 关联行为测试
@@ -1671,6 +1702,17 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [strategy comparison keeps exact share and money precision without a tolerance or sign inference](../packages/trading/test/strategy-paper-check.test.js)
   - [an option requires the full unambiguous contract, expiry, right, strike and multiplier](../packages/trading/test/strategy-paper-check.test.js)
   - [PAPER evidence compares saved executions within one interval and selection without writing or polling](../apps/api/test/strategy-arena.test.js)
+  - [desktop IBKR statement comparisons bind one human selection, exact daily cash, positions, marks and the same performance period](../apps/api/test/strategy-arena.test.js)
+  - [strategy imports and PAPER comparisons reject numbers rounded in JSON before saving or matching](../apps/api/test/strategy-arena.test.js)
+  - [IBKR desktop decodes only the selected day, exact USD amounts and individual stock and standard option marks](../apps/web/test/ibkr-statement.test.js)
+  - [IBKR malformed, aggregate, unsupported and ambiguous daily statements do not silently match](../apps/web/test/ibkr-statement.test.js)
+  - [desktop file processing is explicitly bounded, rejects duplicate days and discards canceled reads](../apps/web/test/ibkr-statement.test.js)
+  - [a secondary NAV performance section is ignored, never used as the strategy return](../apps/web/test/ibkr-statement.test.js)
+  - [discard the file when the panel is closed during a read](../apps/web/test/ibkr-statement.test.js)
+  - [personal strategy preview preserves exact JSON decimals or reports loss before any write](../apps/web/test/language-strategy-flow.test.js)
+  - [PAPER execution history keeps broker order IDs and client references independent across every saved alias](../packages/trading/test/strategy-paper-check.test.js)
+  - [a matching trade must also agree with explicit aliases for units, currency, price and contract terms](../packages/trading/test/strategy-paper-check.test.js)
+  - [PAPER history checks scopes and the current selection before reading potentially conflicting orders](../packages/trading/test/strategy-paper-check.test.js)
 
 ## F62
 
@@ -1751,12 +1793,12 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **策略转实盘的资金与暂停线**　E
 
-持仓简报 › 跨策略资金与再平衡 / 收件箱 › PAPER 策略资金跟踪
+持仓简报 › 资金计划与暂停线 / 收件箱 › PAPER 策略资金跟踪、复用已复核的账户保护快照
 
 仅在获准 PAPER 计划内逐次核实跟踪资金、账户来源和分配，变更计划金额会暂停并要求更新快照。真实账户和执行差异仍待核对。 S268 资金计划和跟踪兼容 DUT，未发起资金操作。真实暂停线、费用和结算仍待验。
 
-- 界面组件　[`StrategyAllocation`](../apps/web/src/features/positions/StrategyAllocation.tsx)、[`AllocationPlanForm`](../apps/web/src/features/positions/AllocationPlanForm.tsx)、[`AllocationMixedView`](../apps/web/src/features/positions/AllocationMixed.tsx)、[`AllocationFunding`](../apps/web/src/features/positions/AllocationFunding.tsx)、[`FundingComparison`](../apps/web/src/features/positions/AllocationFunding.tsx)、[`FundingTracking`](../apps/web/src/features/inbox/FundingTracking.tsx)
-- 应用服务　[`createStrategyAllocation`](../packages/application/src/strategy-allocation.ts)、[`reviewAllocationFunds`](../packages/application/src/allocation-funding.ts)、[`requireAllocationFunds`](../packages/application/src/allocation-funding.ts)、[`checkCurrentTracking`](../packages/application/src/funding-decision.ts)
+- 界面组件　[`StrategyAllocation`](../apps/web/src/features/positions/StrategyAllocation.tsx)、[`AllocationPlanForm`](../apps/web/src/features/positions/AllocationPlanForm.tsx)、[`AllocationMixedView`](../apps/web/src/features/positions/AllocationMixed.tsx)、[`AllocationFunding`](../apps/web/src/features/positions/AllocationFunding.tsx)、[`FundingComparison`](../apps/web/src/features/positions/AllocationFunding.tsx)、[`FundingTracking`](../apps/web/src/features/inbox/FundingTracking.tsx)、[`FundingReview`](../apps/web/src/features/inbox/FundingReview.tsx)
+- 应用服务　[`createStrategyAllocation`](../packages/application/src/strategy-allocation.ts)、[`reviewAllocationFunds`](../packages/application/src/allocation-funding.ts)、[`requireAllocationFunds`](../packages/application/src/allocation-funding.ts)、[`checkCurrentTracking`](../packages/application/src/funding-decision.ts)、[`FundingTrackingService`](../packages/application/src/funding-tracking.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`POST /api/strategy-allocations`、`POST /api/strategy-allocations/snapshot`、`POST /api/strategy-allocations/pause`、`POST /api/strategy-allocations/resume`、`POST /api/strategy-allocations/run`、`POST /api/strategy-allocations/funding`、`POST /api/human/funding/status`
 - 原验收条件　配置策略资金与暂停线，并展示从模拟到执行的差异；当前仅PAPER演练，LIVE启用另需明确授权，不能隐藏实盘未验收。
 - 关联行为测试
@@ -1779,6 +1821,13 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [a cancelled order without fills cannot be treated as settled when linked executions report a fill](../packages/trading/test/execution-linked-fills.test.js)
   - [contradictory, partial, corrected or misattributed fills keep both exposure and capital under review](../packages/trading/test/execution-linked-fills.test.js)
   - [a newer cash or funds field cannot conceal a conflicting time, or conflicting working-order aliases](../packages/trading/test/allocation-funding.test.js)
+  - [a human may explicitly align tracking with the newer checked protection snapshot without another broker request or approval](../apps/api/test/funding-tracking.test.js)
+  - [only the browser and current account selection that requested both reads can accept the exact offer](../apps/api/test/funding-tracking.test.js)
+  - [hitting a stop, an in-flight refresh or a new review invalidates the entire prior choice](../apps/api/test/funding-tracking.test.js)
+  - [a first protected snapshot also requires explicit reuse and cannot stand in for a confirmed funding decision](../apps/api/test/funding-tracking.test.js)
+  - [only a current protection offer exposes the explicit local reuse action, with source, deadline and per-order approval](../apps/web/test/funding-tracking.test.js)
+  - [protection cannot recover a failed tracking read, a different gateway, a changed gate or a superseded offer](../packages/trading/test/funding-tracking.test.js)
+  - [an unavailable budget record blocks protected reuse but never prevents a separate pause](../packages/trading/test/funding-tracking.test.js)
 
 ## F67
 
@@ -1840,12 +1889,12 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
 
 **Pro 的仓位/止损/频率约束内执行**　D/G
 
-持仓简报 › 资金占用，收件箱 › 账户共享交易额度
+持仓简报 › 资金占用 / 收件箱 › 整户保护、额度、暂停与恢复
 
 本人启用单一 USD 账户保护后，所有策略的确认与警告继续均核对同一资金、仓位、频率、快照峰值和回撤。保护不授予执行，不连续监盘。真实 IBKR PAPER 仍待联调。 S268 账户级保护与预算规则沿用独立白名单。已核对模拟身份，未通过外部并发、强制暂停及恢复验收。 S270 撤单请求失败不释放原订单的风险占用，状态不明需先只读对账。外部保护与并发仍待验。 S271 下单或警告结果不明时保留原单并阻止重复提交。待本人确认后的账户风险与资金核对。 S274 未激活不能释放原单占用或抹去部分成交。未核实终态前，同一账户同一合约须防止重复委托。真实风险与资金结果待验。 S275 同账户同合约未决原单保留数量及占用，列表暂空不会解除。待核实真实资金、并发和失联复原。
 
-- 界面组件　[`StrategyAllocation`](../apps/web/src/features/positions/StrategyAllocation.tsx)、[`ExecutionBudgets`](../apps/web/src/features/inbox/ExecutionBudgets.tsx)、[`ExecutionBudgetSummary`](../apps/web/src/features/inbox/ExecutionBudgets.tsx)、[`ExecutionProtectionReview`](../apps/web/src/features/inbox/ExecutionProtection.tsx)、[`ProtectionFields`](../apps/web/src/features/inbox/ExecutionProtection.tsx)、[`ProtectionDetails`](../apps/web/src/features/inbox/ExecutionProtection.tsx)
-- 应用服务　[`ExecutionBudgetService`](../packages/application/src/execution-budget.ts)、[`reserve`](../packages/application/src/orders.ts)、[`ExecutionProtectionService`](../packages/application/src/execution-protection.ts)
+- 界面组件　[`StrategyAllocation`](../apps/web/src/features/positions/StrategyAllocation.tsx)、[`ExecutionBudgets`](../apps/web/src/features/inbox/ExecutionBudgets.tsx)、[`ExecutionBudgetSummary`](../apps/web/src/features/inbox/ExecutionBudgets.tsx)、[`ExecutionProtectionReview`](../apps/web/src/features/inbox/ExecutionProtection.tsx)、[`ProtectionFields`](../apps/web/src/features/inbox/ExecutionProtection.tsx)、[`ProtectionDetails`](../apps/web/src/features/inbox/ExecutionProtection.tsx)、[`FundingReview`](../apps/web/src/features/inbox/FundingReview.tsx)、[`FundingTracking`](../apps/web/src/features/inbox/FundingTracking.tsx)
+- 应用服务　[`ExecutionBudgetService`](../packages/application/src/execution-budget.ts)、[`reserve`](../packages/application/src/orders.ts)、[`ExecutionProtectionService`](../packages/application/src/execution-protection.ts)、[`protectionSelection`](../packages/application/src/execution-protection.ts)
 - [接口](../apps/api/src/response-contracts.ts)　`GET /api/execution-budgets`、`PUT /api/execution-budgets`、`POST /api/human/order-drafts/:id/challenge`、`POST /api/human/order-drafts/:id/confirm`、`POST /api/execution-budgets/check`
 - 原验收条件　全策略仓位/止损/频率/资金限制在服务端约束，处理并发、失联、暂停与重启；限制内仍不等于自动审批。
 - 关联行为测试
@@ -1888,3 +1937,11 @@ TWSE 盘后成交与上市名册按代码匹配，七种指标排序、原值筛
   - [a cancelled order without fills cannot be treated as settled when linked executions report a fill](../packages/trading/test/execution-linked-fills.test.js)
   - [contradictory, partial, corrected or misattributed fills keep both exposure and capital under review](../packages/trading/test/execution-linked-fills.test.js)
   - [a newer cash or funds field cannot conceal a conflicting time, or conflicting working-order aliases](../packages/trading/test/allocation-funding.test.js)
+  - [hitting a stop, an in-flight refresh or a new review invalidates the entire prior choice](../apps/api/test/funding-tracking.test.js)
+  - [local exposure and tracked capital reject colliding client references even without the original broker id](../packages/trading/test/execution-linked-fills.test.js)
+  - [linked fills cross-check raw and normalized quantities and both execution id spellings](../packages/trading/test/execution-linked-fills.test.js)
+  - [fresh protection evidence cannot carry an option into its expiration day](../packages/trading/test/execution-protection.test.js)
+  - [an option review proof expires at the UTC cutoff even when the account read remains current](../packages/trading/test/execution-protection.test.js)
+  - [protection cannot recover a failed tracking read, a different gateway, a changed gate or a superseded offer](../packages/trading/test/funding-tracking.test.js)
+  - [an unavailable budget record blocks protected reuse but never prevents a separate pause](../packages/trading/test/funding-tracking.test.js)
+  - [a conflicting cancellation cannot remove collateral, including fractional stock observations](../packages/trading/test/wheel-order-resources.test.js)

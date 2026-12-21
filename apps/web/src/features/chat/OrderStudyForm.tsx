@@ -177,6 +177,8 @@ export function StudyFields(): ReactNode {
           </div>
           <p>{t('买入按卖价，卖出按买价。组合须整组满足净额限制，不能分腿成交。')}</p>
         </>
+      ) : kind === 'PRICE_CONDITION' ? (
+        <p>{t('参考股票的最新价决定是否触发。触发后用交易合约的报价核对限价。')}</p>
       ) : (
         <p>
           {t(

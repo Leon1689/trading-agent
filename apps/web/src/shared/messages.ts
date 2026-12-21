@@ -99,6 +99,39 @@ export const messages = {
     en: 'A contract, side or source could not be verified. No leg results are shown.',
     'zh-TW': '有合約、方向或來源未核實，本次不展示任何一腿的結果。',
   },
+  底层股票: { en: 'Underlying stock', 'zh-TW': '標的股票' },
+  '规则分次查询，不能当作同一时点的行情快照。': {
+    en: 'Rules were checked in separate requests. Each observation has its own timestamp.',
+    'zh-TW': '規則分次查詢，不能當作同一時點的行情快照。',
+  },
+  '返回清单未列出计划到期月，合约未核实。': {
+    en: 'The planned expiration month is missing from the list. Contract unverified.',
+    'zh-TW': '回傳清單未列出計畫到期月，合約未核實。',
+  },
+  '对应的看涨或看跌清单未列出计划行权价，合约未核实。': {
+    en: 'The planned strike is missing from the corresponding call or put list. Contract unverified.',
+    'zh-TW': '對應的買權或賣權清單未列出計畫履約價，合約未核實。',
+  },
+  '股票查询混入了期权资料，合约未核实。': {
+    en: 'The stock response contained unexpected option data. Contract unverified.',
+    'zh-TW': '股票查詢混入了選擇權資料，合約未核實。',
+  },
+  '账户或模拟环境未核实，请重新选择账户后查询。': {
+    en: 'The account or paper environment could not be verified. Select the account again.',
+    'zh-TW': '帳戶或模擬環境未核實，請重新選擇帳戶後查詢。',
+  },
+  '不同查询使用了相同的查询编号，来源未核实。': {
+    en: 'Separate requests returned the same lookup ID. Source unverified.',
+    'zh-TW': '不同查詢使用了相同的查詢編號，來源未核實。',
+  },
+  '核对时间顺序未核实，请重新查询整组规则。': {
+    en: 'The lookup times are inconsistent. Check the entire group again.',
+    'zh-TW': '核對時間順序未核實，請重新查詢整組規則。',
+  },
+  '底层股票的代码、合约编号或上市地不一致，身份未核实。': {
+    en: 'The underlying stock symbol, contract ID or listing venue conflicts with another leg. Identity unverified.',
+    'zh-TW': '標的股票的代碼、合約編號或上市地不一致，身分未核實。',
+  },
   逐腿查询: { en: 'Leg rules', 'zh-TW': '逐腿查詢' },
   正在核对合约: { en: 'Checking contracts', 'zh-TW': '正在核對合約' },
   停止查询: { en: 'Stop lookup', 'zh-TW': '停止查詢' },
@@ -112,6 +145,80 @@ export const messages = {
     'zh-TW': '單腿記錄不證明條件觸發、OCO 或組合相容。未拆單，未授權交易。',
   },
   快照未见: { en: 'Absent from snapshot', 'zh-TW': '快照未見' },
+  '其他可见策略版本也引用这笔成交，归属待核': {
+    en: 'Another visible strategy version references this execution. Check attribution.',
+    'zh-TW': '其他可見策略版本也引用這筆成交，歸屬待核',
+  },
+  现金不同: { en: 'Cash mismatch', 'zh-TW': '現金不同' },
+  净值不同: { en: 'NAV mismatch', 'zh-TW': '淨值不同' },
+  未提供持仓明细: { en: 'No position detail', 'zh-TW': '未提供持倉明細' },
+  持仓数量不同: { en: 'Position size mismatch', 'zh-TW': '持倉數量不同' },
+  持仓市值不同: { en: 'Position value mismatch', 'zh-TW': '持倉市值不同' },
+  '日结单日期必须在本次记录的估值日中。': {
+    en: 'Choose statements for valuation dates in this period.',
+    'zh-TW': '日結單日期必須在本次記錄的估值日中。',
+  },
+  '未能核对。请重新选择模拟账户，检查权限、日期与文件总量。': {
+    en: 'Recheck the selected paper account, access, dates and total file size.',
+    'zh-TW': '未能核對。請重新選擇模擬帳戶，檢查權限、日期與檔案總量。',
+  },
+  '未读取日结单。请核对账户、币种、表头、金额精度和重复日期。': {
+    en: 'Could not read the statements. Check account, currency, headings, decimal places and duplicate dates.',
+    'zh-TW': '未讀取日結單。請核對帳戶、幣別、表頭、金額精度和重複日期。',
+  },
+  '对照 IBKR 模拟账户日结单': {
+    en: 'Compare IBKR paper account daily statements',
+    'zh-TW': '對照 IBKR 模擬帳戶日結單',
+  },
+  '选取英文单日 Activity Statement（CSV），每个估值日一份。仅支持美元、股票和标准美股期权。': {
+    en: 'Choose one English daily Activity Statement CSV per valuation date. Supports USD, stocks and standard US equity options.',
+    'zh-TW':
+      '選取英文單日 Activity Statement（CSV），每個估值日一份。僅支援美元、股票和標準美股選擇權。',
+  },
+  '原文件留在浏览器，仅将日期、现金、净值和持仓字段交给本机核对。不保存、不联系券商。': {
+    en: 'Files stay in the browser. Only dates, cash, NAV and positions go to the local service. Nothing is saved or sent to the broker.',
+    'zh-TW': '原始檔案留在瀏覽器，僅將日期、現金、淨值和持倉欄位交給本機核對。不儲存、不聯絡券商。',
+  },
+  '选择日结单 CSV': { en: 'Choose daily statement CSV files', 'zh-TW': '選擇日結單 CSV' },
+  '每份最多 2 MiB，合计 32 MiB、366 天、5,000 行持仓。金额精确到美分。': {
+    en: 'Up to 2 MiB per file, 32 MiB total, 366 days and 5,000 positions. Amounts must be exact to the cent.',
+    'zh-TW': '每份最多 2 MiB，合計 32 MiB、366 天、5,000 行持倉。金額精確到美分。',
+  },
+  '我已核对，这个模拟账户仅用于当前策略版本，报表与记录的收盘口径一致。': {
+    en: 'I checked that this paper account is dedicated to this version and both sources use the same closing convention.',
+    'zh-TW': '我已核對，這個模擬帳戶僅用於目前策略版本，報表與記錄的收盤口徑一致。',
+  },
+  核对日结单: { en: 'Compare daily statements', 'zh-TW': '核對日結單' },
+  清除本次核对: { en: 'Clear comparison', 'zh-TW': '清除本次核對' },
+  '正在核对日结单…': { en: 'Comparing daily statements…', 'zh-TW': '正在核對日結單…' },
+  '一致 {count} / {total} 个估值日': {
+    en: 'Matched {count} of {total} valuation dates',
+    'zh-TW': '一致 {count} / {total} 個估值日',
+  },
+  '待核 {count} 日，缺报表 {missing} 日': {
+    en: '{count} to review, {missing} missing statements',
+    'zh-TW': '待核 {count} 日，缺報表 {missing} 日',
+  },
+  '仅列出前 20 个待核日期。': {
+    en: 'Only the first 20 dates needing review are shown.',
+    'zh-TW': '僅列出前 20 個待核日期。',
+  },
+  缺少日结单: { en: 'Missing statements', 'zh-TW': '缺少日結單' },
+  按报表净值重算: { en: 'Recalculated with statement NAV', 'zh-TW': '按報表淨值重算' },
+  '估值日不齐、现金流未确认或基数不足，不重算收益和回撤。': {
+    en: 'Recalculation needs all valuation dates, known cash flows and a valid baseline.',
+    'zh-TW': '估值日不齊、現金流未確認或基數不足，不重算收益和回撤。',
+  },
+  '沿用原记录的现金流声明，仅核对这些收盘点。报表由本人提供，未验证真伪、归属或盘中回撤，原收益不变。':
+    {
+      en: 'Uses the recorded cash flows and these closing observations only. User-supplied files do not verify authenticity, attribution or intraday drawdown. The original performance is unchanged.',
+      'zh-TW':
+        '沿用原記錄的現金流聲明，僅核對這些收盤點。報表由本人提供，未驗證真偽、歸屬或盤中回撤，原收益不變。',
+    },
+  '选中对应的 PAPER 账户并允许只读账户、私人研究和计算后，可核对日结单和成交。': {
+    en: 'Select the matching PAPER account and allow broker reads, private research and calculation to compare statements and executions.',
+    'zh-TW': '選中對應的 PAPER 帳戶並允許唯讀帳戶、私人研究和計算後，可核對日結單和成交。',
+  },
   编号冲突: { en: 'Ambiguous ID', 'zh-TW': '編號衝突' },
   证据不足: { en: 'Insufficient evidence', 'zh-TW': '證據不足' },
   标的或合约不同: { en: 'Instrument mismatch', 'zh-TW': '標的或合約不同' },
@@ -134,6 +241,40 @@ export const messages = {
   '核对已保存的 IBKR PAPER 成交': {
     en: 'Compare saved IBKR PAPER trades',
     'zh-TW': '核對已儲存的 IBKR PAPER 成交',
+  },
+  '已核对 {count} 份本机快照。仅在较早快照中匹配 {earlier} 笔。': {
+    en: 'Checked {count} saved snapshots. {earlier} trades matched only in earlier snapshots.',
+    'zh-TW': '已核對 {count} 份本機快照。僅在較早快照中匹配 {earlier} 筆。',
+  },
+  快照接收时间: { en: 'Snapshots received', 'zh-TW': '快照接收時間' },
+  '只核对已保存的成交，无法证明历史完整、策略归属或委托终态。收益不变。': {
+    en: 'Saved trades only. History, strategy attribution and final order status remain unverified. Returns are unchanged.',
+    'zh-TW': '只核對已儲存的成交，無法證明歷史完整、策略歸屬或委託終態。收益不變。',
+  },
+  对照本机历史快照: { en: 'Compare saved history', 'zh-TW': '對照本機歷史快照' },
+  '在最近 200 份本机快照中查找同一账户的成交。不会请求券商或修改账本。': {
+    en: 'Check this account in the 200 most recent local snapshots. No broker request or ledger change.',
+    'zh-TW': '在最近 200 份本機快照中查找同一帳戶的成交。不會請求券商或修改帳本。',
+  },
+  '委托列表达到返回上限，可能还有其他委托。': {
+    en: 'Order limit reached. More orders may exist.',
+    'zh-TW': '委託清單達到回傳上限，可能還有其他委託。',
+  },
+  '券商尚未确认本次委托列表，空列表不能证明没有委托。': {
+    en: 'The broker has not confirmed the order list. An empty list is inconclusive.',
+    'zh-TW': '券商尚未確認本次委託清單，空清單不能證明沒有委託。',
+  },
+  '委托数据不完整或相互矛盾，无法核实。': {
+    en: 'Order data is incomplete or inconsistent.',
+    'zh-TW': '委託資料不完整或相互矛盾，無法核實。',
+  },
+  '成交数据不完整或相互矛盾，无法核实。': {
+    en: 'Trade data is incomplete or inconsistent.',
+    'zh-TW': '成交資料不完整或相互矛盾，無法核實。',
+  },
+  '持仓记录可能不完整，请核对券商明细。': {
+    en: 'Position data may be incomplete. Check the broker statement.',
+    'zh-TW': '持倉紀錄可能不完整，請核對券商明細。',
   },
   '已核对一致 {matched} / {total} 笔': {
     en: '{matched} / {total} trades match',
@@ -1711,6 +1852,18 @@ export const messages = {
   '允许本次读取策略计划、账户和订单，计算可用资金': {
     en: 'Allow access to this plan, account and orders to calculate available capital',
     'zh-TW': '允許本次讀取策略計畫、帳戶和訂單，計算可用資金',
+  },
+  '如需跟踪资金，在「PAPER 策略资金跟踪」中点「读取本地跟踪记录」，再选择已复核的快照。': {
+    en: 'To track capital, open PAPER strategy capital, choose View saved tracking records and select the reviewed snapshot.',
+    'zh-TW': '如需追蹤資金，在「PAPER 策略資金追蹤」中點「讀取本機追蹤記錄」，再選擇已複核的快照。',
+  },
+  使用已复核的账户保护快照: {
+    en: 'Use the snapshot reviewed for account protection',
+    'zh-TW': '使用已複核的帳戶保護快照',
+  },
+  '整户保护已复核 {time} 的快照，有效至 {end}。使用后仍需逐笔审批。': {
+    en: 'Account protection checked the snapshot from {time}. It expires at {end}. Each order still needs your approval.',
+    'zh-TW': '整戶保護已複核 {time} 的快照，有效至 {end}。使用後仍需逐筆審批。',
   },
   读取本地跟踪记录: { en: 'View saved tracking records', 'zh-TW': '讀取本機追蹤記錄' },
   刷新并保存账户快照: {
@@ -4105,10 +4258,59 @@ export const messages = {
   仅核对本次报价: { en: 'Check this batch only', 'zh-TW': '僅核對本次報價' },
   确认终止这条本地演练: { en: 'Confirm ending this local study', 'zh-TW': '確認終止這條本機演練' },
   终止演练: { en: 'End study', 'zh-TW': '終止演練' },
+  用一句话填写股票条件: { en: 'Fill stock terms from a sentence', 'zh-TW': '用一句話填寫股票條件' },
+  '限常规时段的美元股票。请写明买入开仓或卖出平仓、代码、股数、限价和有效期。': {
+    en: 'For USD stocks during regular hours. Specify buy to open or sell to close, shares, symbol, limit price and duration.',
+    'zh-TW': '限常規時段的美元股票。請寫明買入開倉或賣出平倉、代碼、股數、限價和有效期。',
+  },
+  股票限价条件: { en: 'Stock limit terms', 'zh-TW': '股票限價條件' },
+  '买入开仓 TEST 1 股，限价 10.25 美元，DAY': {
+    en: 'Buy to open 1 share of TEST, limit USD 10.25, DAY',
+    'zh-TW': '買入開倉 TEST 1 股，限價 10.25 美元，DAY',
+  },
+  '示例仅供参考。可用 DAY 或 GTC。仅在本页填表，替换原条件并清空合约编号。不会保存草案或提交订单。':
+    {
+      en: 'Example only. Use DAY or GTC. Filling replaces the current terms and clears the contract ID locally. No draft is saved and no order is sent.',
+      'zh-TW':
+        '範例僅供參考。可用 DAY 或 GTC。僅在本頁填表，替換原條件並清空合約編號。不會儲存草案或提交訂單。',
+    },
+  '未填入。请核对所选模拟账户，按示例写一条完整指令，或返回手动填写。': {
+    en: 'Nothing changed. Check the selected paper account and enter one complete sentence like the example, or return to the form.',
+    'zh-TW': '未填入。請核對所選模擬帳戶，按範例寫一條完整指令，或返回手動填寫。',
+  },
+  填入表单并核对: { en: 'Fill and review', 'zh-TW': '填入表單並核對' },
   单腿限价拟单: { en: 'Single-leg limit draft', 'zh-TW': '單腿限價擬單' },
   券商原生价格条件与止盈止损: {
     en: 'Broker-side price conditions and stop / profit triggers',
     'zh-TW': '券商原生價格條件與停利停損',
+  },
+  '含起始时刻，不含截止时刻。总费用只扣一次。': {
+    en: 'The start is inclusive and the end is exclusive. Total fees are deducted once.',
+    'zh-TW': '含起始時刻，不含截止時刻。總費用只扣一次。',
+  },
+  '任一分支触发即停止另一分支，限价未满足也会停止。': {
+    en: 'Either trigger stops the other branch even if the limit is missed.',
+    'zh-TW': '任一分支觸發即停止另一分支，限價未滿足也會停止。',
+  },
+  '触发后只核对这批报价。即使未满足限价，演练也会结束。': {
+    en: 'Only this batch is evaluated after the trigger. The study ends even if the limit is missed.',
+    'zh-TW': '觸發後只核對這批報價。即使未滿足限價，演練也會結束。',
+  },
+  '参考股票的最新价决定是否触发。触发后用交易合约的报价核对限价。': {
+    en: 'The reference stock’s last price determines the trigger. The traded contract’s quote is then checked against the limit.',
+    'zh-TW': '參考股票的最新價決定是否觸發。觸發後用交易合約的報價核對限價。',
+  },
+  '倒计时仅限本次确认。每条新警告都要另行核对。': {
+    en: 'The countdown applies only to this confirmation. Each new warning requires a separate review.',
+    'zh-TW': '倒數計時僅限本次確認。每條新警告都要另行核對。',
+  },
+  '仅答复当前这条券商警告。': {
+    en: 'This response covers only the current broker warning.',
+    'zh-TW': '僅答覆目前這條券商警告。',
+  },
+  '预览已过期，不能接受警告。你仍可单独核对并拒绝这条警告。': {
+    en: 'The preview expired. You can still review and decline this warning. Acceptance is disabled.',
+    'zh-TW': '預覽已過期，不能接受警告。你仍可單獨核對並拒絕這條警告。',
   },
   本次授权范围: { en: 'Scope of this approval', 'zh-TW': '本次授權範圍' },
   '仅限当前单腿限价单和本次操作。未授权后续条件触发、OCO、多腿或自动追加订单。': {
@@ -14201,6 +14403,7 @@ export const messages = {
     en: 'Save replacement plan (does not cancel yet)',
     'zh-TW': '儲存替代計畫（尚不撤單）',
   },
+  剩余数量: { en: 'Remaining quantity', 'zh-TW': '剩餘數量' },
   按最终成交量生成替代草案: {
     en: 'Create replacement draft from final fills',
     'zh-TW': '按最終成交量產生替代草案',
@@ -16216,6 +16419,10 @@ export const messages = {
   缺少必要数据时: { en: 'When required data is missing', 'zh-TW': '缺少必要資料時' },
   观察标的: { en: 'Observed symbol', 'zh-TW': '觀察標的' },
   '记录 JSON': { en: 'Record JSON', 'zh-TW': '記錄 JSON' },
+  '无法保留 JSON 中的数字精度，请核对原始金额和数量。尚未保存。': {
+    en: 'A JSON number cannot be preserved exactly. Check the original amounts and quantities. Nothing has been saved.',
+    'zh-TW': '無法保留 JSON 中的數字精度，請核對原始金額和數量。尚未儲存。',
+  },
   '记录格式不完整，请按格式说明核对 JSON；尚未保存。': {
     en: 'The record format is incomplete. Check the JSON against the format description; nothing has been saved.',
     'zh-TW': '記錄格式不完整，請按格式說明核對 JSON；尚未儲存。',

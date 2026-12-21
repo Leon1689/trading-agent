@@ -275,6 +275,151 @@ test('IBKR: an unconfirmed empty snapshot cannot clear a prior order conflict', 
 
 const inactiveDetailPath = '/iserver/account/order/status/101';
 const inactiveRow = { ...openOrder, status: 'Inactive', timeInForce: 'CLOSE' };
+test('IBKR: contradictory original order aliases cannot certify a zero-fill cancellation', async () => {
+  for (const patch of [
+    { acctId: 'DU2' },
+    { accountCode: 'DU2' },
+    { acctcode: 'DU2' },
+    { orderType: 'Market' },
+    { timeInForce: 'DAY', tif: 'GTC' },
+    { account_id: 'DU2' },
+    { order_id: 102 },
+    { order_id: '0101' },
+    { orderRef: 'another' },
+    { clientOrderId: 'another' },
+    { order_ref: undefined, cOID: 'another' },
+    { local_order_id: 'another' },
+    { ticker: 'OTHER' },
+    { symbol: 'OTHER' },
+    { sec_type: 'OPT' },
+    { secType: 'OPT' },
+    { currency: 'JPY' },
+    { cashCcy: 'JPY' },
+    { conidex: '1234' },
+    { conidEx: '1234' },
+    { instrumentId: 1234 },
+    { quantity: '2.000001' },
+    { total_size: 20 },
+    { filled: '1' },
+    { cum_fill: '0.01' },
+    { remaining: '1' },
+    { order_status: 'Submitted' },
+    { filled: '0.000000001' },
+  ]) {
+    const row = { ...openOrder, remainingQuantity: 0, status: 'Cancelled', ...patch };
+    const f = fixture({ [book]: () => Response.json({ orders: [row], snapshot: true }) });
+    assert.deepEqual(
+      await f.gateway.find(order, 'test-01', '101'),
+      { lookupMiss: { kind: 'UNVERIFIED' } },
+      JSON.stringify(patch),
+    );
+    assert.deepEqual(
+      f.calls.map((x) => x.path),
+      ['/iserver/accounts', book],
+    );
+    assert.ok(f.calls.every((x) => x.method === 'GET'));
+  }
+});
+
+test('IBKR: optional aliases can veto but cannot identify an order or hide a second conflicting row', async () => {
+  for (const rows of [
+    [{ ...openOrder, orderId: 102, order_ref: 'other', order_id: '101' }],
+    [openOrder, { ...openOrder, orderId: 102, order_ref: undefined, orderRef: 'test-01' }],
+  ]) {
+    const f = fixture(
+      { [book]: () => Response.json({ orders: rows, snapshot: true }) },
+      { ...config, amendmentAccountIds: ['DU1'] },
+    );
+    assert.deepEqual(await f.gateway.find(order, 'test-01', '101'), {
+      lookupMiss: { kind: 'UNVERIFIED' },
+    });
+    assert.equal(f.calls.length, 2);
+  }
+});
+
+test('IBKR: comparable spellings and absent secondary aliases preserve the canonical stock observation', async () => {
+  for (const [status, alias, filledQuantity, remainingQuantity] of [
+    ['Cancelled', 'Canceled', 0, 0],
+    ['Canceled', 'Cancelled', 0, 0],
+    ['Partially Filled', 'PartiallyFilled', '0.125', '1.875'],
+    ['Filled', 'Filled', '2.0', 0],
+    ['PreSubmitted', null, 0, 2],
+  ]) {
+    const row = {
+      ...openOrder,
+      status,
+      order_status: alias,
+      order_ccp_status: 'Submitted',
+      order_id: '101',
+      filledQuantity,
+      remainingQuantity,
+      remaining: Number(remainingQuantity),
+      cum_fill: Number(filledQuantity),
+      filled: null,
+      quantity: '2.000000',
+      total_size: '2.0',
+      conidex: '265598',
+      conidEx: null,
+      account_id: null,
+      orderRef: null,
+      acctId: 'DU1',
+      order_status_description: 'not an order status',
+      ticker: 'AAPL',
+      secType: 'STK',
+      cashCcy: 'USD',
+      avgPrice: 95.4,
+      price: 100,
+      size: 25,
+    };
+    const f = fixture({ [book]: () => Response.json({ orders: [row], snapshot: true }) });
+    const observation = await f.gateway.find(order, 'test-01', '101');
+    assert.equal(observation.status, status);
+    assert.equal(observation.filledQuantity, filledQuantity);
+    assert.equal(observation.remainingQuantity, remainingQuantity);
+    assert.equal(observation.order_ccp_status, undefined);
+    assert.equal(observation.order_status_description, undefined);
+  }
+});
+
+test('IBKR: option contracts are counted separately from multipliers, descriptions and quoted sizes', async () => {
+  const option = {
+    ...order,
+    assetClass: 'OPTION',
+    expiration: '2027-06-18',
+    right: 'CALL',
+    strike: '100',
+    multiplier: 100,
+  };
+  const row = {
+    ...openOrder,
+    ticker: 'AAPL',
+    secType: 'OPT',
+    multiplier: 100,
+    description1: 'synthetic option',
+    localSymbol: 'AAPL  270618C00100000',
+    size: 200,
+    quantity: 2,
+  };
+  const f = fixture({ [book]: () => Response.json({ orders: [row], snapshot: true }) });
+  assert.equal((await f.gateway.find(option, 'test-01', '101')).status, 'PreSubmitted');
+  row.quantity = 200;
+  assert.deepEqual(await f.gateway.find(option, 'test-01', '101'), {
+    lookupMiss: { kind: 'UNVERIFIED' },
+  });
+});
+
+test('IBKR: conflicting order status aliases stop a second what-if preview', async () => {
+  const row = {
+    ...openOrder,
+    status: 'Cancelled',
+    order_status: 'Submitted',
+    remainingQuantity: 0,
+  };
+  const f = fixture({ [book]: () => Response.json({ orders: [row], snapshot: true }) });
+  await assert.rejects(f.gateway.preview(order, 'test-02'), { code: 'IBKR_POSITION_UNAVAILABLE' });
+  assert.ok(f.calls.every((x) => x.method === 'GET'));
+});
+
 const detailForInactive = {
   account: 'DU1',
   order_id: 101,
@@ -301,6 +446,41 @@ function inactiveFixture(detail, settings = { ...config, amendmentAccountIds: ['
     settings,
   );
 }
+test('IBKR: missing and inactive orders reject contradictory single-order aliases without importing broker prose', async () => {
+  for (const patch of [
+    { account_id: 'DU2' },
+    { acctId: 'DU2' },
+    { orderId: '201' },
+    { order_clearing_account: 'DU2' },
+    { orderType: 'Market' },
+    { order_ref: 'different' },
+    { clientOrderId: 'different' },
+    { orderRef: 'different' },
+    { conidex: '1234' },
+    { ticker: 'OTHER' },
+    { cashCcy: 'CAD' },
+    { secType: 'OPT' },
+    { totalSize: 20 },
+    { filledQuantity: 1 },
+    { remainingQuantity: 0 },
+    { remaining: 0 },
+    { status: 'Submitted' },
+  ]) {
+    const detail = { ...detailForInactive, ...patch };
+    const first = inactiveFixture(detail);
+    const list = await first.gateway.find(order, 'test-01', '101');
+    assert.equal(list.status, 'Inactive');
+    assert.deepEqual(list.inactiveDetail, { kind: 'MISMATCH' }, JSON.stringify(patch));
+    const second = fixture(
+      { [inactiveDetailPath]: () => Response.json(detail) },
+      { ...config, amendmentAccountIds: ['DU1'] },
+    );
+    assert.deepEqual(await second.gateway.find(order, 'test-01', '101'), {
+      lookupMiss: { kind: 'UNVERIFIED' },
+    });
+    assert.ok([...first.calls, ...second.calls].every((x) => x.method === 'GET'));
+  }
+});
 test('IBKR: an inactive same-contract order blocks a second preview even when the list reports no fill', async () => {
   const f = inactiveFixture(detailForInactive);
   await assert.rejects(f.gateway.preview(order, 'another'), { code: 'POSITION_ORDER_CONFLICT' });
@@ -444,6 +624,36 @@ test('IBKR reconnect: a separate status is advisory only and must identify the s
     });
   }
 });
+test('IBKR: a detail distinguishes unfilled size, order total, cumulative fill and request identifiers', async () => {
+  const detail = {
+    ...detailForInactive,
+    order_ref: 'test-01',
+    request_id: 'not-the-client-ref',
+    conidex: '265598',
+    status: 'PartiallyFilled',
+    order_status: 'Partially Filled',
+    order_ccp_status: '999',
+    total_size: '2.0',
+    totalSize: 2,
+    size: '1.75',
+    remainingQuantity: '1.750000',
+    cum_fill: '0.25',
+    filledQuantity: 0.25,
+  };
+  const f = fixture(
+    { [inactiveDetailPath]: () => Response.json(detail) },
+    { ...config, amendmentAccountIds: ['DU1'] },
+  );
+  assert.deepEqual(await f.gateway.find(order, 'test-01', '101'), {
+    lookupMiss: { kind: 'DETAIL_ONLY', status: 'Partially Filled' },
+  });
+  detail.order_ref = 'different';
+  detail.request_id = 'test-01';
+  assert.deepEqual(await f.gateway.find(order, 'test-01', '101'), {
+    lookupMiss: { kind: 'UNVERIFIED' },
+  });
+  assert.ok(f.calls.every((x) => x.method === 'GET'));
+});
 test('IBKR reconnect: a missing order cannot expand detail access or read a different account by reusing an identifier', async () => {
   for (const [raw, settings, value] of [
     [undefined, { ...config, amendmentAccountIds: ['DU1'] }, []],
@@ -527,4 +737,78 @@ test('PAPER anonymous rows never conceal a colliding contract, unknown metadata 
       ['/iserver/secdef/search'],
     );
   }
+});
+
+test('IBKR: initial recovery by customer reference must not bind a recycled or ambiguous broker id', async () => {
+  for (const other of [
+    { ...openOrder, order_ref: 'other' },
+    { ...openOrder, order_ref: 'other', orderId: 222, order_id: 101 },
+    { ...openOrder, order_ref: 'other', orderId: 222, cOID: 'test-01' },
+  ]) {
+    const f = fixture({
+      [book]: () => Response.json({ orders: [openOrder, other], snapshot: true }),
+    });
+    assert.deepEqual(await f.gateway.find(order, 'test-01', undefined), {
+      lookupMiss: { kind: 'UNVERIFIED' },
+    });
+    assert.ok(f.calls.every((x) => x.method === 'GET'));
+  }
+  const other = { ...openOrder, order_ref: 'other', orderId: 222 };
+  const f = fixture({
+    [book]: () => Response.json({ orders: [openOrder, other], snapshot: true }),
+  });
+  assert.equal((await f.gateway.find(order, 'test-01', undefined)).orderId, '101');
+});
+
+test('IBKR: a truncated book or an incomplete terminal row cannot clear a same-contract preflight', async () => {
+  const cancelled = { ...openOrder, status: 'Cancelled', remainingQuantity: 0 };
+  for (const patch of [
+    { remainingQuantity: 1 },
+    { filledQuantity: undefined },
+    { filledQuantity: 3 },
+    { totalSize: undefined },
+    { status: 'Filled', filledQuantity: 1 },
+    { conid: 999, conidex: String(order.conid) },
+    { cashCcy: 'USD', currency: 'CAD' },
+  ]) {
+    const f = fixture({
+      [book]: () => Response.json({ orders: [{ ...cancelled, ...patch }], snapshot: true }),
+    });
+    await assert.rejects(f.gateway.preview(order, 'test-02'));
+    assert.ok(f.calls.every((x) => x.method === 'GET'));
+  }
+  const page = Array.from({ length: 1000 }, (_, i) => ({
+    ...cancelled,
+    orderId: i + 1,
+    order_ref: 'client-' + i,
+  }));
+  const f = fixture({ [book]: () => Response.json({ orders: page, snapshot: true }) });
+  await assert.rejects(f.gateway.preview(order, 'test-02'));
+  assert.ok(f.calls.every((x) => x.method === 'GET'));
+  const g = fixture({ [book]: () => Response.json({ orders: [cancelled], snapshot: true }) });
+  assert.ok((await g.gateway.preview(order, 'test-02')).session.isPaper);
+});
+
+test('IBKR: wire numbers cannot round a fractional identity, total or nonzero fill to a clean cancellation', async () => {
+  for (const [name, numeric] of [
+    ['orderId', '101.000000000000000001'],
+    ['order_id', '101.000000000000000001'],
+    ['conid', '265598.0000000000001'],
+    ['totalSize', '2.0000000000000001'],
+    ['total_size', '2.0000000000000001'],
+    ['filled', '1e-999'],
+    ['filledQuantity', '1e-999'],
+  ]) {
+    const row = { ...openOrder, status: 'Cancelled', remainingQuantity: 0, [name]: 'wire-value' };
+    const body = JSON.stringify({ orders: [row], snapshot: true }).replace('"wire-value"', numeric);
+    const f = fixture({ [book]: () => new Response(body) });
+    await assert.rejects(f.gateway.find(order, 'test-01', '101'), { code: 'IBKR_SCHEMA' }, name);
+    assert.ok(f.calls.every((x) => x.method === 'GET'));
+  }
+  const body = JSON.stringify({ orders: [openOrder], snapshot: true }).replace(
+    '"totalSize":2',
+    '"totalSize":2.000000',
+  );
+  const f = fixture({ [book]: () => new Response(body) });
+  assert.equal((await f.gateway.find(order, 'test-01', '101')).status, 'PreSubmitted');
 });

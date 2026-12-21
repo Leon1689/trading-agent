@@ -20,6 +20,7 @@ export function hubOptions(argv) {
     profile,
     port: '5001',
     keychain: false,
+    amend: false,
     mobile: false,
     tailscale: false,
     open: false,
@@ -41,6 +42,9 @@ export function hubOptions(argv) {
       )
         fail('OPTIONS');
       options.port = value;
+    } else if (key === '--allow-price-change') {
+      if (profile !== 'paper-orders') fail('OPTIONS');
+      options.amend = true;
     } else if (key === '--authorize-selected-paper') {
       if (!['paper-orders', 'paper-research'].includes(profile)) fail('OPTIONS');
     } else if (
@@ -51,6 +55,7 @@ export function hubOptions(argv) {
   }
   if (options.tailscale && (options.mobile || !['local', 'research'].includes(profile)))
     fail('OPTIONS');
+  if (options.amend && (options.mobile || !seen.has('--authorize-selected-paper'))) fail('OPTIONS');
   if (options.keychain && !['research', 'paper-research'].includes(profile)) fail('OPTIONS');
   if (options.menu && argv.length !== 1) fail('OPTIONS');
   if (
@@ -218,7 +223,15 @@ async function launchProfile(opts, mobile) {
     return openWorkbench(config, mobile);
   }
   const { openOrderDesk } = await import('./ibkr-paper-orders.mjs');
-  return openOrderDesk(['--authorize-selected-paper', '--port', opts.port], mobile);
+  return openOrderDesk(
+    [
+      '--authorize-selected-paper',
+      ...(opts.amend ? ['--allow-price-change'] : []),
+      '--port',
+      opts.port,
+    ],
+    mobile,
+  );
 }
 async function main(argv) {
   process.umask(0o077);
@@ -279,7 +292,9 @@ async function main(argv) {
             ? 'DeepSeek 研究，按用量计费，未连接券商'
             : opts.profile === 'paper-read'
               ? 'IBKR PAPER 只读，临时数据'
-              : 'IBKR PAPER，交易需本人逐笔确认'),
+              : opts.amend
+                ? 'IBKR PAPER · 已允许改价，交易与改价需本人逐笔确认'
+                : 'IBKR PAPER，交易需本人逐笔确认'),
     );
     if (mobile)
       console.log('手机专用回环端口 ' + mobile.port + ' · 需自行配置私人 Serve 和设备配对。');

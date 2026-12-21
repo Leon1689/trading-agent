@@ -248,12 +248,14 @@ test('IBKR snapshot paginates positions, filters unrelated activity and separate
   const p = createProviders(
     {
       ibkr: { baseUrl: 'https://localhost:5000/v1/api', accountIds: ['DU1'] },
-      limits: { ...limits, maxItems: 200 },
+      limits: { ...limits, maxItems: 200, timeoutMs: 7500 },
     },
     {
       fetchImpl: async (url, init) => {
         calls.push(url.pathname);
         assert.equal(init.method, 'GET');
+        if (url.pathname.endsWith('/iserver/accounts'))
+          return response({ accounts: ['DU1', 'DU2'], selectedAccount: 'DU1', isPaper: true });
         if (url.pathname.endsWith('/accounts'))
           return response([
             { id: 'DU1', currency: 'USD' },
@@ -270,13 +272,13 @@ test('IBKR snapshot paginates positions, filters unrelated activity and separate
           return response(
             Array.from({ length: 100 }, (_, i) => ({
               acctId: 'DU1',
-              conid: i,
+              conid: i + 1,
               position: 2,
               currency: 'USD',
             })),
           );
         if (url.pathname.endsWith('/positions/1'))
-          return response([{ acctId: 'DU1', conid: 100, position: 3, avgCost: 50 }]);
+          return response([{ acctId: 'DU1', conid: 101, position: 3, avgCost: 50 }]);
         if (url.pathname.endsWith('/orders'))
           return response({
             snapshot: true,
@@ -312,13 +314,14 @@ test('IBKR snapshot paginates positions, filters unrelated activity and separate
   assert.equal(result.data.coverage.historicalLedgerComplete, false);
   assert.equal(result.complete, false);
   assert.equal(result.asOf, null);
-  assert.equal(calls.length, 8);
-  assert.equal(calls.filter((x) => x === '/v1/api/iserver/accounts').length, 1);
+  assert.equal(calls.length, 9);
+  assert.equal(calls.filter((x) => x === '/v1/api/iserver/accounts').length, 2);
+  assert.equal(calls.at(-1), '/v1/api/iserver/accounts');
   assert.ok(
     calls.indexOf('/v1/api/iserver/accounts') < calls.indexOf('/v1/api/iserver/account/orders'),
   );
-  assert.equal(result.environment, 'UNKNOWN');
-  assert(result.missing.includes('ibkr_session_unverified'));
+  assert.equal(result.environment, 'PAPER');
+  assert(!result.missing.includes('ibkr_session_unverified'));
 });
 
 test('IBKR unavailable orders or executions are unknown, never empty success', async () => {

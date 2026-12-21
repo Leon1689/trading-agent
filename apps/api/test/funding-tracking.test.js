@@ -8,6 +8,8 @@ import { browserSession } from './paper-session-fixture.js';
 
 import {
   accountProvider,
+  budget,
+  check,
   instant,
   sample,
   providerConfig,
@@ -176,4 +178,131 @@ test('without a local plan explicit refresh never accesses the provider', async 
   assert.equal(empty.observation, null);
   assert.equal((await f.post(read, refresh)).status, 403);
   assert.equal(f.state.reads, 0);
+});
+
+const local = { ...grant, refresh: false };
+const protect = '/api/execution-budgets/check';
+async function aligned(t, policy = budget) {
+  const f = await setup(t);
+  await f.select();
+  const first = await f.status();
+  const old = await f.ok(await f.post(url + 'review', startRequest(first)));
+  await f.ok(await f.post('/api/execution-budgets', policy, 'PUT'));
+  f.state.t += 1000;
+  const risk = await f.ok(await f.post(protect, check));
+  const saved = await f.ok(await f.post(read, local));
+  return {
+    ...f,
+    first,
+    old,
+    risk,
+    saved,
+    adopt: { ...local, useProtection: saved.protectionOffer },
+  };
+}
+test('a human may explicitly align tracking with the newer checked protection snapshot without another broker request or approval', async (t) => {
+  const f = await aligned(t);
+  assert.equal(f.risk.status, 'CHECKED');
+  assert.deepEqual(f.saved.issues, ['TRACKING_READ_CHANGED']);
+  assert.equal(f.saved.observation, null);
+  const offer = f.saved.protectionOffer;
+  assert.ok(offer);
+  assert.notEqual(offer.snapshotId, f.first.observation.snapshotId);
+  assert.equal(offer.receivedAt, f.risk.receivedAt);
+  assert.equal(f.store.require('fundingRead', 'DU1').snapshotId, f.first.observation.snapshotId);
+  const result = await f.ok(await f.post(read, f.adopt));
+  assert.equal(result.phase, 'NOT_TRACKED');
+  assert.equal(result.observation.snapshotId, offer.snapshotId);
+  assert.equal(result.protectionOffer, undefined);
+  assert.equal(result.moneyTransferred || result.tradingAuthority || result.orderSubmitted, false);
+  assert.equal((await f.post(read, f.adopt)).status, 409);
+  assert.notEqual((await f.post(url + 'confirm', sign(f.old))).status, 200);
+  assert.equal(f.store.list('fundingDecision').length, 0);
+  const newCard = await f.ok(await f.post(url + 'review', startRequest(result)));
+  assert.equal((await f.ok(await f.post(url + 'confirm', sign(newCard)))).phase, 'ACTIVE');
+  assert.deepEqual(await f.ok(await f.post(protect, { ...check, refresh: false })), f.risk);
+  assert.equal(f.state.reads, 2);
+  assert.equal(f.store.list('tradeIntent').length, 0);
+});
+
+test('only the browser and current account selection that requested both reads can accept the exact offer', async (t) => {
+  const f = await aligned(t);
+  const other = await f.other();
+  await f.select('DU1', 0, other);
+  assert.equal((await other.ok(await other.post(read, local))).protectionOffer, undefined);
+  assert.equal((await other.post(read, f.adopt)).status, 409);
+  const offer = f.adopt.useProtection;
+  for (const [patch, code] of [
+    [{ refresh: true }, 400],
+    [{ allowedScopes: ['trade', 'compute'] }, 403],
+    [{ allowedScopes: [...grant.allowedScopes, 'files'] }, 409],
+    [{ useProtection: { ...offer, snapshotId: f.first.observation.snapshotId } }, 409],
+    [{ useProtection: { ...offer, source: 'IBKR_PAPER_READ' } }, 409],
+    [{ useProtection: { ...offer, expiresAt: '2099-01-01T00:00:00Z' } }, 409],
+    [{ useProtection: { ...offer, orderSubmitted: true } }, 400],
+    [{ useProtection: { ...offer, fingerprint: '0'.repeat(64) } }, 409],
+  ])
+    assert.equal((await f.post(read, { ...f.adopt, ...patch })).status, code);
+  await f.select('DU2', 1);
+  await f.select('DU1', 2);
+  assert.equal((await f.post(read, f.adopt)).status, 409);
+  assert.equal((await f.post(read, { ...f.adopt, selectionRevision: 3 })).status, 409);
+  const changed = await f.ok(await f.post(read, { ...local, selectionRevision: 3 }));
+  assert.equal(changed.protectionOffer, undefined);
+  assert.equal(f.store.require('fundingRead', 'DU1').snapshotId, f.first.observation.snapshotId);
+  assert.equal(f.store.list('fundingDecision').length, 0);
+  assert.equal(f.state.reads, 2);
+  assert.doesNotMatch(
+    JSON.stringify(f.saved),
+    /selectionKey|humanSessionId|PRIVATE-NOT-EXPORTED|sourceKey/,
+  );
+});
+
+test('hitting a stop, an in-flight refresh or a new review invalidates the entire prior choice', async (t) => {
+  const hit = await aligned(t, {
+    ...budget,
+    protection: { ...budget.protection, pauseAtNavMinor: '1000000' },
+  });
+  assert.equal(hit.risk.stop, 'NAV_FLOOR');
+  assert.equal(hit.saved.protectionOffer, undefined);
+  const f = await aligned(t);
+  const start = Promise.withResolvers();
+  const done = Promise.withResolvers();
+  f.state.delay = () => {
+    start.resolve();
+    return done.promise;
+  };
+  const pending = f.post(protect, check);
+  await start.promise;
+  assert.equal((await f.post(read, f.adopt)).status, 409);
+  assert.equal((await f.ok(await f.post(read, local))).protectionOffer, undefined);
+  done.resolve();
+  assert.equal((await f.ok(await pending)).status, 'CHECKED');
+  const replacement = (await f.ok(await f.post(read, local))).protectionOffer;
+  assert.ok(replacement);
+  assert.notEqual(replacement.snapshotId, f.adopt.useProtection.snapshotId);
+  assert.equal((await f.post(read, f.adopt)).status, 409);
+  const result = await f.ok(await f.post(read, { ...local, useProtection: replacement }));
+  assert.equal(result.observation.snapshotId, replacement.snapshotId);
+  assert.equal(f.state.reads, 3);
+  assert.equal(f.store.list('fundingDecision').length, 0);
+});
+
+test('a first protected snapshot also requires explicit reuse and cannot stand in for a confirmed funding decision', async (t) => {
+  const f = await setup(t);
+  await f.select();
+  await f.ok(await f.post('/api/execution-budgets', budget, 'PUT'));
+  await f.ok(await f.post(protect, check));
+  const held = await f.ok(await f.post(read, local));
+  assert.equal(held.observation, null);
+  assert.ok(held.protectionOffer);
+  assert.equal(f.store.list('fundingRead').length, 0);
+  const forged = { ...startRequest(held), snapshotId: held.protectionOffer.snapshotId };
+  assert.equal((await f.post(url + 'review', forged)).status, 409);
+  const next = await f.ok(await f.post(read, { ...local, useProtection: held.protectionOffer }));
+  assert.equal(next.observation.snapshotId, held.protectionOffer.snapshotId);
+  assert.equal(next.phase, 'NOT_TRACKED');
+  assert.equal(f.state.reads, 1);
+  assert.equal(f.store.list('fundingDecision').length, 0);
+  assert.equal(f.store.list('tradeIntent').length, 0);
 });

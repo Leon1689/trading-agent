@@ -6,6 +6,8 @@ import {
 } from '../../domain/src/order-replacement.ts';
 
 const source = {
+  status: 'ACKNOWLEDGED',
+  clientOrderId: 'local',
   brokerOrderId: '101',
   fields: { quantity: 2 },
   receipt: {
@@ -18,6 +20,19 @@ const source = {
 };
 test('replacement final cancellation requires explicit whole, bounded quantities and exact broker identity', () => {
   assert.equal(cancelledFilledQuantity(source), 1);
+  assert.equal(
+    cancelledFilledQuantity({ ...source, lookupGap: { detail: { kind: 'UNVERIFIED' } } }),
+    null,
+  );
+  assert.equal(cancelledFilledQuantity({ ...source, status: 'CANCEL_PENDING' }), null);
+  assert.equal(
+    cancelledFilledQuantity({
+      ...source,
+      clientOrderId: 'local',
+      receipt: { ...source.receipt, order_ref: 'other' },
+    }),
+    null,
+  );
   for (const filled of [null, undefined, '', ' ', false, -1, 3, 0.5, '1e0', '0.99999999999999999'])
     assert.equal(
       cancelledFilledQuantity({
@@ -29,6 +44,11 @@ test('replacement final cancellation requires explicit whole, bounded quantities
   for (const patch of [
     { snapshot: false },
     { orderId: '102' },
+    { order_id: '102' },
+    { order_status: 'Submitted' },
+    { remaining: 1 },
+    { filled: 2 },
+    { total_size: 1 },
     { remainingQuantity: null },
     { remainingQuantity: 1 },
     { remainingQuantity: '0.00000000000000000001' },

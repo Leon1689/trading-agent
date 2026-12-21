@@ -1,3 +1,4 @@
+import { HumanChallengeSchema } from '../../../packages/contracts/src/api.ts';
 import { toPublicJson } from '../src/http.ts';
 import { responseContracts } from '../src/response-contracts.ts';
 import test from 'node:test';
@@ -30,8 +31,12 @@ function fixture(options = {}) {
     id: 'draft',
     revision: 1,
     status: 'PREVIEWED',
+    state: { kind: 'PREVIEWED' },
+    requiresHumanConfirmation: true,
     fields: stock,
     mode: 'IBKR_PAPER',
+    preview: { amount: '100 USD' },
+    expiresAt: new Date(now + 300000).toISOString(),
   };
   const call =
     (name, value) =>
@@ -91,6 +96,7 @@ function fixture(options = {}) {
         return {
           ...record,
           id,
+          state: { kind: 'AWAITING_HUMAN', action: input.action, previous: record.state },
           confirmationToken: token,
           confirmAction: input.action,
           confirmationExpiresAt: new Date(now + 120000).toISOString(),
@@ -542,6 +548,195 @@ test('expired, edited and restarted human challenges cannot reach confirmation',
     assert.equal(response.status, 403, action);
     assert.equal(f.calls.filter((value) => value.name === 'human.confirm').length, 0);
   }
+});
+
+test('human challenges bind their action, effective state, identity and expiry to the displayed order', async () => {
+  const f = fixture();
+  const browser = await f.login();
+  const response = await browser.post('/api/human/order-drafts/draft/challenge', {
+    revision: 1,
+    action: 'SUBMIT',
+  });
+  const { data } = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(HumanChallengeSchema.safeParse(data).success, true);
+  for (const change of [
+    (c) => {
+      c.id = 'other';
+    },
+    (c) => {
+      c.revision++;
+    },
+    (c) => {
+      c.action = 'REPLY';
+    },
+    (c) => {
+      c.challengeId = 'short';
+    },
+    (c) => {
+      c.triggerScope.canRestUntilExpiry = false;
+    },
+    (c) => {
+      c.triggerScope.brokerTriggers = 'OCO';
+    },
+    (c) => {
+      c.triggerScope.maxLegs = 2;
+    },
+    (c) => {
+      c.triggerScope.automaticOrders = 1;
+    },
+    (c) => {
+      c.order.mode = 'LIVE';
+    },
+    (c) => {
+      c.order.confirmAction = 'CANCEL';
+    },
+    (c) => {
+      c.order.state.previous.kind = 'ACKNOWLEDGED';
+    },
+    (c) => {
+      c.order.status = 'AWAITING_BROKER_REPLY';
+    },
+    (c) => {
+      c.order.requiresHumanConfirmation = false;
+    },
+    (c) => {
+      c.order.approval = {};
+    },
+    (c) => {
+      c.order.confirmationToken = token;
+    },
+    (c) => {
+      c.order.fields.limitPrice = undefined;
+    },
+    (c) => {
+      c.order.fields.assetClass = 'OPTION';
+    },
+    (c) => {
+      c.order.fields.right = 'PUT';
+    },
+    (c) => {
+      c.order.fields.type = 'STOP';
+    },
+    (c) => {
+      c.order.lookupGap = {};
+    },
+    (c) => {
+      c.order.preview = null;
+    },
+    (c) => {
+      c.order.expiresAt = '2026-12-06T00:00:05Z';
+    },
+    (c) => {
+      c.expiresAt = '2026-12-06T00:02:01Z';
+    },
+  ]) {
+    const altered = structuredClone(data);
+    change(altered);
+    assert.equal(HumanChallengeSchema.safeParse(altered).success, false, String(change));
+  }
+  assert.equal(f.calls.filter((x) => x.name === 'human.confirm').length, 0);
+});
+
+test('a warning or cancellation card cannot omit the target and may outlive the preview only to decline or cancel', async () => {
+  for (const action of ['REPLY', 'DECLINE', 'CANCEL']) {
+    const f = fixture();
+    const cancel = action === 'CANCEL';
+    const status = cancel ? 'ACKNOWLEDGED' : 'AWAITING_BROKER_REPLY';
+    Object.assign(f.record, {
+      status,
+      state: cancel
+        ? { kind: 'PARTIALLY_FILLED', filledQuantity: 1, remainingQuantity: 1 }
+        : { kind: status },
+      ...(cancel
+        ? { fields: { ...stock, quantity: 2 }, brokerOrderId: '101' }
+        : { warnings: ['Synthetic warning'] }),
+      ...(action !== 'REPLY' ? { expiresAt: '2000-01-01T00:00:00Z' } : {}),
+    });
+    const browser = await f.login();
+    const response = await browser.post('/api/human/order-drafts/draft/challenge', {
+      revision: 1,
+      action,
+    });
+    assert.equal(response.status, 200, action);
+    const { data } = await response.json();
+    assert.equal(data.triggerScope.canRestUntilExpiry, action === 'REPLY');
+    assert.ok(HumanChallengeSchema.safeParse(data).success);
+    if (cancel) delete data.order.brokerOrderId;
+    else data.order.warnings = ['  '];
+    assert.equal(HumanChallengeSchema.safeParse(data).success, false);
+    assert.equal(f.calls.filter((x) => x.name === 'human.confirm').length, 0);
+  }
+});
+
+test('a different valid set of order terms cannot be substituted while issuing a challenge', async () => {
+  for (const change of [
+    (order) => {
+      order.revision--;
+    },
+    (order) => {
+      order.revision++;
+    },
+    (order) => {
+      order.fields.accountId = 'DU2';
+    },
+    (order) => {
+      order.fields.limitPrice = '110.00';
+    },
+    (order) => {
+      order.fields.side = 'SELL';
+    },
+    (order) => {
+      order.fields.conid = 999;
+    },
+    (order) => {
+      order.fields.timeInForce = 'GTC';
+    },
+    (order) => {
+      order.preview.amount = '200 USD';
+    },
+    (order) => {
+      order.expiresAt = '2026-12-06T00:10:00Z';
+    },
+  ]) {
+    const f = fixture({
+      configure(ports) {
+        const review = ports.humanOrders.review;
+        ports.humanOrders.review = async (...args) => {
+          const order = structuredClone(await review(...args));
+          change(order);
+          return order;
+        };
+      },
+    });
+    const browser = await f.login();
+    const response = await browser.post('/api/human/order-drafts/draft/challenge', {
+      revision: 1,
+      action: 'SUBMIT',
+    });
+    assert.equal(response.status, 502, String(change));
+    assert.equal((await response.json()).error.code, 'INVALID_RESPONSE');
+    assert.equal(f.calls.filter((x) => x.name === 'human.confirm').length, 0);
+  }
+});
+
+test('a mismatched account or stale revision cannot even freeze a review', async () => {
+  const f = fixture({
+    configure: (ports) => {
+      ports.positions.accounts = accountCatalogue;
+    },
+  });
+  const browser = await f.login();
+  const path = '/api/human/order-drafts/draft/challenge';
+  assert.equal((await browser.post(path, { revision: 2, action: 'SUBMIT' })).status, 409);
+  const switched = await browser.post('/api/session/account-selection', {
+    revision: 0,
+    accountId: 'DU2',
+  });
+  assert.equal(switched.status, 200);
+  assert.equal((await browser.post(path, { revision: 1, action: 'SUBMIT' })).status, 403);
+  assert.equal(f.calls.filter((x) => x.name === 'human.review').length, 0);
+  assert.equal(f.record.revision, 1);
 });
 
 test('no live-account draft or malformed review can issue a confirmation', async () => {

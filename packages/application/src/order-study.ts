@@ -111,16 +111,37 @@ export function createOrderStudies(ports: OrderStudyPorts): OrderStudies {
     revision: number,
     last: NonNullable<OrderStudyRecord['last']>,
   ): string => ports.digest([id, revision, last.observation]);
-  const receipt = (id: string, eventId: string): Receipt | null => {
+  const receipt = (record: OrderStudyRecord, eventId: string): Receipt | null => {
+    const { id, last } = record;
     const value = ports.receipt(key(id, eventId));
     if (value === null) return null;
     const parsed = OrderStudyReceiptSchema.safeParse(value);
     requireStudy(
-      parsed.success &&
+      last &&
+        parsed.success &&
         parsed.data.studyId === id &&
         parsed.data.outcome.observation.eventId === eventId &&
         parsed.data.requestHash === fingerprint(id, parsed.data.eventRevision, parsed.data.outcome),
     );
+    const { eventRevision, outcome } = parsed.data;
+    const { checkedAt, observation, ...result } = outcome;
+    if (eventId === last.observation.eventId) {
+      requireStudy(
+        eventRevision === record.observations && ports.digest(outcome) === ports.digest(last),
+      );
+    } else {
+      // Only a non-triggering observation can precede another accepted quote.
+      requireStudy(
+        eventRevision < record.observations &&
+          result.match === 'NONE' &&
+          Date.parse(record.createdAt) <= Date.parse(checkedAt) &&
+          Date.parse(checkedAt) <= Date.parse(last.checkedAt) &&
+          Date.parse(observation.asOf) <= Date.parse(checkedAt) &&
+          Date.parse(observation.asOf) < Date.parse(last.observation.asOf),
+      );
+    }
+    const calculated = studyOutcome(record.spec, observation, Date.parse(checkedAt));
+    requireStudy(ports.digest(result) === ports.digest(calculated));
     return parsed.data;
   };
   const verify = (value: unknown, id: string, account: string): OrderStudyRecord => {
@@ -134,17 +155,7 @@ export function createOrderStudies(ports: OrderStudyPorts): OrderStudies {
       '当前账户未找到此规则。',
       404,
     );
-    const last = record.last;
-    if (last) {
-      const evidence = receipt(id, last.observation.eventId);
-      requireStudy(
-        evidence?.eventRevision === record.observations &&
-          ports.digest(evidence.outcome) === ports.digest(last),
-      );
-      const { checkedAt, observation, ...result } = last;
-      const calculated = studyOutcome(record.spec, observation, Date.parse(checkedAt));
-      requireStudy(ports.digest(result) === ports.digest(calculated));
-    }
+    if (record.last) requireStudy(receipt(record, record.last.observation.eventId));
     return record;
   };
   const view = (record: OrderStudyRecord, context: StudyContext): OrderStudyView => {
@@ -178,11 +189,10 @@ export function createOrderStudies(ports: OrderStudyPorts): OrderStudies {
       const observation = checking?.observation;
       if (observation) {
         observation.prices.sort((a, b) => a.conid - b.conid);
-        const prior = receipt(id, observation.eventId);
+        const prior = receipt(record, observation.eventId);
         if (prior) {
           requireStudy(
-            prior.requestHash === ports.digest([id, revision, observation]) &&
-              prior.eventRevision <= record.observations,
+            prior.requestHash === ports.digest([id, revision, observation]),
             'STUDY_EVENT_CONFLICT',
             '同一事件编号不能替换报价或版本。',
           );

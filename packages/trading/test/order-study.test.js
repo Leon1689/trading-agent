@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { TradingStore } from '../../infrastructure/src/trading-store.ts';
 import { createOrderStudyAdapter } from '../../infrastructure/src/order-study-adapter.ts';
-import { OrderStudyViewSchema } from '../../contracts/src/order-study.ts';
+import { OrderStudyViewSchema, studyReplySchema } from '../../contracts/src/order-study.ts';
 import {
   access,
   instant,
@@ -337,4 +337,75 @@ test('order study rolls back both records and audit on cancellation after a writ
     )
     .run();
   assert.throws(() => f.api.query(list, ctx), { code: 'STUDY_EVIDENCE_INVALID' });
+});
+
+test('a selected study cannot change terms or replace its last quote while closing or expiring', (t) => {
+  for (const action of ['check', 'cancel']) {
+    const f = fixture(t);
+    const initial = f.create(oco, { expiresAt: iso(5) });
+    const first = event(initial, [{ ...quote, last: '100' }]);
+    const open = f.api.check(first, ctx);
+    assert.ok(studyReplySchema('check', first, initial.record).safeParse(open).success);
+    const request = action === 'check' ? event(open, [quote], { eventId: 'next' }) : mutation(open);
+    f.advance(action === 'check' ? 5 : 1);
+    const closed = f.api[action](request, ctx);
+    const reply = studyReplySchema(action, request, open.record);
+    assert.ok(reply.safeParse(closed).success);
+    for (const change of [
+      (v) => {
+        v.record.createdAt = iso(-1);
+      },
+      (v) => {
+        v.record.spec.fees = '9.99';
+      },
+      (v) => {
+        v.record.last.observation.source = 'other';
+      },
+      (v) => {
+        v.record.last.observation.prices[0].last = '101';
+      },
+    ]) {
+      const changed = structuredClone(closed);
+      change(changed);
+      assert.ok(OrderStudyViewSchema.safeParse(changed).success);
+      assert.equal(reply.safeParse(changed).success, false, String(change));
+    }
+  }
+});
+
+test('an older study event must still reconcile when replayed after another observation and restart', (t) => {
+  const f = fixture(t);
+  const first = f.create({ ...combo, netLimit: '99.99' });
+  const open = f.check(first, [optionQuote, quote]);
+  assert.equal(open.record.state, 'OPEN');
+  f.advance(1);
+  const hit = f.check(open, [quote, { ...optionQuote, ask: '1.99', bid: '1.99' }], {
+    eventId: 'q2',
+    asOf: iso(1),
+  });
+  assert.equal(hit.record.state, 'MATCHED');
+  f.restart();
+  assert.deepEqual(f.check(first, [quote, optionQuote]), hit);
+  const original = event(first, [optionQuote, quote]);
+  const replay = studyReplySchema('check', original, first.record);
+  assert.ok(replay.safeParse(open).success);
+  assert.ok(replay.safeParse(hit).success);
+  assert.equal(replay.safeParse(first).success, false);
+  const old = f.store.list('orderStudyObservation').find((row) => row.eventRevision === 1);
+  assert.ok(old);
+  const alter = f.store.db.prepare(
+    "UPDATE records SET body=json_set(body,'$.outcome',json(?)) WHERE kind='orderStudyObservation' AND id=?",
+  );
+  for (const patch of [
+    { cashFlowAfterFeesMinor: '-20124' },
+    { match: 'COMBO' },
+    { checkedAt: iso(2) },
+    { checkedAt: iso(-1) },
+  ]) {
+    alter.run(JSON.stringify({ ...old.outcome, ...patch }), old.id);
+    assert.throws(() => f.check(first, [quote, optionQuote]), { code: 'STUDY_EVIDENCE_INVALID' });
+  }
+  assert.equal(f.store.list('orderStudyObservation').length, 2);
+  assert.equal(f.store.list('orderStudy')[0].revision, 3);
+  assert.equal(f.store.list('order').length, 0);
 });

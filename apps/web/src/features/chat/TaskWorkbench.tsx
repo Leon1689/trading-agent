@@ -1,4 +1,8 @@
-import { ibkrPaperAccountPattern } from '../../../../../packages/contracts/src/account-id.ts';
+import { StockSentence } from './StockSentence.tsx';
+import {
+  isIbkrPaperAccountId,
+  ibkrPaperAccountPattern,
+} from '../../../../../packages/contracts/src/account-id.ts';
 import { PredictionSelection } from './research/PredictionSelection.tsx';
 import { StrategyClarification } from './StrategyClarification.tsx';
 import { OrderStudy } from './OrderStudy.tsx';
@@ -179,7 +183,17 @@ export function TaskWorkbench({
         />
       ) : (
         <form
-          key={`${kind}-${accountId}`}
+          key={
+            kind === 'order'
+              ? JSON.stringify([
+                  kind,
+                  accountId,
+                  selectionRevision,
+                  chatId,
+                  scopes.includes('trade'),
+                ])
+              : `${kind}-${accountId}`
+          }
           onSubmit={(event) => {
             void submit(event);
           }}
@@ -380,7 +394,12 @@ export function TaskWorkbench({
                   '此处只准备 IBKR PAPER 草案；提交必须到收件箱重新核对并点击 Human in the loop。',
                 )}
               </p>
-              <div className="form-grid">
+              {assetClass === 'STOCK' &&
+                scopes.includes('trade') &&
+                isIbkrPaperAccountId(accountId) && (
+                  <StockSentence accountId={accountId} busy={busy} />
+                )}
+              <div className="form-grid" key={assetClass}>
                 <label>
                   {t('模拟账户')}
                   <input

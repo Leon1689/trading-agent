@@ -6,7 +6,8 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { promisify, isDeepStrictEqual } from 'node:util';
+import { ConversionLimitSchema } from '../packages/contracts/src/conversion-policy.ts';
 import { paperOptions, verifyPaperSession } from './ibkr-paper-read.mjs';
 import { isIbkrPaperAccountId } from '../packages/contracts/src/account-id.ts';
 import { DeploymentConfigurationSchema } from '../packages/contracts/src/deployment-config.ts';
@@ -51,8 +52,15 @@ export function orderOptions(input) {
   } else if (argv.length) refuse('OPTIONS');
   return { baseUrl, amend, open, draft };
 }
-export function orderProfile(argv, accountId) {
-  const { baseUrl, amend } = orderOptions(argv);
+export function orderProfile(argv, accountId, conversion) {
+  const { baseUrl, amend, draft } = orderOptions(argv);
+  if (
+    conversion !== undefined &&
+    (draft ||
+      !ConversionLimitSchema.safeParse(conversion).success ||
+      conversion.accountId !== accountId)
+  )
+    refuse('IDENTITY');
   if (!isIbkrPaperAccountId(accountId)) refuse('IBKR_PAPER_SESSION_REQUIRED');
   return DeploymentConfigurationSchema.parse({
     providers: { ibkr: { baseUrl, accountIds: [accountId], paperOnly: true } },
@@ -64,6 +72,7 @@ export function orderProfile(argv, accountId) {
         requireSingleAccount: true,
         accountIds: [accountId],
         ...(amend ? { amendmentAccountIds: [accountId] } : {}),
+        ...(conversion ? { conversionLimits: [conversion] } : {}),
       },
     },
     computer: { files: { read: false, write: false }, shell: { enabled: false, write: false } },
@@ -113,39 +122,50 @@ export function addLocalDraft(orders, accountId, draft) {
   return 'CREATED';
 }
 
-export async function openOrderDesk(input, mobile) {
+export function validateOrderDesk(runtime, argv, accountId, conversion) {
+  const expected = orderProfile(argv, accountId, conversion);
+  const { execution, providers, pi, scheduler, orderMonitoring, strategyMonitoring, computer } =
+    runtime;
+  if (
+    execution.mode !== 'IBKR_PAPER' ||
+    !isDeepStrictEqual(execution.ibkr, expected.execution.ibkr) ||
+    !providers.ibkr?.paperOnly ||
+    providers.ibkr.baseUrl !== expected.providers.ibkr.baseUrl ||
+    !isDeepStrictEqual(providers.ibkr.accountIds, [accountId]) ||
+    pi.enabled ||
+    scheduler.enabled ||
+    orderMonitoring.enabled ||
+    strategyMonitoring.enabled ||
+    computer.shell.enabled ||
+    computer.files.read ||
+    computer.files.write
+  )
+    refuse('IDENTITY');
+}
+
+// A native startup review can narrow this local process to the one displayed PAPER account.
+// A startup grant never creates an order, a confirmation card or a reply to a broker warning.
+export async function openOrderDesk(input, mobile, reviewStartup, signal) {
   const argv = [...input];
-  const { baseUrl, amend, draft } = orderOptions(argv);
-  const accountId = await verifyPaperSession(baseUrl);
-  const config = orderProfile(argv, accountId);
-  const home = orderHome(homedir(), accountId);
+  const { baseUrl, draft } = orderOptions(argv);
+  if (reviewStartup !== undefined && (typeof reviewStartup !== 'function' || draft || mobile))
+    refuse('OPTIONS');
+  const accountId = await verifyPaperSession(baseUrl, signal);
+  signal?.throwIfAborted();
+  const conversion = await reviewStartup?.(accountId);
+  signal?.throwIfAborted();
+  // A native review can remain open across a switch on the local Gateway. Compare the full ID.
+  if (reviewStartup && (await verifyPaperSession(baseUrl, signal)) !== accountId)
+    refuse('ACCOUNT_CHANGED');
+  signal?.throwIfAborted();
+  const config = orderProfile(argv, accountId, conversion);
   const { startTradingServer } = await import('../apps/api/server.js');
+  signal?.throwIfAborted();
+  const home = orderHome(homedir(), accountId);
   const server = await startTradingServer({ home, config, port: 0, mobile });
   try {
-    const { execution, providers, pi, scheduler, orderMonitoring, strategyMonitoring, computer } =
-      server.runtime.config;
-    const ibkr = execution.ibkr;
-    const single = (ids) => ids?.length === 1 && ids[0] === accountId;
-    if (
-      execution.mode !== 'IBKR_PAPER' ||
-      ibkr?.environment !== 'PAPER' ||
-      ibkr.baseUrl !== baseUrl ||
-      ibkr.requireSingleAccount !== true ||
-      !single(ibkr.accountIds) ||
-      (amend ? !single(ibkr.amendmentAccountIds) : !!ibkr.amendmentAccountIds) ||
-      ibkr.conversionLimits ||
-      !providers.ibkr?.paperOnly ||
-      providers.ibkr.baseUrl !== baseUrl ||
-      !single(providers.ibkr.accountIds) ||
-      pi.enabled ||
-      scheduler.enabled ||
-      orderMonitoring.enabled ||
-      strategyMonitoring.enabled ||
-      computer.shell.enabled ||
-      computer.files.read ||
-      computer.files.write
-    )
-      refuse('IDENTITY');
+    signal?.throwIfAborted();
+    validateOrderDesk(server.runtime.config, argv, accountId, conversion);
     const result = addLocalDraft(server.runtime.service.trades, accountId, draft);
     return { url: server.url, draft: result, close: () => server.close() };
   } catch (error) {

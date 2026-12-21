@@ -1,3 +1,5 @@
+import { ibkrExecutionAliasesDisagree } from '../../application/src/account-activity.ts';
+import { orderAliasesDisagree, conflict } from '../../domain/src/order-observation.ts';
 import { SessionAccountListSchema } from '../../contracts/src/account-activity.ts';
 import {
   BrokerSummarySourceSchema,
@@ -22,7 +24,7 @@ import {
 } from './provider-values.ts';
 import type { ReadArguments, ProviderRow, ProviderEnvelope } from './provider-values.ts';
 
-function sourceAccount(row: ProviderRow): string | null {
+function sourceAccount(row: ProviderRow, kind?: 'EXECUTION'): string | null {
   const ids = [
     row.account,
     row.acct,
@@ -31,11 +33,14 @@ function sourceAccount(row: ProviderRow): string | null {
     row.acctcode,
     row.accountCode,
     row.account_id,
+    row.order_clearing_account,
   ].filter((x) => x != null);
   if (!ids.length) return null;
   const id = ids[0];
   if (typeof id !== 'string' || !/^[A-Za-z0-9-]{1,40}$/.test(id) || ids.some((x) => x !== id))
     reject('UPSTREAM_SCHEMA', 'Broker row account aliases are inconsistent', 502);
+  // The clearing account can attribute an order but does not establish execution ownership.
+  if (kind === 'EXECUTION' && ids.length === 1 && row.order_clearing_account != null) return null;
   return id;
 }
 /** Read-only gateway snapshots: explicit accounts, no account selection or execution methods. */
@@ -98,6 +103,11 @@ export function createBrokerReadAdapter(
     );
     if (!list.success)
       reject('UPSTREAM_SCHEMA', 'Broker account list contains ambiguous identities', 502);
+    for (const row of list.data) {
+      const owner = sourceAccount(row);
+      if (owner !== null && owner !== (row.id ?? row.accountId))
+        reject('UPSTREAM_SCHEMA', 'Broker account list contains conflicting owners', 502);
+    }
     const accounts = list.data.filter((account) =>
       connection.accountIds.includes(String(account.id ?? account.accountId)),
     );
@@ -154,15 +164,29 @@ export function createBrokerReadAdapter(
       fundTimes[key] = instant(row.timestamp);
     }
     const positions: ProviderRow[] = [];
+    // Pages are independent observations. Never count an overlapping position twice.
+    const instruments = new Set<string>();
     let complete = false;
     let pages = 0;
     for (let page = 0; page < settings.limits.maxPages; page++) {
       const part = rows(await get('ibkr', `/portfolio/${id}/positions/${page}`, {}, {}, signal));
-      if (!BrokerPositionSourceSchema.safeParse(part).success)
+      if (part.length > 100 || !BrokerPositionSourceSchema.safeParse(part).success)
         reject('UPSTREAM_SCHEMA', 'Broker position identity fields are malformed', 502);
       pages++;
       if (part.some((row) => (sourceAccount(row) ?? id) !== id))
         reject('UPSTREAM_SCHEMA', 'Broker position account does not match requested scope', 502);
+      for (const row of part) {
+        if (row.conid == null) continue;
+        const contract = String(row.conid);
+        if (
+          (typeof row.conid !== 'number' && typeof row.conid !== 'string') ||
+          !/^[1-9]\d{0,15}$/.test(contract) ||
+          conflict([row.instrumentId], contract) ||
+          instruments.has(contract)
+        )
+          reject('UPSTREAM_SCHEMA', 'Broker position pages have ambiguous instruments', 502);
+        instruments.add(contract);
+      }
       positions.push(...part);
       if (part.length < 100) {
         complete = true;
@@ -179,10 +203,22 @@ export function createBrokerReadAdapter(
     ];
     // Broker trading visibility is an observation only. Never switch the broker account here.
     let brokerSession: ProviderRow | null = null;
+    // The local allowlist can be narrower than both gateway account lists.
+    let selectionRequired = connection.accountIds.length > 1 || list.data.length > 1;
     try {
-      const status = SessionAccountListSchema.safeParse(
-        await get('ibkr', '/iserver/accounts', {}, {}, signal),
-      );
+      const identity = await get('ibkr', '/iserver/accounts', {}, {}, signal);
+      const visible = isObject(identity) ? identity.accounts : identity;
+      const selected = isObject(identity) ? identity.selectedAccount : null;
+      if (selected != null && selected !== id) selectionRequired = true;
+      if (Array.isArray(visible)) {
+        const first = visible[0];
+        if (
+          visible.length !== 1 ||
+          (isObject(first) ? (first.id ?? first.accountId) : first) !== id
+        )
+          selectionRequired = true;
+      }
+      const status = SessionAccountListSchema.safeParse(identity);
       if (status.success && (!paper || status.data.accounts.length === 1)) {
         const selected = status.data.selectedAccount === id;
         const listed = status.data.accounts.includes(id);
@@ -203,66 +239,94 @@ export function createBrokerReadAdapter(
     }
     if (paper && (!brokerSession?.selected || brokerSession.isPaper !== true))
       reject('IBKR_PAPER_SESSION_REQUIRED', '读取期间模拟会话已变化，已丢弃本次数据。', 403);
+    // Activity endpoints use the gateway selection, unlike the account-specific portfolio paths.
+    const readActivity = brokerSession?.selected === true || (!selectionRequired && !brokerSession);
     let orders: ProviderJson[] | null = null;
-    try {
-      let response = upstreamObject(
-        await get('ibkr', '/iserver/account/orders', { accountId: id }, {}, signal),
-      );
-      let orderRows = rows(response.orders);
-      // IBKR may first return an empty, non-snapshot response. Re-read it once,
-      // without clearing the order cache or discarding any observed order.
-      if (paper && response.snapshot !== true && !orderRows.length) {
-        response = upstreamObject(
-          await get('ibkr', '/iserver/account/orders', { accountId: id, force: false }, {}, signal),
-        );
-        orderRows = rows(response.orders);
-      }
-      const owned = orderRows.filter((row) => sourceAccount(row) === id);
-      orders = owned.slice(0, settings.limits.maxItems).map((row) => ({
-        ...upstreamObject(scrub(row)),
-        asOf: instant(row.lastExecutionTime_r ?? row.asOf),
-      }));
-      if (response.snapshot !== true) missing.push('orders_not_confirmed_as_snapshot');
-      if (orderRows.some((row) => !sourceAccount(row)))
-        missing.push('unattributed_orders_excluded');
-      if (owned.length > settings.limits.maxItems) missing.push('orders_truncated');
-    } catch (error) {
-      if (!(error instanceof ProviderError) || ['ABORTED', 'TIMEOUT'].includes(error.code))
-        throw error;
-      missing.push(`orders_unavailable:${error.code}`);
-    }
     let executions: ProviderJson[] | null = null;
-    try {
-      const response = rows(
-        await get('ibkr', '/iserver/account/trades', paper ? { days: 7 } : {}, {}, signal),
-      );
-      const owned = response.filter((row) => sourceAccount(row) === id);
-      executions = owned.slice(0, settings.limits.maxItems).map((row) => ({
-        accountId: id,
-        orderRef: row.order_ref ?? null,
-        executionId: row.execution_id ?? null,
-        instrumentId: row.conid === undefined ? null : String(row.conid),
-        symbol: row.symbol ?? null,
-        side: row.side ?? null,
-        quantity: decimal(row.size),
-        price: decimal(row.price),
-        commission: decimal(row.commission),
-        netAmount: decimal(row.net_amount),
-        asOf: instant(row.trade_time_r),
-        currency: row.currency ?? null,
-        raw: scrub(row),
-      }));
-      if (response.some((row) => !sourceAccount(row)))
-        missing.push('unattributed_executions_excluded');
-      if (owned.length > settings.limits.maxItems) missing.push('executions_truncated');
-    } catch (error) {
-      if (!(error instanceof ProviderError) || ['ABORTED', 'TIMEOUT'].includes(error.code))
-        throw error;
-      missing.push(`executions_unavailable:${error.code}`);
+    if (!readActivity) missing.push('orders_and_fills_not_requested');
+    if (readActivity) {
+      try {
+        let response = upstreamObject(
+          await get('ibkr', '/iserver/account/orders', { accountId: id }, {}, signal),
+        );
+        let orderRows = rows(response.orders);
+        // IBKR may first return an empty, non-snapshot response. Re-read it once,
+        // without clearing the order cache or discarding any observed order.
+        if (paper && response.snapshot !== true && !orderRows.length) {
+          response = upstreamObject(
+            await get(
+              'ibkr',
+              '/iserver/account/orders',
+              { accountId: id, force: false },
+              {},
+              signal,
+            ),
+          );
+          orderRows = rows(response.orders);
+        }
+        const owned = orderRows.filter((row) => sourceAccount(row) === id);
+        if (owned.some((row) => orderAliasesDisagree(row)))
+          reject('UPSTREAM_SCHEMA', 'Broker order fields disagree', 502);
+        orders = owned.slice(0, settings.limits.maxItems).map((row) => ({
+          ...upstreamObject(scrub(row)),
+          asOf: instant(row.lastExecutionTime_r ?? row.asOf),
+        }));
+        if (response.snapshot !== true) missing.push('orders_not_confirmed_as_snapshot');
+        if (orderRows.some((row) => !sourceAccount(row)))
+          missing.push('unattributed_orders_excluded');
+        // A full gateway page has no continuation token, even if local filtering leaves one order.
+        if (orderRows.length >= 1000 || owned.length > settings.limits.maxItems)
+          missing.push('orders_truncated');
+      } catch (error) {
+        if (!(error instanceof ProviderError) || ['ABORTED', 'TIMEOUT'].includes(error.code))
+          throw error;
+        missing.push(`orders_unavailable:${error.code}`);
+      }
+      try {
+        const response = rows(
+          await get('ibkr', '/iserver/account/trades', paper ? { days: 7 } : {}, {}, signal),
+        );
+        const owned = response.filter((row) => sourceAccount(row, 'EXECUTION') === id);
+        if (owned.some(ibkrExecutionAliasesDisagree))
+          reject('UPSTREAM_SCHEMA', 'Broker execution fields disagree', 502);
+        executions = owned.slice(0, settings.limits.maxItems).map((row) => ({
+          accountId: id,
+          orderRef: row.order_ref ?? null,
+          executionId: row.execution_id ?? null,
+          instrumentId: row.conid == null ? null : String(row.conid),
+          symbol: row.symbol ?? null,
+          side: row.side ?? null,
+          quantity: decimal(row.size),
+          price: decimal(row.price),
+          commission: decimal(row.commission),
+          netAmount: decimal(row.net_amount),
+          asOf: instant(row.trade_time_r),
+          currency: row.currency ?? null,
+          raw: scrub(row),
+        }));
+        if (response.some((row) => !sourceAccount(row, 'EXECUTION')))
+          missing.push('unattributed_executions_excluded');
+        if (owned.length > settings.limits.maxItems) missing.push('executions_truncated');
+      } catch (error) {
+        if (!(error instanceof ProviderError) || ['ABORTED', 'TIMEOUT'].includes(error.code))
+          throw error;
+        missing.push(`executions_unavailable:${error.code}`);
+      }
     }
     if (paper) {
       await requirePaperSelection(id, signal);
       if (brokerSession) brokerSession.observedAt = new Date().toISOString();
+    } else if (selectionRequired && brokerSession?.selected) {
+      const after = SessionAccountListSchema.safeParse(
+        await get('ibkr', '/iserver/accounts', {}, {}, signal),
+      );
+      if (
+        !after.success ||
+        after.data.selectedAccount !== id ||
+        after.data.isPaper !== brokerSession.isPaper
+      )
+        reject('IBKR_SESSION_CHANGED', '读取期间网关账户或环境已变化，请重新核对。', 409);
+      brokerSession.observedAt = new Date().toISOString();
     }
     const cash = Object.entries(ledger)
       .filter(([currency]) => currency !== 'BASE')
@@ -280,7 +344,7 @@ export function createBrokerReadAdapter(
         };
       });
     const normalizedPositions = positions.slice(0, settings.limits.maxItems).map((row) => ({
-      instrumentId: row.conid === undefined ? null : String(row.conid),
+      instrumentId: row.conid == null ? null : String(row.conid),
       symbol: row.ticker ?? row.contractDesc ?? null,
       quantity: decimal(row.position),
       currency: row.currency ?? null,

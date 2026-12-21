@@ -1,4 +1,10 @@
 import { verifiedDetail } from './ibkr-paper-detail.ts';
+import {
+  hasTerminalQuantities,
+  mentionsOrder,
+  orderAliasesDisagree,
+  orderIdentityChanged,
+} from '../../domain/src/order-observation.ts';
 import { z } from 'zod';
 import type { InactiveOrderDetail } from '../../domain/src/order-monitor.ts';
 import { orderReceiptQuantities } from '../../domain/src/order-receipt-quantities.ts';
@@ -21,7 +27,6 @@ import {
   PaperPortfolioAccountsSchema,
   PaperPositionsSchema,
   PaperOrdersSchema,
-  PaperInactiveDetailSchema,
   PaperQuotesSchema,
   PaperWhatIfSchema,
 } from '../../contracts/src/ibkr-paper.ts';
@@ -366,6 +371,7 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
           return (
             ids[0] &&
             ids.every((v) => v === ids[0]) &&
+            !orderAliasesDisagree(o) &&
             (ids[0] !== f.accountId || (o.conid !== undefined && !!o.status))
           );
         }),
@@ -378,7 +384,8 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
         (o) =>
           (o.account ?? o.acct ?? o.accountId) === f.accountId &&
           Number(o.conid) === f.conid &&
-          !['Filled', 'Cancelled', 'Canceled'].includes(o.status ?? ''),
+          (!['Filled', 'Cancelled', 'Canceled'].includes(o.status ?? '') ||
+            !hasTerminalQuantities(o)),
       ),
       'POSITION_ORDER_CONFLICT',
       '同合约已有挂单，请先核对，避免重复占用。',
@@ -470,6 +477,7 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
   }
   private async inactiveDetail(
     f: PaperOrder,
+    clientOrderId: string,
     row: z.infer<typeof PaperOrdersSchema>['orders'][number],
     signal?: AbortSignal,
   ): Promise<InactiveOrderDetail> {
@@ -488,26 +496,9 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
       if (signal?.aborted) throw error;
       return { kind: 'UNAVAILABLE' };
     }
-    const d = PaperInactiveDetailSchema.safeParse(value).data;
+    const d = verifiedDetail(value, f, clientOrderId, id);
     if (
-      !d ||
-      d.account !== f.accountId ||
-      d.order_id !== id ||
-      Number(d.conid) !== f.conid ||
-      d.symbol !== f.symbol ||
-      (d.side !== f.side && d.side !== f.side[0]) ||
-      d.sec_type !== (f.assetClass === 'STOCK' ? 'STK' : 'OPT') ||
-      !/^\d+(?:\.0+)?$/.test(d.total_size) ||
-      Number(d.total_size) !== f.quantity ||
-      !orderReceiptQuantities({
-        fields: f,
-        receipt: {
-          status: d.order_status,
-          snapshot: true,
-          filledQuantity: d.cum_fill,
-          remainingQuantity: d.size,
-        },
-      }).consistent ||
+      d?.order_status !== 'Inactive' ||
       Number(d.cum_fill) !== Number(row.filledQuantity) ||
       Number(d.size) !== Number(row.remainingQuantity)
     )
@@ -550,6 +541,17 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
     if (brokerOrderId !== undefined) parse(PaperOrderIdSchema, brokerOrderId);
     await this.session(f.accountId, signal);
     const x = await this.currentOrders(f.accountId, signal);
+    // Never use a secondary key to select a row or to issue a detached detail read.
+    // A collision must also invalidate a stale review via the existing lookup gap.
+    if (
+      x.orders.some(
+        (row) =>
+          mentionsOrder(row, clientOrderId, brokerOrderId) &&
+          row.order_ref !== clientOrderId &&
+          (brokerOrderId === undefined || String(row.orderId) !== brokerOrderId),
+      )
+    )
+      return { lookupMiss: { kind: 'UNVERIFIED' } };
     const rows = x.orders.filter((o) => {
       const sameId = brokerOrderId !== undefined && String(o.orderId) === brokerOrderId;
       const sameRef = o.order_ref === clientOrderId;
@@ -604,6 +606,19 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
       '券商订单标识或状态无效。',
       502,
     );
+    if (
+      (brokerOrderId === undefined &&
+        x.orders.some(
+          (other) => other !== o && mentionsOrder(other, clientOrderId, String(o.orderId)),
+        )) ||
+      orderAliasesDisagree(o) ||
+      orderIdentityChanged(o, {
+        fields: f,
+        clientOrderId,
+        brokerOrderId: brokerOrderId ?? String(o.orderId),
+      })
+    )
+      return { lookupMiss: { kind: 'UNVERIFIED' } };
     for (const key of ['filledQuantity', 'remainingQuantity'] as const)
       if (o[key] !== undefined && o[key] !== null)
         requireThat(
@@ -628,7 +643,7 @@ export class IbkrPaperGateway extends IbkrPaperTransport implements OrderGateway
       o.status === 'Inactive' &&
       x.snapshot === true &&
       this.config?.amendmentAccountIds?.includes(f.accountId)
-        ? await this.inactiveDetail(f, o, signal)
+        ? await this.inactiveDetail(f, clientOrderId, o, signal)
         : undefined;
     return {
       ...(inactiveDetail ? { inactiveDetail } : {}),

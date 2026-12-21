@@ -270,6 +270,12 @@ export class ReadOnlyTransport {
                 'multiplier',
                 'strike',
                 'totalSize',
+                'total_size',
+                'cum_fill',
+                'filled',
+                'remaining',
+                'limitPrice',
+                'limit_price',
                 'quantity',
                 'filledQuantity',
                 'remainingQuantity',
@@ -278,8 +284,21 @@ export class ReadOnlyTransport {
                 'commission',
                 'net_amount',
               ].includes(name) ||
-                (['conid', 'orderId', 'order_id', 'execution_id', 'order_ref'].includes(name) &&
-                  !Number.isSafeInteger(value)))
+                ([
+                  'conid',
+                  'conidEx',
+                  'conidex',
+                  'instrumentId',
+                  'orderId',
+                  'order_id',
+                  'execution_id',
+                  'executionId',
+                  'order_ref',
+                ].includes(name) &&
+                  (!Number.isSafeInteger(value) ||
+                    (context?.source &&
+                      context.source !== String(value) &&
+                      !/^\d+\.0+$/.test(context.source)))))
             ) {
               if (context?.source) return context.source;
               if (Number.isSafeInteger(value)) return String(value);

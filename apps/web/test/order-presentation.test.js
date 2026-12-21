@@ -30,7 +30,18 @@ test('partial fills remain reviewable while human overlays preserve the prior st
   const view = orderPresentation({
     status: 'ACKNOWLEDGED',
     state: { kind: 'AWAITING_HUMAN', action: 'CANCEL', previous: partial },
+    receipt: { status: 'PartiallyFilled', remainingQuantity: 1 },
   });
+  for (const receipt of [
+    null,
+    undefined,
+    { status: 'PendingCancel' },
+    { status: 'Submitted', remainingQuantity: 0 },
+  ]) {
+    const blocked = orderPresentation({ status: 'ACKNOWLEDGED', state: partial, receipt });
+    assert.equal(blocked.canReviewCancel, false);
+    assert.equal(blocked.canRefresh, true);
+  }
   assert.equal(view.kind, 'PARTIALLY_FILLED');
   assert.equal(view.canReviewCancel, true);
   assert.equal(view.canWatch, true);
@@ -99,4 +110,43 @@ test('IBKR reconnect: both a saved gap and a transient miss make an old working 
         .success,
       false,
     );
+});
+
+test('IBKR: uncertain or complete receipts cannot offer another cancellation, read-only refresh stays available', () => {
+  const prior = { status: 'ACKNOWLEDGED', state: { kind: 'ACKNOWLEDGED' } };
+  for (const status of [
+    'PendingCancel',
+    'PreCancelled',
+    'Cancelled',
+    'Canceled',
+    'Filled',
+    'Rejected',
+    'Expired',
+    'Unrecognized',
+  ]) {
+    const view = orderPresentation({ ...prior, receipt: { status, snapshot: false } });
+    assert.equal(view.canReviewCancel, false, status);
+    assert.equal(view.canRefresh, true);
+  }
+  for (const remainingQuantity of ['0', 0, '0.000000']) {
+    assert.equal(
+      orderPresentation({ ...prior, receipt: { status: 'Submitted', remainingQuantity } })
+        .canReviewCancel,
+      false,
+    );
+  }
+  for (const status of [
+    'PendingSubmit',
+    'PreSubmitted',
+    'Submitted',
+    'PartiallyFilled',
+    'Partially Filled',
+  ]) {
+    assert.equal(
+      orderPresentation({ ...prior, receipt: { status, remainingQuantity: '0.05' } })
+        .canReviewCancel,
+      true,
+      status,
+    );
+  }
 });

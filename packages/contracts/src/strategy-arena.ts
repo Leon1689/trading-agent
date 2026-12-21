@@ -1,3 +1,4 @@
+import { PaperCloseRequestSchema, PaperCloseResultSchema } from './strategy-paper-close.ts';
 import { PaperCheckRequestSchema, PaperCheckResultSchema } from './strategy-paper-check.ts';
 import { StrategyReconciliationSchema } from './strategy-settlement.ts';
 import { AccessScopeSchema as scope } from './access-scopes.ts';
@@ -28,13 +29,16 @@ export const ArenaListSchema = z.strictObject({
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
 });
-export const ArenaDetailSchema = z.strictObject({
-  ...access,
-  strategyId: id,
-  runId: id,
-  range: ArenaRangeSchema.nullable(),
-  paperCheck: PaperCheckRequestSchema.optional(),
-});
+export const ArenaDetailSchema = z
+  .strictObject({
+    ...access,
+    strategyId: id,
+    runId: id,
+    range: ArenaRangeSchema.nullable(),
+    paperCheck: PaperCheckRequestSchema.optional(),
+    paperClose: PaperCloseRequestSchema.optional(),
+  })
+  .refine((x) => !(x.paperClose && x.paperCheck));
 export const ArenaFollowSchema = z.strictObject({
   ...access,
   strategyId: id,
@@ -106,7 +110,18 @@ export const ArenaRunSchema = z.strictObject({
   performanceMissing: z.string().max(1000).optional(),
   adjustedValuations: StrategyAdjustedValuationsSchema.optional(),
   reconciliation: StrategyReconciliationSchema.optional(),
+  // Internal provenance for legacy imports without settlement. Never infer an account from a display label.
+  importedAccountLabel: z.string().trim().min(1).max(160).optional(),
   points: z.array(ArenaPointSchema).min(2).max(100000),
+  positionValues: z
+    .array(
+      z.strictObject({
+        date,
+        values: z.array(z.strictObject({ symbol: id, marketValueCents: z.number().int().safe() })),
+      }),
+    )
+    .max(10000)
+    .optional(),
   trades: z.array(ArenaTradeSchema).max(100000),
 });
 const performance = z.strictObject({
@@ -175,21 +190,62 @@ export const ArenaHistoryResultSchema = z.strictObject({
     .max(50),
 });
 export type ArenaHistory = z.infer<typeof ArenaHistoryResultSchema>;
-export const ArenaDetailResultSchema = z.strictObject({
-  paperCheck: PaperCheckResultSchema.optional(),
-  availableRange: ArenaRangeSchema,
-  strategyCreatedAt: z.iso.datetime().nullable(),
-  creationRange: ArenaRangeSchema.nullable(),
-  reconciliation: StrategyReconciliationSchema.optional(),
-  range: ArenaRangeSchema,
-  row: ArenaRowSchema,
-  sources: ArenaRunSchema.shape.sources,
-  points: z.array(ArenaPointSchema),
-  trades: z.array(ArenaTradeSchema),
-  holdings: ArenaPointSchema.shape.positions,
-  asOf: date.nullable(),
-  cashFlowAdjustment: StrategyFlowDetailSchema.optional(),
-});
+export const ArenaDetailResultSchema = z
+  .strictObject({
+    paperCheck: PaperCheckResultSchema.optional(),
+    paperClose: PaperCloseResultSchema.optional(),
+    availableRange: ArenaRangeSchema,
+    strategyCreatedAt: z.iso.datetime().nullable(),
+    creationRange: ArenaRangeSchema.nullable(),
+    reconciliation: StrategyReconciliationSchema.optional(),
+    range: ArenaRangeSchema,
+    row: ArenaRowSchema,
+    sources: ArenaRunSchema.shape.sources,
+    points: z.array(ArenaPointSchema),
+    trades: z.array(ArenaTradeSchema),
+    holdings: ArenaPointSchema.shape.positions,
+    asOf: date.nullable(),
+    cashFlowAdjustment: StrategyFlowDetailSchema.optional(),
+  })
+  .refine((detail) => {
+    const proof = detail.paperCheck;
+    const close = detail.paperClose;
+    if (close) {
+      const dates = new Set(detail.points.map((p) => p.date));
+      return (
+        !proof &&
+        detail.row.kind === 'SIMULATION' &&
+        detail.row.currency === 'USD' &&
+        detail.row.dataAuthority === 'USER_IMPORTED_RECORDS' &&
+        detail.reconciliation?.accountLabel === close.accountId &&
+        dates.size === close.expected &&
+        detail.points.length === close.expected &&
+        dates.has(detail.range.from) &&
+        dates.has(detail.range.to) &&
+        close.days.every((day) => dates.has(day.date)) &&
+        (!close.performance || close.performance.basis === detail.row.performance?.basis)
+      );
+    }
+    if (!proof) return true;
+    const ids = new Set(detail.trades.map((t) => t.executionId));
+    return (
+      detail.row.kind === 'SIMULATION' &&
+      detail.row.currency === 'USD' &&
+      detail.row.dataAuthority === 'USER_IMPORTED_RECORDS' &&
+      detail.reconciliation?.accountLabel === proof.accountId &&
+      detail.trades.length === proof.total &&
+      ids.size === proof.total &&
+      detail.trades.every(
+        (t) =>
+          t.executionId &&
+          t.priceCents !== undefined &&
+          t.feeCents !== undefined &&
+          t.date > detail.range.from &&
+          t.date <= detail.range.to,
+      ) &&
+      proof.exceptions.every((item) => ids.has(item.executionId))
+    );
+  });
 export type ArenaRun = z.infer<typeof ArenaRunSchema>;
 export type ArenaRow = z.infer<typeof ArenaRowSchema>;
 export type ArenaList = z.infer<typeof ArenaListResultSchema>;

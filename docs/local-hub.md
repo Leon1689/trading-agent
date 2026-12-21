@@ -1,5 +1,11 @@
 # 在自己的电脑上运行 trading agent
 
+## Mac 独立 IBKR 入口（v246）
+
+只用电脑时，可按 [IBKR 电脑端指南](validation/ibkr-desktop.md)构建 `trading agent IBKR.app`。窗口分别提供临时只读工作台、单次复查和保留本机记录的模拟订单工作台。无需配置模型、手机或远程连接。模拟订单的改价及美元换汇需另选，进入工作台后每笔仍由本人审批。
+
+Hub 的 `paper-orders` 也可由本人显式使用 `--authorize-selected-paper` 和 `--allow-price-change`，不与 `--mobile` 并用。其他配置不会自动获得改价权限。打开本机服务不等于提交订单。
+
 Hub 是本机启动入口。每位使用者从 GitHub 获取同一份代码，自己保管账本、模型密钥和券商登录。公开仓库提供程序，没有共享的交易账户或托管模型。
 
 ## 第一次打开

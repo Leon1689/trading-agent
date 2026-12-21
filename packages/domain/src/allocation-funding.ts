@@ -1,9 +1,10 @@
+import { indexExecutions, conflictingExecutions } from './execution-linked-fills.ts';
 import {
-  indexExecutions,
-  conflictingExecutions,
-  quantityAliasesDisagree,
+  canonicalOrderStatus,
+  reportedClients,
+  orderAliasesDisagree,
   orderIdentityChanged,
-} from './execution-linked-fills.ts';
+} from './order-observation.ts';
 import { orderReceiptQuantities } from './order-receipt-quantities.ts';
 import { orderResourceState } from './order-resources.ts';
 import type { OrderRecord } from './order-state.ts';
@@ -242,6 +243,7 @@ function compareOrders(
     (snapshot.mixed?.orders ?? snapshot.openStockOrders?.orders ?? []).map((q) => [q.orderId, q]),
   );
   const executions = indexExecutions(input.executions);
+  const references = reportedClients(orders.slice(0, 500));
   const closed = new Map<string, Doc>();
   const actual = new Map<string, { remaining: number; row: Doc }>();
   const seen = new Set<string>();
@@ -258,7 +260,7 @@ function compareOrders(
       key !== key.trim() ||
       seen.has(key) ||
       (row.order_id != null && text(row.order_id) !== key) ||
-      quantityAliasesDisagree(row) ||
+      orderAliasesDisagree(row) ||
       remaining === null ||
       total === null ||
       filled === null ||
@@ -340,6 +342,7 @@ function compareOrders(
     brokerIds.add(id);
     const current = closed.get(id) ?? actual.get(id)?.row;
     if (
+      (references.has(order.clientOrderId) && references.get(order.clientOrderId) !== id) ||
       conflictingExecutions(executions, order, Date.parse(input.readTime ?? '')) ||
       (current && orderIdentityChanged(current, order))
     ) {
@@ -351,7 +354,7 @@ function compareOrders(
       if (
         actual.has(id) ||
         (current &&
-          (current.status !== order.receipt?.status ||
+          (canonicalOrderStatus(current.status) !== canonicalOrderStatus(order.receipt?.status) ||
             whole(current.filledQuantity ?? current.filled) === null ||
             whole(current.filledQuantity ?? current.filled) !==
               whole(order.receipt?.filledQuantity) ||

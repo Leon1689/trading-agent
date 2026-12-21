@@ -31,6 +31,21 @@ type Evidence = {
   readRevision: number;
   source: 'SYNTHETIC_FIXTURE' | 'IBKR_PAPER_READ';
 };
+export type ReviewedProtection = {
+  revision: number;
+  snapshotId: string;
+  sourceKey: string;
+  readRevision: number;
+  expiresAt: string;
+};
+export function protectionSelection(
+  hash: ProtectionPorts['hash'],
+  sessionId: string,
+  accountId: string,
+  revision: number,
+): string {
+  return hash(['protection.selection', sessionId, accountId, revision]);
+}
 type Candidate = { order: BudgetOrder; assessment: BudgetAssessment };
 export interface ProtectionPorts {
   now(): number;
@@ -162,6 +177,37 @@ export class ExecutionProtectionService {
       }),
     };
   }
+  /** Internal, read-only check. A legacy sample without a browser selection
+   * binding stays usable by its original budget, but cannot be adopted. */
+  reviewed(
+    accountId: string,
+    selectionKey: string,
+    candidateId?: string,
+  ): ReviewedProtection | null {
+    const policy = this.ports.get(accountId);
+    if (!policy?.protection || policy.status !== 'ACTIVE') return null;
+    const orders = this.ports.orders(accountId);
+    // The order's own warning is validated with its exact candidate in apply().
+    const { state, value, issues } = this.check(
+      policy,
+      candidateId ? orders.filter((o) => o.id !== candidateId) : orders,
+    );
+    if (
+      !value ||
+      issues.length ||
+      state.stop ||
+      !state.sourceKey ||
+      state.sample?.selectionKey !== selectionKey
+    )
+      return null;
+    return {
+      revision: state.revision,
+      snapshotId: state.sample.snapshotId,
+      sourceKey: state.sourceKey,
+      readRevision: state.sample.readRevision,
+      expiresAt: new Date(value.expires).toISOString(),
+    };
+  }
   /** No network calls inside the order reservation. The transaction rechecks
    * source authority, latest snapshot, policy, receipts and age on every attempt. */
   apply(
@@ -226,7 +272,7 @@ export class ExecutionProtectionService {
   }
   async review(
     raw: unknown,
-    context: { actor: string; signal: AbortSignal },
+    context: { actor: string; signal: AbortSignal; humanSessionId?: string },
   ): Promise<ProtectionReport> {
     const parsed = ProtectionRequestSchema.safeParse(raw);
     if (context.actor !== 'HUMAN_UI' || !parsed.success) fail('BUDGET_PROTECTION_SCOPE');
@@ -286,6 +332,13 @@ export class ExecutionProtectionService {
         }
         const peak = maximum(value.net, BigInt(state.peakMinor ?? value.net.toString()));
         const sample = this.sample(evidence);
+        if (context.humanSessionId)
+          sample.selectionKey = protectionSelection(
+            p.hash,
+            context.humanSessionId,
+            id,
+            input.selectionRevision,
+          );
         const stop = state.stop ?? stopAt(value.net, peak, policy.protection!);
         p.write(
           {

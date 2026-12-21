@@ -1,4 +1,5 @@
-import { indexExecutions, quantityAliasesDisagree } from './execution-linked-fills.ts';
+import { indexExecutions } from './execution-linked-fills.ts';
+import { orderAliasesDisagree } from './order-observation.ts';
 import type { AccountSnapshot } from './accounts.ts';
 import { inconsistentRowTime, sourceTime } from './value-account.ts';
 import type { ExecutionBudgetPolicy } from './execution-budget.ts';
@@ -113,7 +114,7 @@ function openOrder(v: unknown): boolean {
   const total = integer(o.totalSize ?? o.quantity);
   if (
     !o.orderId ||
-    quantityAliasesDisagree(o) ||
+    orderAliasesDisagree(o) ||
     integer(o.remainingQuantity) !== 0n ||
     filled === null ||
     filled < 0n ||

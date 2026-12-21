@@ -1,4 +1,5 @@
 import {
+  CancellableReceiptSchema,
   ReplacementPlanRequestSchema,
   OrderIdSchema,
   VersionedOrderSchema,
@@ -38,6 +39,7 @@ export class OrderReplacements {
           !row.approval &&
           !openAmendment(row.amendment) &&
           ['ACKNOWLEDGED', 'PARTIALLY_FILLED'].includes(orderState(row).kind) &&
+          CancellableReceiptSchema.safeParse(row.receipt).success &&
           row.brokerOrderId,
         '原单必须为当前未待确认的工作订单，请先刷新。',
       );
@@ -62,6 +64,23 @@ export class OrderReplacements {
       );
     });
   }
+  // This is an indication for the desktop. Creating the draft rechecks the entire chain in a transaction.
+  remaining(row: OrderRecord): number | null {
+    const plan = row.replacementPlan;
+    if (
+      !plan ||
+      plan.replacementOrderId ||
+      row.approval ||
+      row.pendingAction ||
+      openAmendment(row.amendment) ||
+      plan.sourceFieldsHash !== this.dependencies.hash(row.fields)
+    )
+      return null;
+    const filled = cancelledFilledQuantity(row);
+    return filled !== null && plan.targetTotalQuantity > filled
+      ? plan.targetTotalQuantity - filled
+      : null;
+  }
   create(input: unknown): OrderRecord {
     const { id, revision } = VersionedOrderSchema.parse(input);
     this.dependencies.ensureEnabled();
@@ -78,7 +97,10 @@ export class OrderReplacements {
       if (plan.replacementOrderId) return repository.require(plan.replacementOrderId);
       const filled = cancelledFilledQuantity(source);
       this.require(
-        filled !== null && !source.approval && !source.pendingAction,
+        filled !== null &&
+          !source.approval &&
+          !source.pendingAction &&
+          !openAmendment(source.amendment),
         '尚无数量完整的最终撤单快照；不得提前生成替代订单。',
       );
       const quantity = plan.targetTotalQuantity - filled;

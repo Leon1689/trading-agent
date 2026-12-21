@@ -4,7 +4,7 @@ import {
   OrderStudyCheckSchema,
   OrderStudyListInputSchema,
   OrderStudyCancelSchema,
-  OrderStudyViewSchema,
+  studyReplySchema,
   OrderStudyPageSchema,
 } from '../../../../packages/contracts/src/order-study.ts';
 import { ApiFailure, parseResponse, readJson, success, type ApiEnv } from '../http.ts';
@@ -37,14 +37,12 @@ export function registerOrderStudyRoutes(
     const human = c.get('human');
     const scoped = { ...human, signal: AbortSignal.any([human.signal, binding.signal]) };
     scoped.signal.throwIfAborted();
-    const result = parseResponse(OrderStudyViewSchema, await port.create(input, scoped));
+    const result = parseResponse(
+      studyReplySchema('create', input),
+      await port.create(input, scoped),
+    );
     scoped.signal.throwIfAborted();
     session.requireCurrent(binding.selection, input.accountId);
-    if (
-      result.record.spec.accountId !== input.accountId ||
-      JSON.stringify(result.record.spec) !== JSON.stringify(input.spec)
-    )
-      throw new ApiFailure('INVALID_RESPONSE', 'The study did not match this request.', 502);
     return success(c, result);
   });
   app.post('/api/human/order-studies/check', async (c) => {
@@ -55,11 +53,9 @@ export function registerOrderStudyRoutes(
     const human = c.get('human');
     const scoped = { ...human, signal: AbortSignal.any([human.signal, binding.signal]) };
     scoped.signal.throwIfAborted();
-    const result = parseResponse(OrderStudyViewSchema, await port.check(input, scoped));
+    const result = parseResponse(studyReplySchema('check', input), await port.check(input, scoped));
     scoped.signal.throwIfAborted();
     session.requireCurrent(binding.selection, input.accountId);
-    if (result.record.spec.accountId !== input.accountId || result.record.id !== input.id)
-      throw new ApiFailure('INVALID_RESPONSE', 'The study did not match this request.', 502);
     return success(c, result);
   });
   app.post('/api/human/order-studies/cancel', async (c) => {
@@ -70,11 +66,12 @@ export function registerOrderStudyRoutes(
     const human = c.get('human');
     const scoped = { ...human, signal: AbortSignal.any([human.signal, binding.signal]) };
     scoped.signal.throwIfAborted();
-    const result = parseResponse(OrderStudyViewSchema, await port.cancel(input, scoped));
+    const result = parseResponse(
+      studyReplySchema('cancel', input),
+      await port.cancel(input, scoped),
+    );
     scoped.signal.throwIfAborted();
     session.requireCurrent(binding.selection, input.accountId);
-    if (result.record.spec.accountId !== input.accountId || result.record.id !== input.id)
-      throw new ApiFailure('INVALID_RESPONSE', 'The study did not match this request.', 502);
     return success(c, result);
   });
 }

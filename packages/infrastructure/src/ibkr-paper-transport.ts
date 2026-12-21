@@ -189,6 +189,41 @@ async function waitForPacing(delay: number, signal?: AbortSignal): Promise<void>
     signal?.addEventListener('abort', stop, { once: true });
   });
 }
+// A JSON number can round to an integer or underflow to zero before validation.
+// Only inspect order evidence. Other numeric fields may have unrelated precision.
+const orderNumbers = new Set([
+  'orderId',
+  'order_id',
+  'conid',
+  'conidex',
+  'conidEx',
+  'instrumentId',
+  'totalSize',
+  'total_size',
+  'quantity',
+  'filledQuantity',
+  'filled',
+  'cum_fill',
+  'remainingQuantity',
+  'remaining',
+  'size',
+  'price',
+  'limitPrice',
+  'limit_price',
+]);
+function checkedNumber(key: string, value: unknown, context?: { source?: string }): unknown {
+  if (typeof value !== 'number' || !orderNumbers.has(key)) return value;
+  const raw = context?.source;
+  if (raw === String(value)) return value;
+  if (
+    !raw ||
+    raw.length > 64 ||
+    !raw.includes('.') ||
+    raw.replace(/0+$/, '').replace(/\.$/, '') !== String(value)
+  )
+    throw new RangeError('Inexact IBKR order number');
+  return value;
+}
 async function responseJson(response: Response, signal: AbortSignal): Promise<unknown> {
   assertTrading(response.body, 'IBKR_SCHEMA', '券商响应正文为空。', 502);
   const reader = response.body.getReader();
@@ -220,7 +255,7 @@ async function responseJson(response: Response, signal: AbortSignal): Promise<un
       offset += chunk.length;
     }
     try {
-      return z.json().parse(decodeWireJson(bytes));
+      return z.json().parse(decodeWireJson(bytes, checkedNumber));
     } catch {
       throw new TradingError('IBKR_SCHEMA', '券商响应不是有效有限JSON。', 502);
     }

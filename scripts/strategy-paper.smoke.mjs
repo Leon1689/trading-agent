@@ -1,3 +1,4 @@
+import { statementCSV } from '../apps/web/test/ibkr-statement-fixture.js';
 import { createOrderStudyAdapter } from '../packages/infrastructure/src/order-study-adapter.ts';
 import { study, combo, oco, cross } from '../packages/trading/test/order-study-fixture.js';
 import { readIbkrOptions } from '../packages/infrastructure/src/ibkr-option-research.ts';
@@ -17,6 +18,14 @@ import {
   settlementFixture,
 } from '../packages/trading/test/strategy-history-fixture.js';
 import { createStrategyArenaAdapter } from '../packages/infrastructure/src/strategy-arena-adapters.ts';
+import { seedFunding } from '../packages/trading/test/funding-tracking-fixture.js';
+import {
+  accountProvider,
+  budget,
+  providerConfig,
+  sample,
+} from '../packages/trading/test/execution-protection-fixture.js';
+import { createExecutionBudgets } from '../packages/infrastructure/src/execution-budget-adapters.ts';
 import { button, width } from './study-fixture.mjs';
 
 test(
@@ -54,6 +63,54 @@ test(
     arena.importRecord({ allowedScopes: historyScopes, record }, { authority: 'HUMAN_UI' });
     const receivedAt = '2026-12-03T02:00:00Z';
     const accountId = 'DU1';
+    const priorAt = '2026-11-25T02:00:00Z';
+    store.put(
+      'snapshot',
+      'synthetic-prior',
+      {
+        accountId,
+        immutable: true,
+        receivedAt: priorAt,
+        source: 'ibkr',
+        mode: 'live',
+        accessMode: 'READ_ONLY',
+        environment: 'PAPER',
+        data: {
+          accountId,
+          cash: [],
+          positions: [],
+          brokerSession: {
+            source: 'IBKR_ISERVER_ACCOUNTS',
+            accountId,
+            listed: true,
+            selected: true,
+            isPaper: true,
+            observedAt: priorAt,
+          },
+          executions: [
+            {
+              accountId,
+              instrumentId: '2',
+              executionId: 'close',
+              side: 'B',
+              asOf: '2026-11-24T16:00:00Z',
+              symbol: 'TEST',
+              currency: 'USD',
+              quantity: '1',
+              price: '0.70',
+              commission: '0.15',
+              raw: {
+                sec_type: 'OPT',
+                contract_description_1: 'TEST  261218C00060000',
+                multiplier: 100,
+                privateData: 'prior-private-field',
+              },
+            },
+          ],
+        },
+      },
+      0,
+    );
     store.put(
       'snapshot',
       'synthetic-evidence',
@@ -114,13 +171,20 @@ test(
     page.setDefaultTimeout(11000);
     const errors = [];
     const checks = [];
+    const closings = [];
+    let rawSent = false;
     page.on('pageerror', (e) => errors.push(e.name));
     await page.context().route('**/*', (route) => {
       const request = route.request();
       const target = new URL(request.url());
       if (target.origin !== url.origin) return route.abort();
-      if (target.pathname === '/api/strategy-research/detail' && request.postDataJSON()?.paperCheck)
-        checks.push(request.postDataJSON());
+      if (/PRIVATE|statement-private|Net Asset Value,Header/.test(request.postData() ?? ''))
+        rawSent = true;
+      if (target.pathname === '/api/strategy-research/detail') {
+        const body = request.postDataJSON();
+        if (body?.paperCheck) checks.push(body);
+        if (body?.paperClose) closings.push(body.paperClose);
+      }
       return route.continue();
     });
     await page.goto(url.href).catch(() => {
@@ -163,18 +227,67 @@ test(
     assert.equal(checks.length, 1);
     assert.deepEqual(checks[0].range, arenaRange);
     assert.equal(checks[0].paperCheck.accountId, accountId);
+    assert.equal(checks[0].paperCheck.history, undefined);
+    const history = () => button(compare, '对照本机历史快照').click();
+    await history();
+    await compare.getByText('已核对一致 2 / 2 笔').waitFor();
+    await compare.getByText('已核对 2 份本机快照。仅在较早快照中匹配 1 笔。').waitFor();
+    assert.deepEqual(checks[1].paperCheck.history, {
+      snapshotId: 'synthetic-evidence',
+      snapshotRevision: 1,
+    });
+    const closing = panel.locator('.paper-close-review');
+    await closing.locator('summary').click();
+    const file = (text) => ({
+      name: 'statement-private.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(text),
+    });
+    const chooser = closing.locator('input[type=file]');
+    const submit = button(closing, '核对日结单');
+    const consent = closing.getByRole('checkbox');
+    const early = statementCSV('first', accountId);
+    const middle = statementCSV('middle', accountId);
+    const last = statementCSV('last', accountId);
+    await chooser.setInputFiles(file(statementCSV('last', 'DU9876')));
+    assert.equal(await submit.isDisabled(), true);
+    await consent.check();
+    await submit.click();
+    await closing.getByText(/未读取日结单/).waitFor();
+    assert.equal(closings.length, 0);
+    await chooser.setInputFiles([file(last), file(early), file(middle)]);
+    assert.equal(await consent.isChecked(), false);
+    await consent.check();
+    await submit.click();
+    await closing.getByText('一致 3 / 3 个估值日').waitFor();
+    await closing.getByText(/按报表净值重算/).waitFor();
+    assert.equal(await chooser.inputValue(), '');
+    assert.equal(await consent.isChecked(), false);
+    assert.equal(closings.length, 1);
+    assert.equal(rawSent, false);
+    assert.deepEqual(
+      closings[0].days.map((d) => d.date),
+      ['2026-11-02', '2026-11-16', '2026-12-02'],
+    );
+    assert.doesNotMatch(JSON.stringify(closings), /PRIVATE|statement-private|Account Information/);
+    assert.doesNotMatch(await panel.innerText(), /prior-private-field|fixture-private-field/);
     await page.setViewportSize({ width: 390, height: 844 });
     await width(page);
     await button(panel, '近90天（截至记录止日）').click();
-    await compare.getByText('已核对一致 1 / 2 笔').waitFor({ state: 'detached' });
+    await closing.getByText('一致 3 / 3 个估值日').waitFor({ state: 'detached' });
+    await compare.getByText('已核对一致 2 / 2 笔').waitFor({ state: 'detached' });
     await load();
     await compare.getByText('已核对一致 1 / 4 笔').waitFor();
-    assert.equal(checks.length, 2);
+    assert.equal(checks.length, 3);
+    await history();
+    await compare.getByText('已核对一致 2 / 4 笔').waitFor();
+    assert.equal(checks.length, 4);
     await width(page);
     await allow('券商只读').uncheck();
     await compare.waitFor({ state: 'detached' });
+    await closing.waitFor({ state: 'detached' });
     assert.equal(await page.getByText(/已核对一致/).count(), 0);
-    assert.equal(store.list('snapshot').length, 1);
+    assert.equal(store.list('snapshot').length, 2);
     assert.equal(store.list('tradeIntent').length, 0);
     assert.equal(modelCalls, 0);
     assert.deepEqual(errors, []);
@@ -302,6 +415,7 @@ test(
     const suffix = String(year).slice(-2);
     const calls = [];
     const referenceSearches = [];
+    let listings = [];
     const guard = [];
     const providers = createProviders(config, {
       env: {},
@@ -331,7 +445,7 @@ test(
             {
               symbol: 'TEST',
               conid: 10,
-              description: 'NASDAQ',
+              description: listings.shift() ?? 'NASDAQ',
               sections: [{ secType: 'STK' }, { secType: 'OPT', months: 'JAN' + suffix + ';' }],
             },
           ];
@@ -488,6 +602,18 @@ test(
       ['11', 'true'],
     ]);
     assert.equal(await box.locator('li').count(), 2);
+    await box.getByText(/底层股票.*TEST.*10.*NASDAQ/).waitFor();
+    await box.getByText(/规则分次查询/).waitFor();
+    assert.equal(await box.locator('.study-read-window time').count(), 2);
+    // A fresh request must remove old results even if only the final lookup disagrees.
+    listings = ['NASDAQ', 'NYSE'];
+    await button(box, '只读查询各腿的 IBKR 规则').click();
+    await box.getByText(/上市地不一致/).waitFor();
+    assert.equal(await box.locator('li,.study-read-window').count(), 0);
+    assert.deepEqual(calls.slice(2), [
+      ['10', 'false'],
+      ['11', 'true'],
+    ]);
     await p.getByText(/含股票的智能路由组合可能分腿成交/).waitFor();
     await p.getByRole('button', { name: /Local scenario.*OCO/ }).click();
     await p.getByText(/默认 OCA 按成交联动/).waitFor();
@@ -509,7 +635,8 @@ test(
       .waitFor();
     assert.equal(await box.locator('li').count(), 1);
     assert.deepEqual(referenceSearches, [{ symbol: 'INDEX', secType: 'STK' }]);
-    assert.deepEqual(calls.slice(2), [
+    await box.getByText(/规则分次查询/).waitFor();
+    assert.deepEqual(calls.slice(4), [
       ['10', 'false'],
       ['10', 'false'],
     ]);
@@ -523,5 +650,115 @@ test(
     assert.deepEqual(store.list('orderStudy'), original);
     assert.equal(store.list('tradeIntent').length, 0);
     assert.deepEqual(guard, []);
+  },
+);
+
+test(
+  'desktop capital tracking can explicitly reuse a checked PAPER snapshot and still requires a human decision',
+  { timeout: 90000 },
+  async (t) => {
+    const home = mkdtempSync(join(tmpdir(), 'funding-check-'));
+    let reads = 0;
+    const runtime = await createStandaloneRuntime({
+      home,
+      config: providerConfig(),
+      providers: accountProvider(async () => {
+        reads++;
+        return sample(new Date().toISOString());
+      }),
+      runner: async () => assert.fail('No model'),
+    });
+    const { store } = runtime.service;
+    const server = await startTradingServer({ runtime, port: 0 });
+    t.after(async () => {
+      await server.close();
+      rmSync(home, { recursive: true, force: true });
+    });
+    seedFunding(store, Date.now);
+    createExecutionBudgets({ store, now: Date.now, allowedAccounts: () => ['DU1'] }).save(
+      budget,
+      'HUMAN_UI',
+    );
+    const url = new URL(server.url);
+    const executablePath =
+      process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+    const browser = await chromium.launch({
+      executablePath,
+      channel: executablePath ? undefined : 'chrome',
+      env: { HOME: home, TMPDIR: home, PATH: process.env.PATH },
+    });
+    t.after(() => browser.close());
+    const page = await browser.newPage({
+      locale: 'zh-CN',
+      viewport: { width: 1280, height: 890 },
+      serviceWorkers: 'block',
+    });
+    page.setDefaultTimeout(11000);
+    const errors = [];
+    const actions = [];
+    page.on('pageerror', (e) => errors.push(e.name));
+    await page.context().route('**/*', (route) => {
+      const req = route.request();
+      const target = new URL(req.url());
+      if (target.origin !== url.origin) return route.abort();
+      if (target.pathname === '/api/human/funding/status') {
+        const body = req.postDataJSON();
+        actions.push(body.refresh ? 'read' : body.useProtection ? 'use' : 'local');
+      }
+      return route.continue();
+    });
+    await page.goto(url.href).catch(() => {
+      throw Error('Local start failed');
+    });
+    const nav = page.getByRole('navigation');
+    await button(nav, '持仓简报').click();
+    await page.locator('select[data-feature-target="account"]').selectOption({ value: 'DU1' });
+    await page.locator('.account-context strong').filter({ hasText: 'DU1' }).waitFor();
+    await button(nav, '收件箱').click();
+    await page.locator('summary[data-feature-target="funding"]').click();
+    const tracking = page.locator('[data-tracking]');
+    await tracking.locator('[name="trackingAccess"]').check();
+    assert.equal(reads, 0);
+    await button(tracking, '刷新并保存账户快照').click();
+    const review = async () => {
+      await tracking.locator('[name="trackingAmount"]').fill('1000');
+      await button(tracking, '核对跟踪金额').click();
+      await tracking.locator('[name="trackingAcknowledged"]').waitFor();
+    };
+    await review();
+    assert.equal(reads, 1);
+    await page.locator('summary[data-feature-target="budget"]').click();
+    const risk = page.getByRole('region', { name: '整户保护复核 · DU1' });
+    await risk.locator('[name="grantProtection"]').check();
+    await button(risk, '刷新并复核账户').click();
+    await risk.locator('[data-protection="CHECKED"]').waitFor();
+    await tracking.locator('[name="trackingAcknowledged"]').waitFor({ state: 'detached' });
+    assert.equal(store.list('fundingDecision').length, 0);
+    await button(tracking, '读取本地跟踪记录').click();
+    const use = button(tracking, '使用已复核的账户保护快照');
+    await use.waitFor();
+    assert.equal(reads, 2);
+    assert.deepEqual(actions, ['read', 'local']);
+    await use.click();
+    await tracking
+      .locator('[data-tracking-status="NOT_TRACKED"][data-protection="CHECKED"]')
+      .waitFor();
+    await review();
+    const confirm = button(tracking, '【Human in the loop】');
+    assert.equal(await confirm.isDisabled(), true);
+    assert.equal(store.list('fundingDecision').length, 0);
+    await tracking.locator('[name="trackingAcknowledged"]').check();
+    await confirm.click();
+    await tracking.locator('[data-tracking-status="ACTIVE"]').waitFor();
+    assert.equal(store.list('fundingDecision').length, 1);
+    assert.equal(reads, 2);
+    assert.deepEqual(actions, ['read', 'local', 'use']);
+    await width(page);
+    await button(tracking, '刷新并保存账户快照').click();
+    await risk.locator('[data-protection="CHECKED"]').waitFor({ state: 'detached' });
+    await tracking.locator('[data-tracking-status="ACTIVE"]').waitFor();
+    assert.equal(reads, 3);
+    assert.equal(store.list('tradeIntent').length, 0);
+    assert.deepEqual(errors, []);
   },
 );

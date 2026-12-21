@@ -94,8 +94,9 @@ export function currentAmendment(
   const access =
     p.enabled(accountId) && (!prior || !openAmendment(previous) || prior.gatewayKey === p.key());
   const linked = row.replacementOrigin || row.replacementPlan || p.linked(row.id) || row.wheel;
-  const terminal = ['FILLED', 'CANCELLED', 'EXPIRED', 'REJECTED'].includes(orderState(row).kind);
-  const working = !row.lookupGap && row.status === 'ACKNOWLEDGED' && visibleOrder(row);
+  const kind = orderState(row).kind;
+  const terminal = ['FILLED', 'CANCELLED', 'EXPIRED', 'REJECTED'].includes(kind);
+  const working = !row.lookupGap && kind === 'ACKNOWLEDGED' && visibleOrder(row);
   const canDecline = !!(access && warning && !busy && prior?.replyId);
   let issue: AmendmentStatus['issue'] = null;
   if (!access) issue = 'DISABLED';

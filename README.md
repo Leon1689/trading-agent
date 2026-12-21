@@ -4,6 +4,12 @@
 
 由 Leon1689 设计并维护的个人交易助手，将期权计算、Wheel策略账本、市场研究与IBKR模拟订单放在对话、持仓简报、收件箱三块界面中。React/Vite → Hono → TypeScript应用服务与领域模块；10个交易任务工具与原生基础能力分别管理，券商动作逐笔由人在界面确认。
 
+## 在 Mac 上使用 IBKR 模拟账户
+
+**2026-12-21 · v246**　[安装与操作](docs/validation/ibkr-desktop.md) · [原单复查](docs/validation/ibkr-paper-local.md) · [策略核对](docs/strategy-records.md)
+
+打开 `trading agent IBKR.app` 后先选「只读工作台」。由本人在本机 Client Portal Gateway 登录 Paper。无需手机或模型。核实旧订单可选「复查原单」。只有另行打开「模拟订单」并核对本次权限，才能进入执行流程。可用一句话填写美元股票限价条件。每笔操作仍须本人在收件箱确认。实盘关闭。
+
 ## 从自己的电脑开始
 
 安装 Node.js 26，在项目目录运行 `npm ci --ignore-scripts`、`npm run hub -- --check` 和 `npm run hub`。无需密钥就能管理本地账本。选择研究、PAPER 只读或其他工作台，见[本机 Hub](docs/local-hub.md)。使用者各自保管账本和凭据。
@@ -40,7 +46,7 @@
 
 打开 **trading agent**，看到 **DeepSeek Flash** 后，可直接问“帮我看苹果最近年报，盈利和经营现金流怎样？给我原文。”接着问“那它最近有哪些公告？”系统按当前权限选择工具，在对话内给出结果、来源和缺项。问题卡只会填入问题框。发送问题会将本轮内容和获准上下文交给模型，按服务商计费。
 
-- 在 Mac 的钥匙串配置好密钥后用 `npm run deepseek -- --keychain --open`。也可以从安装好的 `trading agent.app` 打开。独立研究版没有券商连接。单独的 `trading agent PAPER.app` 要求本机唯一的 IBKR 模拟会话。提交、改价和撤单仍须各自复核。实盘关闭。
+- 在 Mac 的钥匙串配置好密钥后用 `npm run deepseek -- --keychain --open`。也可以从安装好的 `trading agent.app` 打开。独立研究版没有券商连接。原有 `trading agent PAPER.app` 使用本机唯一的 IBKR 模拟会话，未开放改价与换汇。新 `trading agent IBKR.app` 的改价、换汇分别选择，逐笔审批。实盘关闭。
 - 在 **持仓简报 → 管理持股和期权收支** 核对账户、剩余股数、股票总成本和历史期权净额。个股旁自动显示名义成本、期权摊薄和个人实际成本。可直接问“苹果现在的实际成本呢？”本机成本卡不会把个人账本传给模型。
 - [安装、权限、回单与样例](docs/deepseek-workbench.md) · [本轮验证](docs/validation/conversational-research.md) · [完整清单](docs/agent-requirements.json)
 
@@ -249,7 +255,7 @@ npm start -- --home "$HOME/.local/share/trading-agent" --port 3100
 | `LOCAL_PAPER` | 本地模拟订单簿 | 人工记录模拟成交，不连接券商撮合 |
 | `IBKR_PAPER` | IBKR 券商模拟账户 | 仅允许指定 DU 账户，每次提交与警告回复都需人工确认 |
 
-真实资金账户、FX、托管跟单和复杂多腿执行尚未提供。已验证一个 IBKR 模拟账户的只读连接和一次预览。成交、换汇、订阅及其余外部行为仍待逐项验收。配置方法见[数据源](docs/provider-setup.md)和[对话交易](docs/conversational-trading.md)。
+真实资金执行、托管跟单和原生多腿执行尚未开放。模拟换汇须单独授权并逐笔确认。已验证一个 IBKR 模拟账户的只读连接和一次预览。成交、换汇、订阅及其余外部行为仍待逐项验收。配置方法见[数据源](docs/provider-setup.md)和[对话交易](docs/conversational-trading.md)。
 
 ## 使用交易助手
 

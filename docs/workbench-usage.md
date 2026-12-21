@@ -1,5 +1,11 @@
 # Workbench guide
 
+## IBKR on a Mac
+
+[Build and use the desktop launcher](validation/ibkr-desktop.md) with Node 26 and an authenticated local IBKR Client Portal Gateway in Paper mode. Open the login guide to locate an existing start script. The app never enters credentials. Use the first tab for a temporary read-only desk. The middle tab checks one original order in local history. The right tab requests PAPER permissions for this session. Optional USD conversions and price changes start off.
+
+For a stock limit draft, select the PAPER account, grant draft and status access, then open **Chat → Research and trading tasks → Draft order**. Under the single-leg form, choose **Fill stock terms from a sentence**. A synthetic example is `Buy to open 1 share of TEST, limit USD 10.25, DAY`. Filling clears any old contract ID. Select the contract and review the preview separately. Submission, each warning, price changes and cancellations each require the owner's review in the inbox. Do not send a duplicate when an acknowledgement is missing.
+
 ## Reading the new checks
 
 In Positions select the corresponding PAPER account. In Chat, open a saved conditional or combination study to request contract rules for each leg, or open a [reconciled simulation](strategy-records.md) to compare recent saved executions. The latter reads only local snapshots. Switching accounts clears previous approval cards. A change of price or cancellation always requires its own review. See [v235 verification](validation/remaining-verification.md).

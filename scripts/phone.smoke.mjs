@@ -14,7 +14,7 @@ import { chromium, webkit } from 'playwright-core';
 import { testPhoneOrigin } from './phone-test-tls.mjs';
 import { freePort, privateHop, login, origin } from './phone-fixture.mjs';
 import { startTradingServer } from '../apps/api/server.js';
-import { makeStudy, openBook, userQuestion, button, width } from './study-fixture.mjs';
+import { makeStudy, openBook, userQuestion, button, width, field, fill } from './study-fixture.mjs';
 
 async function browser(t, root) {
   const executablePath =
@@ -296,6 +296,51 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+async function checkPhoneCost(view, actual, offset, net) {
+  // A hypothetical answer can contain the very same price. Read only the ledger's own fields.
+  const card = view.getByRole('article', { name: 'AAPL 的每股成本' });
+  const amounts = card.locator('.unit-cost');
+  await amounts.getByText(actual, { exact: true }).waitFor();
+  assert.deepEqual(await amounts.locator('dd').allInnerTexts(), ['200.00', actual, offset, net]);
+  await card.getByText('个人账本 · 已授权手机', { exact: true }).waitFor();
+  await view.locator('time[datetime]').waitFor();
+}
+
+async function recordClosingReceipt(desk, phone, card) {
+  await button(desk.getByRole('navigation'), '持仓简报').click();
+  await button(desk, '管理持股和期权收支').click();
+  const details = desk.locator('#stock-ledger .long-options');
+  await details.locator('summary').click();
+  await details.getByRole('checkbox').check();
+  await field(details, 'longSide').selectOption('SELL_CLOSE');
+  await fill(details, {
+    longContract: 'private-contract-test',
+    longDate: '2025-01-05',
+    longContracts: '2',
+    longTotal: '400',
+    longFees: '3',
+    longEvent: 'long-close-test-id',
+    longSource: 'private-close-test-ref',
+  });
+  await button(details, '预览期权收支').click();
+  await details.getByText(/397\.00.*143\.00 → 540\.00/).waitFor();
+  assert.equal(await field(details, 'longReconfirm').isChecked(), false);
+  for (const name of ['longActual', 'longReviewed']) await field(details, name).check();
+  await button(details, '确认记录期权收支').click();
+  await button(desk, '确认新账本版本的归属').waitFor();
+
+  // Stay in the same phone conversation throughout both automatic refreshes.
+  await card.getByText('账本已更新，请重新核对账户归属。', { exact: true }).waitFor();
+  assert.equal(await card.locator('.unit-cost, .cash-details').count(), 0);
+  await capture(phone, 'phone-review-required');
+  await desk.getByRole('checkbox', { name: /我已核对这一版本账本/ }).check();
+  await button(desk, '确认新账本版本的归属').click();
+  await desk.locator('.stock-cost-panel .unit-cost').getByText('194.60', { exact: true }).waitFor();
+  await checkPhoneCost(card, '194.60', '5.40', '540.00');
+  await card.getByText(/最近期权记录 2025-01-05/).waitFor();
+  await capture(phone, 'phone-inline-updated');
+}
+
 test(
   'paired phone at 390 px converses through Pi, receives filing sources and refreshed ledger; desktop can immediately revoke',
   { timeout: 150000 },
@@ -379,6 +424,7 @@ test(
     await desk.getByText('手机与电脑配对', { exact: true }).click();
     await desk.getByLabel('手机显示的 8 位数字').fill(digits);
     await desk.getByLabel('允许研究对话和公开工具，按模型用量计费').check();
+    await desk.getByLabel('可提问次数').fill('3');
     await desk.getByLabel('允许手机查看当前范围的个人持股成本').check();
     await button(desk, '只连接这部手机').click();
     await desk.getByText('设备已配对', { exact: true }).waitFor();
@@ -407,8 +453,20 @@ test(
     await capture(phone, 'phone-evidence');
     await phone.getByText('查看依据与缺项').click();
     await tool.locator('summary').click();
+    // Losing the first result on a mobile network may only retry the read, never the paid request.
+    const questions = [];
+    const lookups = [];
+    phone.on('request', (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path === '/phone/ask') questions.push(req.postDataJSON().requestId);
+      if (path === '/phone/result') lookups.push(req.postDataJSON().requestId);
+    });
+    await phone.route('**/phone/result', (route) => route.abort(), { times: 1 });
     await phone.locator('#ask').fill('继续讨论一个假设的成本例子');
     await button(phone, '发送给 DeepSeek').click();
+    await button(phone, '查回本轮').waitFor();
+    assert.ok(await button(phone, '发送给 DeepSeek').isDisabled());
+    await button(phone, '查回本轮').click();
     await phone
       .locator('.phone-output')
       .getByText(/194.60/)
@@ -424,6 +482,7 @@ test(
     // Leave while dictating. A late transcript must not leak back. After a fresh
     // check of the original grant, the typed question and previous replies return.
     const count = requests.length;
+    assert.equal(count, 4);
     await phone.locator('#ask').fill('保留输入');
     await button(phone, '开始语音输入').click();
     await phone.evaluate(() => window.simulatedSpeech.late());
@@ -440,7 +499,10 @@ test(
     await button(phone, '持股成本').click();
     const costs = phone.locator('.cost-view:visible');
     await openBook(desk, async (amount) => {
-      await costs.getByText(amount, { exact: true }).waitFor();
+      if (amount === '195.55') {
+        await checkPhoneCost(costs, amount, '4.45', '445.00');
+        await capture(phone, 'phone-cost-opening');
+      } else await checkPhoneCost(costs, amount, '1.43', '143.00');
     });
     await costs.getByText('198.57', { exact: true }).waitFor();
     await costs.getByText('累计净期权收入', { exact: true }).first().waitFor();
@@ -459,7 +521,10 @@ test(
     const dock = await phone.locator('.question-dock').boundingBox();
     assert.ok(money.y >= 0 && money.y + money.height <= dock.y);
     await capture(phone, 'phone-inline-cost');
+    await recordClosingReceipt(desk, phone, checkedCard);
     await button(phone, '持股成本').click();
+    await checkPhoneCost(costs, '194.60', '5.40', '540.00');
+    await capture(phone, 'phone-cost-updated');
     await button(phone, '暂时隐藏金额').click();
     assert.equal(await phone.locator('.cost-view:visible .stock-cost-card').count(), 0);
     await button(phone, '对话').click();
@@ -472,7 +537,24 @@ test(
     await button(phone, '持股成本').click();
     assert.equal(await phone.locator('.stock-cost-card').count(), 0);
     await button(phone, '显示已授权金额').click();
-    await costs.getByText('198.57', { exact: true }).waitFor();
+    await checkPhoneCost(costs, '194.60', '5.40', '540.00');
+    assert.equal(questions.length, 1);
+    assert.ok(lookups.length >= 2);
+    assert.deepEqual([...new Set(lookups)], questions);
+    assert.equal(requests.length, count);
+
+    // Send one real follow-up to the scripted model while the private card is visible.
+    // Prior research belongs in its context. Ledger amounts and references stay on the device.
+    await button(phone, '对话').click();
+    await checkPhoneCost(checkedCard, '194.60', '5.40', '540.00');
+    await phone.locator('#ask').fill('上个问题是什么？');
+    await button(phone, '发送给 DeepSeek').click();
+    await phone.getByText('上一个问题是每股成本，这是合成讨论。', { exact: true }).waitFor();
+    await phone.getByText('提问次数已用完', { exact: true }).waitFor();
+    await phone.locator('#ask').fill('未发送的问题');
+    assert.ok(await button(phone, '发送给 DeepSeek').isDisabled());
+    await button(phone, '持股成本').click();
+    await checkPhoneCost(costs, '194.60', '5.40', '540.00');
     await button(desk.getByRole('navigation'), '收件箱').click();
     await desk.getByText('手机与电脑配对', { exact: true }).click();
     await button(desk, '撤销手机连接').click();
@@ -480,10 +562,15 @@ test(
     assert.equal(await phone.locator('.stock-cost-card').count(), 0);
     assert.equal(await phone.locator('#ask').count(), 0);
     assert.equal(await phone.locator('.phone-answer').count(), 0);
-    assert.ok(!JSON.stringify(requests).includes('private-ledger-test-ref'));
-    assert.ok(!JSON.stringify(requests).includes('198.57'));
+    assert.equal(await phone.locator('.cost-view, .phone-question').count(), 0);
+    assert.equal(questions.length, 2);
+    assert.deepEqual([...new Set(lookups)], questions);
+    assert.equal(requests.length, count + 1);
+    for (const marker of ['private-', 'long-close-test-id', 'PERSONAL-USD', '195.55', '198.57']) {
+      assert.ok(!JSON.stringify(requests).includes(marker), marker);
+    }
     assert.ok(JSON.stringify(requests.at(-1)).includes(userQuestion));
-    assert.deepEqual(operations, ['market.companyBrief', 'broker.accounts']);
+    assert.deepEqual(operations, ['market.companyBrief', 'broker.accounts', 'broker.accounts']);
     assert.deepEqual(errors, []);
   },
 );

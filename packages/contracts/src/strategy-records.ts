@@ -3,6 +3,37 @@ import { StrategyFlowAdjustmentSchema } from './strategy-flow-adjustment.ts';
 import { z } from 'zod';
 import { ArenaListSchema } from './strategy-arena.ts';
 
+// Compare the source with the decimal that will be saved, ignoring only notation and
+// insignificant zeros. Never apply Number() to the source mantissa a second time.
+function decimalIdentity(source: string): string {
+  const [mantissa = '', exponent = '0'] = source.split(/[eE]/);
+  const [whole = '', fraction = ''] = mantissa.split('.');
+  const digits = (whole.replace(/^-/, '') + fraction).replace(/^0+/, '');
+  if (!digits) return '0';
+  let end = digits.length;
+  while (digits[end - 1] === '0') end--;
+  const power = Number(exponent) - fraction.length + (digits.length - end);
+  return `${source.startsWith('-') ? '-' : ''}${digits.slice(0, end)}e${power}`;
+}
+
+/** Opt in only when decoding a personal strategy record or a comparison request. */
+export function exactStrategyNumber(
+  _key: string,
+  value: unknown,
+  context?: { source?: string },
+): unknown {
+  if (typeof value !== 'number') return value;
+  const raw = context?.source;
+  const saved = String(value);
+  if (
+    !raw ||
+    Math.abs(value) > Number.MAX_SAFE_INTEGER ||
+    (raw !== saved && decimalIdentity(raw) !== decimalIdentity(saved))
+  )
+    throw new RangeError('Cannot preserve the strategy number exactly.');
+  return value;
+}
+
 const id = z.string().trim().min(1).max(160);
 const cents = z.number().int().safe();
 export const StrategyRecordSchema = z

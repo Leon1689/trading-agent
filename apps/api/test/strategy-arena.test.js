@@ -8,6 +8,7 @@ import {
   flowAdjustedFixture,
 } from '../../../packages/trading/test/strategy-record-fixture.js';
 import test from 'node:test';
+import { ArenaDetailResultSchema } from '../../../packages/contracts/src/strategy-arena.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -431,12 +432,298 @@ test('PAPER evidence compares saved executions within one interval and selection
   assert.equal(store.list('snapshot').length, 1);
   assert.equal(store.list('tradeIntent').length, 0);
   assert.equal(f.modelCalls(), 0);
+  const history = { snapshotId: all.snapshotId, snapshotRevision: all.snapshotRevision };
+  const lookup = { paperCheck: { ...paperCheck, history } };
+  const earlierAt = '2026-11-03T01:30:00Z';
+  const buy = {
+    ...stock,
+    executionId: 'buy',
+    side: 'BOT',
+    asOf: '2026-10-30T15:04:00Z',
+    quantity: '10',
+    price: '50.00',
+  };
+  store.put(
+    'snapshot',
+    'early-evidence',
+    {
+      ...snapshot,
+      receivedAt: earlierAt,
+      data: {
+        ...snapshot.data,
+        brokerSession: { ...snapshot.data.brokerSession, observedAt: earlierAt },
+        executions: [buy],
+      },
+    },
+    0,
+  );
+  const { paperCheck: combined, ...unchanged } = await request(lookup);
+  assert.equal(combined.matched, 2);
+  assert.equal(combined.basis, 'SAVED_PAPER_EXECUTIONS');
+  assert.deepEqual(combined.history, { snapshots: 2, onlyEarlier: 1, oldestReceivedAt: earlierAt });
+  assert.deepEqual(unchanged, original);
+  assert.equal((await request()).paperCheck.matched, 1);
+  const recent = await request({ ...lookup, range: { from: '2026-11-02', to: '2026-12-02' } });
+  assert.equal(recent.paperCheck.total, 2);
+  assert.equal(recent.paperCheck.history.onlyEarlier, 0);
+  assert.doesNotMatch(JSON.stringify(combined), /early-evidence|private-data|UNRELATED-SECRET/);
+  assert.equal(
+    ArenaDetailResultSchema.safeParse({
+      ...recent,
+      paperCheck: {
+        ...recent.paperCheck,
+        exceptions: [{ executionId: 'outside', reason: 'INCOMPLETE' }],
+      },
+    }).success,
+    false,
+  );
+  await request(
+    { paperCheck: { ...paperCheck, history: { ...history, snapshotId: 'early-evidence' } } },
+    409,
+  );
+  await request(
+    { paperCheck: { ...paperCheck, history: { ...history, snapshotRevision: 2 } } },
+    409,
+  );
+  await request({ paperCheck: { ...paperCheck, history: true } }, 400);
+  assert.equal(store.list('snapshot').length, 2);
+  assert.deepEqual(store.list('strategyExecutionRecord'), prior);
+  assert.equal(store.list('tradeIntent').length, 0);
+  assert.equal(f.modelCalls(), 0);
+  async function importClaim(index, account, sourceId, scopes = historyScopes) {
+    const claim = settlementFixture(f.records[index].versionId, 'SIMULATION');
+    claim.accountLabel = claim.settlement.accountLabel = account;
+    claim.sourceId = sourceId;
+    await f.request(path + 'import', { record: claim, allowedScopes: scopes });
+  }
+  await importClaim(0, 'DU1', 'same-version-second-statement');
+  await importClaim(1, 'DU2', 'other-account');
+  assert.deepEqual((await request(lookup)).paperCheck, combined);
+  await importClaim(6, 'DU1', 'scope-private-source', [...historyScopes, 'files']);
+  assert.deepEqual((await request(lookup)).paperCheck, combined);
+  const collision = (await request({ ...lookup, allowedScopes: [...historyScopes, 'files'] }))
+    .paperCheck;
+  assert.equal(collision.matched, 0);
+  assert.equal(collision.ambiguous, 4);
+  assert.equal(collision.history.onlyEarlier, 0);
+  assert.ok(collision.exceptions.every((item) => item.reason === 'OTHER_STRATEGY_VERSION'));
+  assert.doesNotMatch(JSON.stringify(collision), /scope-private-source|Synthetic strategy 7/);
+  const legacy = settlementFixture(f.records[3].versionId, 'SIMULATION');
+  legacy.accountLabel = 'DU1';
+  legacy.sourceId = 'claim-without-settlement';
+  delete legacy.settlement;
+  await f.request(path + 'import', { record: legacy, allowedScopes: historyScopes });
+  assert.deepEqual((await request(lookup)).paperCheck, collision);
+  const publicDetail = await f.request(path + 'detail', input);
+  assert.equal(Object.hasOwn(publicDetail, 'importedAccountLabel'), false);
+  assert.equal(Object.hasOwn(publicDetail.row, 'importedAccountLabel'), false);
+  await importClaim(2, 'DU1', 'another-visible-version');
+  assert.equal((await request()).paperCheck.ambiguous, 4);
+  assert.deepEqual((await request(lookup)).paperCheck, collision);
+  assert.equal(store.list('tradeIntent').length, 0);
   const newer = { ...snapshot, receivedAt: '2026-12-03T02:00:00Z', mode: 'synthetic' };
   store.put('snapshot', 'newest', newer, 0);
   await request({}, 409);
+  await request(lookup, 409);
   await f.request('/api/session/account-selection', {
     accountId: 'DU2',
     revision: selection.revision,
   });
   assert.equal((await request({}, 403)).code, 'ACCOUNT_SELECTION_MISMATCH');
+  assert.equal((await request(lookup, 403)).code, 'ACCOUNT_SELECTION_MISMATCH');
+});
+
+test('desktop IBKR statement comparisons bind one human selection, exact daily cash, positions, marks and the same performance period', async (t) => {
+  const f = await setup(t, {
+    scheduler: { enabled: false },
+    providers: {
+      mode: 'synthetic',
+      ibkr: { baseUrl: 'http://127.0.0.1:5000/v1/api', accountIds: ['DU1', 'DU2'] },
+      fixtures: { 'broker.accounts': [{ accountId: 'DU1' }, { accountId: 'DU2' }] },
+    },
+  });
+  const accountId = 'DU1';
+  const { store } = f.runtime.service;
+  const path = '/api/strategy-research/';
+  const record = settlementFixture(f.records[0].versionId, 'SIMULATION');
+  record.accountLabel = record.settlement.accountLabel = accountId;
+  const { strategyId, runId } = await f.request(path + 'import', {
+    record,
+    allowedScopes: historyScopes,
+  });
+  const selection = await f.request('/api/session/account-selection', { accountId, revision: 0 });
+  const input = {
+    strategyId,
+    runId,
+    range: { from: '2026-11-02', to: '2026-12-02' },
+    allowedScopes: historyScopes,
+  };
+  const baseline = await f.request(path + 'detail', input);
+  const prior = store.list('strategyExecutionRecord');
+  const days = record.points.slice(-3).map((p) => ({
+    date: p.date,
+    cashCents: p.cashCents,
+    valueCents: p.valueCents,
+    positions: p.positions.map((pos) => ({
+      symbol: pos.symbol,
+      asset: pos.symbol === 'TEST' ? 'STK' : 'OPT',
+      quantityE8: String(pos.quantity * 1e8),
+      marketValueCents: pos.marketValueCents,
+    })),
+  }));
+  const paperClose = {
+    accountId,
+    selectionRevision: selection.revision,
+    dedicatedAccountConfirmed: true,
+    days,
+  };
+  const verify = (patch = {}, code = 200, other = {}) =>
+    f.request(
+      path + 'detail',
+      { ...input, paperClose: { ...paperClose, ...patch }, ...other },
+      code,
+    );
+  const { paperClose: comparison, ...unchanged } = await verify();
+  assert.deepEqual(unchanged, baseline);
+  assert.equal(comparison.expected, 3);
+  assert.equal(comparison.days.length, 3);
+  assert.ok(comparison.days.every((x) => !x.issues.length));
+  assert.equal(comparison.performance.totalReturn, baseline.row.performance.totalReturn);
+  assert.equal(comparison.performance.maxDrawdown, baseline.row.performance.maxDrawdown);
+  assert.equal(comparison.performance.basis, 'CASH_FLOW_ADJUSTED');
+  assert.doesNotMatch(JSON.stringify(comparison), /quantityE8|marketValueCents|TEST2612|sourceRef/);
+  const part = (await verify({ days: days.slice(1) })).paperClose;
+  assert.equal(part.expected, 3);
+  assert.equal(part.performance, null);
+  const altered = structuredClone(days);
+  altered[0].positions[0].marketValueCents++;
+  altered[0].positions[1].marketValueCents--;
+  altered[1].positions[0].quantityE8 = '1000000001';
+  altered[2].valueCents--;
+  altered[2].cashCents--;
+  const differing = (await verify({ days: altered })).paperClose;
+  assert.deepEqual(
+    differing.days.map((x) => x.issues),
+    [['MARK'], ['QUANTITY'], ['CASH', 'NAV']],
+  );
+  assert.notEqual(differing.performance.totalReturn, comparison.performance.totalReturn);
+  const incomplete = (await verify({ days: [{ ...days[0], positions: null }] })).paperClose;
+  assert.deepEqual(incomplete.days[0].issues, ['NO_POSITIONS']);
+  const accountChange = { accountId: 'DU2', revision: selection.revision };
+  await verify({ dedicatedAccountConfirmed: false }, 400);
+  await verify({ selectionRevision: 99 }, 409);
+  await verify({ accountId: 'U1' }, 400);
+  await verify({ accountId: 'DU2' }, 403);
+  await verify({ days: [days[0], days[0]] }, 400);
+  await verify({ days: [days[1], days[0]] }, 400);
+  await verify({ days: [{ ...days[0], valueCents: 10 }] }, 400);
+  await verify({ days: [{ ...days[0], date: '2026-10-22' }] }, 409);
+  await verify(
+    { days: [{ ...days[0], positions: [days[0].positions[0], days[0].positions[0]] }] },
+    400,
+  );
+  await verify({ raw: 'private-data' }, 400);
+  await verify({}, 400, { paperCheck: { accountId, selectionRevision: selection.revision } });
+  for (const s of ['compute', 'portfolio', 'broker'])
+    await verify({}, 403, { allowedScopes: historyScopes.filter((x) => x !== s) });
+  const withoutFiles = await f.request(path + 'detail', input);
+  assert.deepEqual(withoutFiles, baseline);
+  assert.equal(store.list('snapshot').length, 0);
+  assert.equal(store.list('tradeIntent').length, 0);
+  assert.equal(f.modelCalls(), 0);
+  assert.deepEqual(store.list('strategyExecutionRecord'), prior);
+  await f.request('/api/session/account-selection', accountChange);
+  await verify({}, 403);
+});
+
+test('strategy imports and PAPER comparisons reject numbers rounded in JSON before saving or matching', async (t) => {
+  const f = await setup(t, {
+    scheduler: { enabled: false },
+    providers: {
+      mode: 'synthetic',
+      ibkr: { baseUrl: 'http://127.0.0.1:5000/v1/api', accountIds: ['DU1'] },
+      fixtures: { 'broker.accounts': [{ accountId: 'DU1' }] },
+    },
+  });
+  const path = '/api/strategy-research/';
+  const accountId = 'DU1';
+  const { store } = f.runtime.service;
+  const makeRecord = () => {
+    const record = settlementFixture(f.records[0].versionId, 'SIMULATION');
+    record.accountLabel = record.settlement.accountLabel = accountId;
+    return record;
+  };
+  const send = (record, code) =>
+    f.request(path + 'import', { record, allowedScopes: historyScopes }, code);
+  const before = store.list('strategyExecutionRecord');
+  for (const change of [
+    (r) => (r.points[2].positions[0].quantity = JSON.rawJSON('10.000000000000000001')),
+    (r) => (r.trades[0].feeCents = JSON.rawJSON('5.000000000000000001')),
+    (r) => (r.settlement.executions[0].priceCents = JSON.rawJSON('4999.99999999999999999')),
+    (r) => (r.cashFlowAdjustment.flows[0].amountCents = JSON.rawJSON('1.00000000000000001e4')),
+  ]) {
+    const record = makeRecord();
+    change(record);
+    const error = await send(record, 400);
+    assert.equal(error.code, 'VALIDATION_FAILED');
+    assert.doesNotMatch(JSON.stringify(error), /000000000000|S236-MIXED/);
+  }
+  assert.deepEqual(store.list('strategyExecutionRecord'), before);
+  const exact = makeRecord();
+  exact.trades[0].quantity = JSON.rawJSON('1.000e1');
+  exact.trades[0].feeCents = JSON.rawJSON('5.00');
+  const { strategyId, runId, deduplicated } = await send(exact, 200);
+  assert.equal(deduplicated, false);
+  assert.equal((await send(makeRecord(), 200)).deduplicated, true);
+  const { revision } = await f.request('/api/session/account-selection', {
+    accountId,
+    revision: 0,
+  });
+  const input = {
+    strategyId,
+    runId,
+    allowedScopes: historyScopes,
+    range: { from: '2026-11-02', to: '2026-12-02' },
+  };
+  const day = {
+    date: '2026-12-02',
+    cashCents: JSON.rawJSON('7.75950E+4'),
+    valueCents: 132595,
+    positions: [{ symbol: 'TEST', asset: 'STK', quantityE8: '800000000', marketValueCents: 55000 }],
+  };
+  const check = (patch, code) =>
+    f.request(
+      path + 'detail',
+      {
+        ...input,
+        paperClose: {
+          accountId,
+          selectionRevision: revision,
+          dedicatedAccountConfirmed: true,
+          days: [day],
+          ...patch,
+        },
+      },
+      code,
+    );
+  const prior = store.list('strategyExecutionRecord');
+  assert.deepEqual((await check({}, 200)).paperClose.days[0].issues, []);
+  for (const patch of [
+    { selectionRevision: JSON.rawJSON(revision + '.000000000000000001') },
+    { days: [{ ...day, valueCents: JSON.rawJSON('132595.000000000000001') }] },
+    { days: [{ ...day, cashCents: JSON.rawJSON('77594.9999999999999') }] },
+    {
+      days: [
+        {
+          ...day,
+          positions: [
+            { ...day.positions[0], marketValueCents: JSON.rawJSON('55000.000000000001') },
+          ],
+        },
+      ],
+    },
+  ])
+    assert.equal((await check(patch, 400)).code, 'VALIDATION_FAILED');
+  assert.deepEqual(store.list('strategyExecutionRecord'), prior);
+  assert.equal(f.modelCalls(), 0);
 });

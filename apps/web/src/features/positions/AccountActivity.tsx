@@ -109,7 +109,14 @@ export function AccountActivityView({ activity: a }: { activity: AccountActivity
     csp_available_cash_and_fx_time_unknown: t('担保金及汇率时点均未知。'),
     account_environment_and_region_not_independently_verified: t('账户环境和地区没有独立证据。'),
     positions_truncated: t('仅返回部分持仓记录。'),
-    orders_truncated: t('仅返回部分委托记录。'),
+    orders_truncated:
+      a.source === 'ibkr'
+        ? t('委托列表达到返回上限，可能还有其他委托。')
+        : t('仅返回部分委托记录。'),
+    orders_not_confirmed_as_snapshot: t('券商尚未确认本次委托列表，空列表不能证明没有委托。'),
+    'orders_unavailable:UPSTREAM_SCHEMA': t('委托数据不完整或相互矛盾，无法核实。'),
+    'executions_unavailable:UPSTREAM_SCHEMA': t('成交数据不完整或相互矛盾，无法核实。'),
+    positions_incomplete: t('持仓记录可能不完整，请核对券商明细。'),
     executions_truncated: t('仅返回部分成交记录。'),
     native_currency_cash_missing: t('缺少原币现金。'),
   };

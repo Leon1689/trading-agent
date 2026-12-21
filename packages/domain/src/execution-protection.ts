@@ -1,4 +1,9 @@
-import { conflictingExecutions, orderIdentityChanged } from './execution-linked-fills.ts';
+import { conflictingExecutions } from './execution-linked-fills.ts';
+import {
+  canonicalOrderStatus,
+  orderIdentityChanged,
+  reportedClients,
+} from './order-observation.ts';
 import { sameCandidateDecimal } from './option-candidate-screen.ts';
 import { committed } from './execution-budget.ts';
 import type { BudgetOrder, BudgetAssessment } from './execution-budget.ts';
@@ -22,6 +27,7 @@ export function settledHistory(
 ): boolean {
   const { oldest } = value;
   const clients = new Set<string>();
+  const references = reportedClients(value.terminal.values());
   const ids = new Set<string>();
   const brokerIds = new Set<string>();
   for (const row of rows) {
@@ -44,6 +50,7 @@ export function settledHistory(
     brokerIds.add(id);
     const reported = value.terminal.get(id);
     if (
+      (references.has(row.clientOrderId) && references.get(row.clientOrderId) !== id) ||
       conflictingExecutions(value.fills, row, oldest) ||
       (reported && orderIdentityChanged(reported, row))
     )
@@ -51,7 +58,7 @@ export function settledHistory(
     if (q.releasesAllocation && !reported) continue;
     if (
       !reported ||
-      reported.status !== row.receipt?.status ||
+      canonicalOrderStatus(reported.status) !== canonicalOrderStatus(row.receipt?.status) ||
       reported.currency !== 'USD' ||
       ![
         reported.accountId,

@@ -4,6 +4,12 @@
 
 A personal trading assistant designed and maintained by Leon1689. React/Vite conversation, holdings and inbox features call a Hono API backed by typed application services, deterministic option/Wheel domains and scoped repositories. Models share ten trading task tools. Each external broker action requires authenticated human confirmation in the interface.
 
+## Use IBKR Paper Trading on a Mac
+
+**2026-12-21 · v246**　[Desktop setup and checks](docs/validation/ibkr-desktop.md) · [Order review](docs/validation/ibkr-paper-orders.md)
+
+Open `trading agent IBKR.app` in read-only mode after signing in to Paper Trading through the local Client Portal Gateway. This launcher works without a phone or a model. Original order lookup is a separate, one-time read. Order mode requires a fresh review. Price changes and one USD conversion pair are separate choices. Each action and warning still requires a human decision in the inbox. Live trading stays disabled.
+
 ## Run your own Hub
 
 With Node.js 26, run `npm ci --ignore-scripts`, `npm run hub -- --check`, then `npm run hub` from the project root. Your local journal works without API credentials. Each user configures their own model and IBKR Paper connection. See [local deployment](docs/local-hub.md).
@@ -218,7 +224,7 @@ Configure `config.json` in the selected data directory. Store credentials in env
 | `LOCAL_PAPER` | Local order book with explicit manual simulation fills. |
 | `IBKR_PAPER` | Allowlisted DU accounts; separate human confirmation for orders and each broker warning. |
 
-The release contains the IBKR paper protocol adapter, verified against controlled responses. Live model and brokerage connections require configuration and independent acceptance checks. Funded-account execution, FX, copy trading, and multi-leg execution are not implemented.
+The release contains the IBKR paper protocol adapter, verified against controlled responses. Live model and brokerage connections require configuration and independent acceptance checks. Funded-account execution, copy trading and native multi-leg execution remain unavailable. Paper FX requires an explicit launch grant and per-action review.
 
 ## Project layout
 

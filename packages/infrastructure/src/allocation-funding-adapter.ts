@@ -1,7 +1,7 @@
 import { FundingTrackingService } from '../../application/src/funding-tracking.ts';
 import { trackingOrderVersion, requireTracking } from '../../application/src/funding-decision.ts';
 import type { ProtectionSource } from './execution-protection-adapter.ts';
-import { trackingAdapter } from './funding-tracking-adapter.ts';
+import { trackingAdapter, type ReviewedRead } from './funding-tracking-adapter.ts';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { createCollateralSource } from './wheel-collateral-adapter.ts';
@@ -52,6 +52,7 @@ function reject(): never {
 }
 type Input = {
   trackingSource?: ProtectionSource;
+  reviewedProtection?: ReviewedRead;
   store: OrderStoreBoundary;
   now(): number;
   readAccounts(): readonly string[];
@@ -193,7 +194,13 @@ export function createAllocationFunding(input: Input): Adapter {
       });
     },
   };
-  const tracking = trackingAdapter(store, ports, input.executionAccounts, input.trackingSource);
+  const tracking = trackingAdapter(
+    store,
+    ports,
+    input.executionAccounts,
+    input.trackingSource,
+    input.reviewedProtection,
+  );
   return {
     tracking: new FundingTrackingService(tracking),
     review: (raw, context) => reviewAllocationFunds(ports, raw, context),

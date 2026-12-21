@@ -112,3 +112,39 @@ test('tracking history distinguishes source expiry, no plan, paused plan and cur
     assert(content(paused).includes(t('资金计划已暂停，更新快照后请在持仓简报单独恢复。')));
   }
 });
+
+test('only a current protection offer exposes the explicit local reuse action, with source, deadline and per-order approval', async (t) => {
+  const f = trackingWork(t);
+  await f.status(true);
+  const { budget, check } =
+    await import('../../../packages/trading/test/execution-protection-fixture.js');
+  const { actor } = await import('../../../packages/trading/test/funding-tracking-fixture.js');
+  f.budgets.save(budget, 'HUMAN_UI');
+  await f.budgets.reviewProtection(check, 'HUMAN_UI', actor.signal, actor.humanSessionId);
+  const value = await f.status();
+  const offer = value.protectionOffer;
+  assert.ok(offer);
+  for (const lang of ['zh', 'zh-TW', 'en']) {
+    const tr = i18n.translator(lang);
+    const title = tr('使用已复核的账户保护快照');
+    const show = (expired, busy) =>
+      render(lang, 'FundingHistory', { value, expired, busy, onAdopt: deny });
+    const available = show(false, false);
+    assert(available.includes(title));
+    assert(available.includes(tr('合成快照，仅供本地演练')));
+    assert(
+      available.includes(
+        tr('整户保护已复核 {time} 的快照，有效至 {end}。使用后仍需逐笔审批。', {
+          time: offer.receivedAt,
+          end: offer.expiresAt,
+        }),
+      ),
+    );
+    assert(!available.includes(offer.fingerprint));
+    assert(!available.includes('disabled'));
+    assert(show(false, true).includes('disabled'));
+    assert(!show(true, false).includes(title));
+  }
+  assert.equal(f.state.read, 2);
+  assert.equal(f.calls.submit, 0);
+});

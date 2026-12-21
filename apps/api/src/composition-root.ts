@@ -295,6 +295,7 @@ export function composeApiPorts(dependencies: ApiCompositionInput): TradingApiPo
         : [],
   });
   const allocationFunding = createAllocationFunding({
+    reviewedProtection: budgets.reviewedProtection.bind(budgets),
     trackingSource,
     store: dependencies.store,
     now: () => dependencies.now(),
@@ -472,7 +473,7 @@ export function composeApiPorts(dependencies: ApiCompositionInput): TradingApiPo
     paperConversions: dependencies.humanOrders.conversions,
     executionBudgets: {
       review(input, context) {
-        return budgets.reviewProtection(input, 'HUMAN_UI', context.signal);
+        return budgets.reviewProtection(input, 'HUMAN_UI', context.signal, context.humanSessionId);
       },
       list(context) {
         context.signal.throwIfAborted();
@@ -648,9 +649,11 @@ function bindResearchPorts(
         arena.detail(input, {
           authority: 'HUMAN_UI',
           signal: context.signal,
+          ...(input.paperCheck || input.paperClose
+            ? { selectedAccountId: context.selectedAccountId }
+            : {}),
           ...(input.paperCheck
             ? {
-                selectedAccountId: context.selectedAccountId,
                 saved: {
                   listSnapshots: dependencies.accounts.listSnapshots,
                   getSnapshot: dependencies.accounts.getSnapshot,

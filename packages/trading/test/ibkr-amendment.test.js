@@ -236,6 +236,68 @@ test('ambiguous book, missing machine-readable price, wrong identity, inactive o
   f.data[book].snapshot = false;
   await assert.rejects(f.gateway.inspectAmendment(terms));
 });
+test('IBKR: ambiguous identities or amounts on either observation cannot support a price change', async () => {
+  for (const [source, patches] of [
+    [
+      'live',
+      [
+        { acctId: 'DU2' },
+        { order_id: '902' },
+        { orderRef: 'another' },
+        { conidEx: '999' },
+        { quantity: '30' },
+        { filled: '0.000001' },
+        { order_status: 'Cancelled' },
+        { symbol: 'OTHER' },
+      ],
+    ],
+    [
+      'detail',
+      [
+        { acctId: 'DU2' },
+        { orderId: '902' },
+        { order_clearing_account: 'DU2' },
+        { limitPrice: '101.00' },
+        { timeInForce: 'GTC' },
+        { orderType: 'Market' },
+        { order_ref: 'another' },
+        { ticker: 'OTHER' },
+        { conidex: '888' },
+        { totalSize: 30 },
+        { filledQuantity: '0.000001' },
+        { remainingQuantity: 0 },
+        { status: 'Cancelled' },
+      ],
+    ],
+  ]) {
+    for (const patch of patches) {
+      const f = protocol();
+      Object.assign(f[source], patch);
+      await assert.rejects(
+        f.gateway.inspectAmendment(terms),
+        { code: 'AMENDMENT_OBSERVATION' },
+        JSON.stringify(patch),
+      );
+      assert.ok(f.calls.every((x) => x.method === 'GET'));
+    }
+  }
+  const f = protocol();
+  Object.assign(f.live, {
+    order_id: '901',
+    conidex: '1001',
+    quantity: '3.000000',
+    order_ccp_status: 'PreSubmitted',
+  });
+  Object.assign(f.detail, {
+    orderId: 901,
+    orderRef: terms.clientOrderId,
+    cum_fill: '0.0',
+    filledQuantity: 0,
+    totalSize: '3',
+    remainingQuantity: '3.00',
+  });
+  assert.equal((await f.gateway.inspectAmendment(terms)).editable, true);
+});
 test('paper session and position controls run before any amendment write and transport does not retry', async () => {
   for (const patch of [
     { isPaper: false },

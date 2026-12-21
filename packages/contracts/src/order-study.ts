@@ -4,7 +4,13 @@ import { AccessScopesSchema } from './access-scopes.ts';
 const id = z.string().trim().min(1).max(160);
 const du = IbkrPaperAccountIdSchema;
 const account = z.strictObject({ allowedScopes: AccessScopesSchema, accountId: du });
-const time = z.iso.datetime({ offset: true });
+// Date.parse works in milliseconds. Never round a later quote into an earlier check.
+const time = z.iso
+  .datetime({ offset: true })
+  .refine(
+    (value) => Number.isFinite(Date.parse(value)) && !/\.\d{3}0*[1-9]/.test(value),
+    'Study timestamps must be exact at millisecond precision.',
+  );
 const number = z.number().int().positive().safe();
 const quantity = number.max(1_000_000);
 const amount = z.string().regex(/^(0|[1-9]\d{0,9})(\.\d{1,2})?$/);
@@ -171,6 +177,123 @@ const outcome = z.strictObject({
     )
     .max(8),
 });
+type Outcome = z.infer<typeof outcome>;
+type Quotes = Map<number, StudyObservation['prices'][number]>;
+
+/** A local trigger and a marketable limit are independent claims, including for OCO. */
+function consistentTrigger(
+  rule: Exclude<OrderStudySpec['rule'], { kind: 'COMBO' }>,
+  result: Outcome,
+  quotes: Quotes,
+): boolean {
+  const trade = quotes.get(rule.leg.conid);
+  if (!trade || result.match === 'COMBO') return false;
+  const buy = rule.leg.side === 'BUY';
+  const last = minor(trade.last);
+  const stop =
+    'stop' in rule && (buy ? last >= minor(rule.stop.trigger) : last <= minor(rule.stop.trigger));
+  const profit =
+    'profit' in rule &&
+    (buy ? last <= minor(rule.profit.trigger) : last >= minor(rule.profit.trigger));
+  if ((result.match === 'STOP') !== stop || (result.match === 'TAKE_PROFIT') !== profit)
+    return false;
+
+  let limit: string | undefined;
+  if (rule.kind === 'PRICE_CONDITION') {
+    const reference = quotes.get(rule.reference.conid);
+    if (!reference) return false;
+    const price = minor(reference.last);
+    const hit =
+      rule.operator === 'GTE' ? price >= minor(rule.threshold) : price <= minor(rule.threshold);
+    if ((result.match === 'CONDITION') !== hit) return false;
+    limit = rule.limit;
+  } else {
+    if (result.match === 'CONDITION') return false;
+    if (stop) limit = rule.stop.limit;
+    if (profit) limit = rule.profit.limit;
+  }
+  if (result.match === 'NONE')
+    return (
+      result.limitSatisfied === null &&
+      result.legs.length === 0 &&
+      result.priceNetMinor === null &&
+      result.cashFlowAfterFeesMinor === null
+    );
+  return (
+    limit !== undefined &&
+    result.limitSatisfied ===
+      (buy ? minor(trade.ask) <= minor(limit) : minor(trade.bid) >= minor(limit))
+  );
+}
+
+/** Verify the returned legs and reconcile their signed totals. Only the domain produces outcomes. */
+function reconciles(spec: OrderStudySpec, result: Outcome): boolean {
+  const { rule, units } = spec;
+  const checked = Date.parse(result.checkedAt);
+  const observed = Date.parse(result.observation.asOf);
+  if (
+    observed < Date.parse(spec.startsAt) ||
+    observed > checked ||
+    checked >= Date.parse(spec.expiresAt) ||
+    checked - observed > spec.maxAgeSeconds * 1000
+  )
+    return false;
+
+  const legs = rule.kind === 'COMBO' ? rule.legs : [rule.leg];
+  const instruments =
+    rule.kind === 'PRICE_CONDITION' && rule.reference.conid !== rule.leg.conid
+      ? [...legs, rule.reference]
+      : legs;
+  const quotes = new Map(result.observation.prices.map((p) => [p.conid, p]));
+  if (quotes.size !== instruments.length) return false;
+  for (const instrument of instruments) {
+    const quote = quotes.get(instrument.conid);
+    if (
+      !quote ||
+      quote.symbol !== instrument.symbol ||
+      quote.unit !== (instrument.assetClass === 'STOCK' ? 'PER_SHARE' : 'PER_UNDERLYING_UNIT')
+    )
+      return false;
+  }
+  if (rule.kind !== 'COMBO') {
+    if (!consistentTrigger(rule, result, quotes)) return false;
+    if (result.match === 'NONE') return true;
+  }
+
+  if (result.legs.length !== legs.length || units < 1) return false;
+  let total = 0n;
+  for (const [index, leg] of legs.entries()) {
+    const row = result.legs[index];
+    const quote = quotes.get(leg.conid);
+    if (
+      !row ||
+      !quote ||
+      row.conid !== leg.conid ||
+      row.side !== leg.side ||
+      row.quantity !== units * leg.ratio ||
+      row.price !== (leg.side === 'BUY' ? quote.ask : quote.bid)
+    )
+      return false;
+    const multiplier = leg.assetClass === 'OPTION' ? leg.multiplier : 1;
+    const amount =
+      minor(row.price) *
+      BigInt(row.quantity) *
+      BigInt(multiplier) *
+      (row.side === 'BUY' ? 1n : -1n);
+    if (String(amount) !== row.signedAmountMinor) return false;
+    total += amount;
+  }
+  const net = total / BigInt(units);
+  if (
+    result.priceNetMinor !== String(net) ||
+    result.cashFlowAfterFeesMinor !== String(-total - minor(spec.fees))
+  )
+    return false;
+  if (rule.kind !== 'COMBO') return true;
+  const within =
+    rule.netSide === 'MAX_DEBIT' ? net <= minor(rule.netLimit) : -net >= minor(rule.netLimit);
+  return result.limitSatisfied === within && result.match === (within ? 'COMBO' : 'NONE');
+}
 export const OrderStudyRecordSchema = z
   .strictObject({
     id,
@@ -211,19 +334,7 @@ export const OrderStudyRecordSchema = z
         (v.last.suppressed && v.last.suppressed === v.last.match)
       )
         fail();
-      if (v.spec.rule.kind === 'COMBO') {
-        if (
-          v.last.legs.length !== v.spec.rule.legs.length ||
-          v.last.limitSatisfied !== matched ||
-          v.last.priceNetMinor === null ||
-          v.last.cashFlowAfterFeesMinor === null
-        )
-          fail();
-      } else if (
-        v.last.legs.length !== (matched ? 1 : 0) ||
-        matched !== (v.last.limitSatisfied !== null)
-      )
-        fail();
+      if (!reconciles(v.spec, v.last)) fail();
     } else if (v.state === 'MATCHED') fail();
   });
 export const OrderStudyReceiptSchema = z.strictObject({
@@ -270,10 +381,12 @@ export const OrderStudyViewSchema = z
   })
   .refine(({ record, capability: c, asOf, effectiveState }) => {
     if (
+      Date.parse(asOf) <
+        Date.parse(record.closedAt ?? record.last?.checkedAt ?? record.createdAt) ||
       effectiveState !==
-      (record.state === 'OPEN' && Date.parse(asOf) >= Date.parse(record.spec.expiresAt)
-        ? 'EXPIRED'
-        : record.state)
+        (record.state === 'OPEN' && Date.parse(asOf) >= Date.parse(record.spec.expiresAt)
+          ? 'EXPIRED'
+          : record.state)
     )
       return false;
     const k = record.spec.rule.kind;
@@ -301,13 +414,76 @@ export const OrderStudyViewSchema = z
 export const OrderStudyPageSchema = z
   .strictObject({
     accountId: du,
-    offset: z.number().int().nonnegative(),
+    offset: OrderStudyListInputSchema.shape.offset,
     hasMore: z.boolean(),
     items: z.array(OrderStudyViewSchema).max(10),
   })
-  .refine((v) => v.items.every((row) => row.record.spec.accountId === v.accountId));
+  .refine(
+    (v) =>
+      (!v.hasMore || v.items.length === 10) &&
+      new Set(v.items.map(({ record }) => record.id)).size === v.items.length &&
+      v.items.every((row) => row.record.spec.accountId === v.accountId),
+  );
 export type OrderStudyRecord = z.infer<typeof OrderStudyRecordSchema>;
 export type OrderStudyView = z.infer<typeof OrderStudyViewSchema>;
 export type OrderStudySpec = z.infer<typeof OrderStudySpecSchema>;
 export type StudyObservation = z.infer<typeof StudyObservationSchema>;
 export type OrderStudyPage = z.infer<typeof OrderStudyPageSchema>;
+
+function observationKey(observation: StudyObservation): string {
+  const prices = [...observation.prices].sort((a, b) => a.conid - b.conid);
+  return JSON.stringify({ ...observation, prices });
+}
+
+/** Bind both the HTTP and browser projection to the request before displaying a local outcome. */
+export function studyReplySchema(
+  action: 'create' | 'check' | 'cancel',
+  input: unknown,
+  selected?: OrderStudyRecord,
+): z.ZodType<OrderStudyView> {
+  if (action === 'create') {
+    const request = OrderStudyCreateSchema.parse(input);
+    return OrderStudyViewSchema.refine(
+      ({ record }) => JSON.stringify(record.spec) === JSON.stringify(request.spec),
+    );
+  }
+  const check = action === 'check' ? OrderStudyCheckSchema.parse(input) : null;
+  const request = check ?? OrderStudyCancelSchema.parse(input);
+  const prior = selected && OrderStudyRecordSchema.parse(selected);
+  return OrderStudyViewSchema.refine(({ record }) => {
+    if (request.accountId !== record.spec.accountId || request.id !== record.id) return false;
+    if (
+      prior &&
+      (prior.id !== request.id ||
+        prior.revision !== request.revision ||
+        prior.state !== 'OPEN' ||
+        record.createdAt !== prior.createdAt ||
+        JSON.stringify(record.spec) !== JSON.stringify(prior.spec))
+    )
+      return false;
+    const nextRevision = record.revision === request.revision + 1;
+    const last = record.last?.observation;
+    // Closing a study never rewrites a quote or adds one at the cutoff.
+    if (!check || (record.state === 'EXPIRED' && nextRevision))
+      return (
+        nextRevision &&
+        (record.state === 'CANCELLED' || record.state === 'EXPIRED') &&
+        (!check || last?.eventId !== check.observation.eventId) &&
+        (!prior || JSON.stringify(record.last) === JSON.stringify(prior.last))
+      );
+    if (!record.last || !last || record.observations < request.revision) return false;
+    if (
+      prior?.last &&
+      (Date.parse(last.asOf) <= Date.parse(prior.last.observation.asOf) ||
+        Date.parse(record.last.checkedAt) < Date.parse(prior.last.checkedAt))
+    )
+      return false;
+    if (record.observations === request.revision)
+      return observationKey(last) === observationKey(check.observation);
+    // Replaying an older, verified receipt returns the current record without a new check.
+    return (
+      last.eventId !== check.observation.eventId &&
+      Date.parse(last.asOf) > Date.parse(check.observation.asOf)
+    );
+  });
+}

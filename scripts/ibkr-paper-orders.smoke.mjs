@@ -369,10 +369,55 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
           const form = page.locator('.task-workbench form.task-form');
           assert.equal(await form.locator('[name=accountId]').inputValue(), account);
           const fill = async (name, v) => form.locator('[name=' + name + ']').fill(v);
-          await fill('symbol', 'TEST');
-          await fill('quantity', '1');
-          await fill('limitPrice', '10.25');
+          await fill('symbol', 'OLD');
+          await fill('quantity', '2');
+          await fill('limitPrice', '20.50');
+          await fill('conid', '999');
+          await form.locator('[name=side]').selectOption('SELL');
+          await form.locator('[name=positionEffect]').selectOption('CLOSE');
+          await form.locator('[name=timeInForce]').selectOption('GTC');
+          const taskBodies = [];
+          page.on('request', (r) => {
+            if (new URL(r.url()).pathname === '/api/tasks/draft_order')
+              taskBodies.push(r.postDataJSON());
+          });
+          phase = 'local entry never requests a preview or retains a different contract';
+          await button('用一句话填写股票条件').click();
+          const sheet = form.getByRole('dialog');
+          const sentence = sheet.getByRole('textbox');
+          assert.equal(await sentence.inputValue(), '');
+          const words = '买入开仓 TEST 1 股，限价 10.25 美元，当日有效';
+          await sentence.fill('不要' + words);
+          await button('填入表单并核对').click();
+          await sheet.getByRole('alert').waitFor();
+          assert.equal(await form.locator('[name=symbol]').inputValue(), 'OLD');
+          assert.equal(await form.locator('[name=conid]').inputValue(), '999');
+          await sentence.press('Escape');
+          await sheet.waitFor({ state: 'hidden' });
+          await button('用一句话填写股票条件').click();
+          assert.equal(await sentence.inputValue(), '');
+          await sentence.fill(words);
+          await button('填入表单并核对').click();
+          await sheet.waitFor({ state: 'hidden' });
+          for (const [name, value] of Object.entries({
+            accountId: account,
+            side: 'BUY',
+            positionEffect: 'OPEN',
+            timeInForce: 'DAY',
+            symbol: 'TEST',
+            quantity: '1',
+            limitPrice: '10.25',
+            conid: '',
+          })) {
+            assert.equal(await form.locator('[name=' + name + ']').inputValue(), value, name);
+          }
+          assert.equal(broker.previews(), 0);
+          assert.equal(broker.writes.length, 0);
+          assert.equal(taskBodies.length, 0);
           await go('准备未提交草案', '/api/tasks/draft_order');
+          assert.equal(taskBodies.length, 1);
+          assert.equal(taskBodies[0].input.intent.conid, undefined);
+          assert.equal(JSON.stringify(taskBodies).includes(words), false);
           phase = 'stock candidates from contract lookup';
           const candidate = button('选择此股票合约并预览');
           await candidate.waitFor();

@@ -1,9 +1,10 @@
 import { StudyRuleRead } from './StudyRuleRead.tsx';
+import { blockedMeaning } from './study-rules.ts';
 import { isIbkrPaperAccountId } from '../../../../../packages/contracts/src/account-id.ts';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   OrderStudyPageSchema,
-  OrderStudyViewSchema,
+  studyReplySchema,
   type OrderStudyPage,
   type OrderStudyView,
   type OrderStudySpec,
@@ -71,7 +72,7 @@ export function OrderStudy({
         const rows = await client.write(
           path,
           { ...access, offset },
-          OrderStudyPageSchema,
+          OrderStudyPageSchema.refine((v) => v.accountId === account && v.offset === offset),
           'POST',
           controller.signal,
         );
@@ -114,7 +115,7 @@ export function OrderStudy({
       const result = await client.write(
         path,
         input,
-        OrderStudyViewSchema,
+        studyReplySchema(action, input, r),
         'POST',
         controller.signal,
       );
@@ -268,7 +269,8 @@ export function OrderStudy({
                     <div className="study-preview">
                       <strong>{preview.name}</strong>
                       <StudyTerms spec={preview} />
-                      <p>{t('券商执行已阻断')}</p>
+                      <p>{t('券商执行已阻断')} · IBKR PAPER</p>
+                      <p>{t(blockedMeaning(preview.rule))}</p>
                       <p>
                         {t(
                           '未验证券商连接。可执行腿数为 0，不拆单、不降级，不会产生后续自动触发。',

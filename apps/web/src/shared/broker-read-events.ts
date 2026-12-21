@@ -1,6 +1,7 @@
 // Advisory invalidation only. No account identity, grant or response is broadcast.
-const name = 'trading-agent-broker-read-change';
-export function onBrokerReadChange(clear: () => void): () => void {
+type Topic = 'broker-read' | 'protection-read' | 'funding-read';
+export function onBrokerReadChange(clear: () => void, topic: Topic = 'broker-read'): () => void {
+  const name = 'trading-agent-' + topic + '-change';
   window.addEventListener(name, clear);
   let channel: BroadcastChannel | undefined;
   try {
@@ -14,7 +15,8 @@ export function onBrokerReadChange(clear: () => void): () => void {
     channel?.close();
   };
 }
-export function brokerReadChanged(): void {
+export function brokerReadChanged(topic: Topic = 'broker-read'): void {
+  const name = 'trading-agent-' + topic + '-change';
   window.dispatchEvent(new Event(name));
   try {
     const channel = new BroadcastChannel(name);

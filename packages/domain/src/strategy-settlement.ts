@@ -30,7 +30,7 @@ interface CheckInput {
 }
 const scale = 100000000n;
 /** Convert the canonical decimal (including exponent notation) to exact 1e-8 shares. */
-function units(quantity: number): bigint | null {
+export function strategyQuantityUnits(quantity: number): bigint | null {
   if (!Number.isFinite(quantity) || Math.abs(quantity) > Number.MAX_SAFE_INTEGER || quantity === 0)
     return null;
   const [mantissa = '0', exponent = '0'] = Math.abs(quantity).toString().split('e');
@@ -64,7 +64,7 @@ function check(input: CheckInput): void {
   const seen = new Set<string>();
   function position(p: Position, date: string): bigint {
     const asset = instruments.get(p.symbol);
-    const n = units(p.quantity);
+    const n = strategyQuantityUnits(p.quantity);
     if (!asset || n === null) invalid();
     if (asset.assetClass === 'OPTION' && (n % scale !== 0n || date > asset.expiration)) invalid();
     seen.add(p.symbol);

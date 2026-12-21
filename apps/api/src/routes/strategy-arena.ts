@@ -5,6 +5,7 @@ import {
   StrategyLocalResultSchema,
 } from '../../../../packages/contracts/src/strategy-local-history.ts';
 import {
+  exactStrategyNumber,
   StrategyRecordImportSchema,
   StrategyRecordImportResultSchema,
 } from '../../../../packages/contracts/src/strategy-records.ts';
@@ -48,7 +49,7 @@ export function registerStrategyArenaRoutes(
       c,
       StrategyRecordImportResultSchema.parse(
         await port.importRecord(
-          await readJson(c, StrategyRecordImportSchema, bytes),
+          await readJson(c, StrategyRecordImportSchema, bytes, exactStrategyNumber),
           c.get('human'),
         ),
       ),
@@ -71,26 +72,37 @@ export function registerStrategyArenaRoutes(
     ),
   );
   app.post('/api/strategy-research/detail', async (c) => {
-    const input = await readJson(c, ArenaDetailSchema, bytes);
-    const bound = input.paperCheck ? bindHumanSelection(c, input.paperCheck) : null;
+    const input = await readJson(c, ArenaDetailSchema, bytes, exactStrategyNumber);
+    const review = input.paperCheck ?? input.paperClose;
+    const bound = review ? bindHumanSelection(c, review) : null;
     const result = ArenaDetailResultSchema.parse(
       await port.detail(input, bound?.human ?? c.get('human')),
     );
     if (
-      Boolean(bound) !== Boolean(result.paperCheck) ||
+      Boolean(input.paperCheck) !== Boolean(result.paperCheck) ||
+      Boolean(input.paperClose) !== Boolean(result.paperClose) ||
       result.row.strategyId !== input.strategyId ||
       result.row.runId !== input.runId ||
       (input.range &&
         (result.range.from !== input.range.from || result.range.to !== input.range.to))
     )
       throw new ApiFailure('STRATEGY_RESULT_MISMATCH', '策略记录或期间已变化。', 502);
+    if (bound && input.paperClose && result.paperClose) {
+      bound.check(result.paperClose);
+      const dates = input.paperClose.days;
+      if (
+        dates.length !== result.paperClose.days.length ||
+        result.paperClose.days.some((day, i) => day.date !== dates[i]?.date)
+      )
+        throw new ApiFailure('STRATEGY_RESULT_MISMATCH', '日结单与核对结果日期不一致。', 502);
+    }
     if (bound && result.paperCheck) {
       bound.check(result.paperCheck);
       if (
-        result.reconciliation?.accountLabel !== result.paperCheck.accountId ||
-        result.row.kind !== 'SIMULATION' ||
-        result.row.dataAuthority !== 'USER_IMPORTED_RECORDS' ||
-        result.paperCheck.total !== result.trades.length
+        !!input.paperCheck?.history !== !!result.paperCheck.history ||
+        (input.paperCheck?.history &&
+          (result.paperCheck.snapshotId !== input.paperCheck.history.snapshotId ||
+            result.paperCheck.snapshotRevision !== input.paperCheck.history.snapshotRevision))
       )
         throw new ApiFailure('STRATEGY_RESULT_MISMATCH', '仿真记录和核对结果不一致。', 502);
     }

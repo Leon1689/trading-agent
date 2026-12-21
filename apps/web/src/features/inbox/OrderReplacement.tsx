@@ -24,11 +24,20 @@ export function OrderReplacement({
   const [error, setError] = useState<unknown>(null);
   const [controller] = useState(() => new AbortController());
   useEffect(() => () => controller.abort(), [controller]);
-  const kind = orderPresentation(order).kind;
+  const { kind, canReviewCancel } = orderPresentation(order);
   const plan = order.replacementPlan;
+  const remainder = order.replacementDraftQuantity;
+  const ready =
+    kind === 'CANCELLED' &&
+    !order.lookupGap &&
+    typeof remainder === 'number' &&
+    Number.isSafeInteger(remainder) &&
+    remainder > 0 &&
+    !!plan &&
+    remainder <= plan.targetTotalQuantity;
   const canPlan =
     !readOnly &&
-    ['ACKNOWLEDGED', 'PARTIALLY_FILLED'].includes(kind) &&
+    canReviewCancel &&
     order.state?.kind !== 'AWAITING_HUMAN' &&
     !plan?.replacementOrderId;
   async function send(action: 'plan' | 'draft', body: unknown): Promise<void> {
@@ -130,12 +139,18 @@ export function OrderReplacement({
             plan && (
               <button
                 type="button"
-                disabled={busy || readOnly || kind !== 'CANCELLED'}
+                disabled={busy || readOnly || !ready}
                 onClick={() => {
                   void send('draft', { revision: order.revision });
                 }}
               >
                 {t('按最终成交量生成替代草案')}
+                {ready && (
+                  <>
+                    {' '}
+                    · {t('剩余数量')} {remainder}
+                  </>
+                )}
               </button>
             )
           )}

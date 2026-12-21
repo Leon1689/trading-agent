@@ -34,6 +34,13 @@ const source = {
   status: 'ACKNOWLEDGED',
   state: { kind: 'PARTIALLY_FILLED', filledQuantity: 1, remainingQuantity: 2 },
   fields: { quantity: 3, limitPrice: '50.0100' },
+  receipt: {
+    orderId: '101',
+    status: 'PartiallyFilled',
+    snapshot: true,
+    filledQuantity: 1,
+    remainingQuantity: 2,
+  },
 };
 test('replacement locales preserve whole-unit totals and raw prices with no spinner or implicit cancellation', () => {
   for (const language of ['zh', 'en', 'zh-TW']) {
@@ -62,11 +69,40 @@ test('replacement state gates remain intact across locales and raw origin identi
       order: { ...source, replacementPlan: plan },
     });
     assert.match(working, /<button type="button" disabled="">/);
-    const cancelled = { ...source, state: { kind: 'CANCELLED' }, replacementPlan: plan };
+    for (const receipt of [
+      undefined,
+      null,
+      { ...source.receipt, status: 'PendingCancel' },
+      { ...source.receipt, remainingQuantity: 0 },
+    ]) {
+      assert.equal(
+        render(language, OrderReplacement, { ...props, order: { ...source, receipt } }),
+        '',
+      );
+    }
+    const cancelled = {
+      ...source,
+      state: { kind: 'CANCELLED' },
+      receipt: { ...source.receipt, status: 'Cancelled', remainingQuantity: 0 },
+      replacementPlan: plan,
+      replacementDraftQuantity: 4,
+    };
+    for (const replacementDraftQuantity of [undefined, null, 0]) {
+      const withheld = render(language, OrderReplacement, {
+        ...props,
+        order: { ...cancelled, replacementDraftQuantity },
+      });
+      assert.match(withheld, /<button type="button" disabled="">/);
+    }
     const ready = render(language, OrderReplacement, { ...props, order: cancelled });
     assert(!ready.includes('<form'));
     assert(!ready.includes('disabled=""'));
     assert(ready.includes('1.2300'));
+    assert(
+      ready.includes(
+        { zh: '剩余数量', en: 'Remaining quantity', 'zh-TW': '剩餘數量' }[language] + ' 4',
+      ),
+    );
     const readonly = render(language, OrderReplacement, {
       ...props,
       order: cancelled,

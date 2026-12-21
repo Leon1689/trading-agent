@@ -11,6 +11,12 @@ import type {
 import type { DeploymentConfiguration } from '../../contracts/src/deployment-config.ts';
 import type { AccountReadContext, AccountSnapshot } from '../../domain/src/accounts.ts';
 import { assertSnapshotIdentity } from '../../domain/src/accounts.ts';
+import {
+  conflict,
+  refs,
+  contracts,
+  orderAliasesDisagree,
+} from '../../domain/src/order-observation.ts';
 import { TradingError } from '../../domain/src/trading-error.ts';
 import { sourceTime } from '../../domain/src/value-account.ts';
 
@@ -24,6 +30,54 @@ function obj(value: unknown): Doc {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? Object.fromEntries(Object.entries(value))
     : {};
+}
+const owners = (row: Doc): unknown[] => [
+  row.accountId,
+  row.account,
+  row.acct,
+  row.acctId,
+  row.accountCode,
+  row.acctcode,
+  row.account_id,
+];
+function tradeSide(value: unknown): unknown {
+  if (value === 'B' || value === 'BOT') return 'BUY';
+  if (value === 'S' || value === 'SLD') return 'SELL';
+  return value;
+}
+// Activity retains all thirty decimal places permitted by its read-only contract.
+function amountsDiffer(...values: unknown[]): boolean {
+  const present = values.filter((value) => value != null);
+  if (present.length < 2) return false;
+  const exact = (value: unknown): bigint | null => {
+    const raw = money(typeof value === 'number' ? String(value) : value);
+    if (raw === null) return null;
+    const [whole, part = ''] = raw.split('.');
+    return BigInt(whole + part.padEnd(30, '0'));
+  };
+  const first = exact(present[0]);
+  return first === null || present.slice(1).some((v) => exact(v) !== first);
+}
+/** A trade's size describes this execution only. Never compare it with the entire order. */
+export function ibkrExecutionAliasesDisagree(row: Doc): boolean {
+  const raw = obj(row.raw);
+  const differs = (aliases: unknown[]): boolean => {
+    const present = aliases.filter((value) => value != null);
+    return present.length > 1 && conflict(present, present[0]);
+  };
+  return (
+    differs([row.execution_id, row.executionId, raw.execution_id, raw.executionId]) ||
+    differs([...refs(row), ...refs(raw)]) ||
+    differs([row.orderId, row.order_id, raw.orderId, raw.order_id]) ||
+    differs([...contracts(row), ...contracts(raw)]) ||
+    differs([tradeSide(row.side), tradeSide(raw.side)]) ||
+    differs([row.currency, raw.currency]) ||
+    differs([row.symbol, raw.symbol]) ||
+    amountsDiffer(row.price, raw.price) ||
+    amountsDiffer(row.commission, raw.commission) ||
+    amountsDiffer(row.netAmount, row.net_amount, raw.netAmount, raw.net_amount) ||
+    amountsDiffer(row.size, row.quantity, raw.size, raw.quantity)
+  );
 }
 const money = (value: unknown): string | null => {
   if (typeof value === 'number' && !Number.isSafeInteger(value)) return null;
@@ -174,20 +228,38 @@ export function accountActivity(
     }
     for (const item of raw.slice(0, capped)) {
       const row = obj(item);
+      if (ibkr) {
+        // Legacy IBKR snapshots may not carry brokerSession, but the original row still has an owner.
+        const original = obj(row.raw);
+        if (
+          [row.order_clearing_account, original.order_clearing_account, ...owners(original)].some(
+            (id) => id != null && id !== accountId,
+          )
+        )
+          throw failure('ACCOUNT_MISMATCH', '快照明细包含其他账户。', 502);
+        if (
+          key === 'executions' &&
+          original.order_clearing_account != null &&
+          !owners(original).includes(accountId)
+        )
+          continue;
+      }
       const scoped =
         (key !== 'orders' && key !== 'executions') ||
         !ibkr ||
-        [
-          row.accountId,
-          row.account,
-          row.acct,
-          row.acctId,
-          row.accountCode,
-          row.acctcode,
-          row.account_id,
-        ].includes(accountId);
+        owners(row).includes(accountId) ||
+        (key === 'orders' && row.order_clearing_account === accountId);
       if (!Object.keys(row).length || !scoped) continue;
       values.push(row);
+    }
+    if (
+      ibkr &&
+      ((key === 'orders' && values.some((row) => orderAliasesDisagree(row))) ||
+        (key === 'executions' && values.some(ibkrExecutionAliasesDisagree)))
+    ) {
+      warnings.push(key + '_unavailable:UPSTREAM_SCHEMA');
+      sections[key] = 'UNAVAILABLE';
+      return [];
     }
     const truncated = values.length !== raw.length;
     if (truncated) warnings.push(key + '_rows_excluded');
@@ -222,6 +294,7 @@ export function accountActivity(
   }));
   const orders = rows('orders').map((row) => ({
     ...instrument(row),
+    currency: currency(row.currency ?? (ibkr ? row.cashCcy : null)),
     orderId: label(row.orderId),
     side: label(row.side),
     status: label(row.status),

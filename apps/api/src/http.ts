@@ -170,6 +170,7 @@ export async function readJson<T>(
   context: Context<ApiEnv>,
   schema: z.ZodType<T>,
   limit: number,
+  revive?: Parameters<typeof decodeWireJson>[1],
 ): Promise<T> {
   const request = context.req.raw;
   const length = request.headers.get('content-length');
@@ -205,8 +206,10 @@ export async function readJson<T>(
   }
   let value: unknown;
   try {
-    value = decodeWireJson(Buffer.concat(chunks));
-  } catch {
+    value = decodeWireJson(Buffer.concat(chunks), revive);
+  } catch (error) {
+    if (revive && error instanceof RangeError)
+      throw new ApiFailure('VALIDATION_FAILED', 'A JSON number cannot be preserved exactly.');
     throw new ApiFailure('INVALID_JSON', 'The request body must contain valid UTF-8 JSON.');
   }
   signal.throwIfAborted();

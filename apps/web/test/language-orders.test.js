@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 let vite;
 let LanguageProvider;
 let OrderCard;
+let ApprovalScope;
+let translator;
 let OrderObservationErrorNotice;
 let RequestFailure;
 let OrderFieldDiff;
@@ -27,12 +29,12 @@ before(async () => {
     server: { middlewareMode: true, hmr: false },
     logLevel: 'silent',
   });
-  ({ LanguageProvider } = await vite.ssrLoadModule('/src/shared/i18n.tsx'));
+  ({ LanguageProvider, translator } = await vite.ssrLoadModule('/src/shared/i18n.tsx'));
   ({ RequestFailure } = await vite.ssrLoadModule('/src/shared/api.ts'));
   ({ OrderObservationErrorNotice } = await vite.ssrLoadModule(
     '/src/features/inbox/OrderObservationErrorNotice.tsx',
   ));
-  ({ OrderCard } = await vite.ssrLoadModule('/src/features/inbox/OrderCard.tsx'));
+  ({ OrderCard, ApprovalScope } = await vite.ssrLoadModule('/src/features/inbox/OrderCard.tsx'));
   ({ OrderFieldDiff } = await vite.ssrLoadModule('/src/features/inbox/OrderFieldDiff.tsx'));
   ({ OrderResourceSummary } = await vite.ssrLoadModule(
     '/src/features/inbox/OrderResourceSummary.tsx',
@@ -92,6 +94,81 @@ function form(values) {
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return data;
 }
+
+test('the final approval scope specifies the exact price boundary, validity and single action in all locales', () => {
+  for (const language of ['zh', 'zh-TW', 'en']) {
+    const t = translator(language);
+    for (const action of ['SUBMIT', 'REPLY', 'DECLINE', 'CANCEL']) {
+      const positive = action === 'SUBMIT' || action === 'REPLY';
+      const challenge = {
+        action,
+        order: {
+          ...order,
+          fields: { ...fields, side: action === 'REPLY' ? 'BUY' : 'SELL' },
+          brokerOrderId: '70901',
+        },
+        triggerScope: { canRestUntilExpiry: positive },
+      };
+      const html = render(language, h(ApprovalScope, { challenge }));
+      for (const value of [t('本次授权范围'), 'IBKR PAPER', 'DU1', 'TEST', '1001'])
+        assert.ok(html.includes(value), value);
+      if (positive) {
+        for (const value of [
+          'DAY',
+          'REGULAR',
+          action === 'REPLY' ? '≤ 1.2300 USD' : '≥ 1.2300 USD',
+          t('仅限当前单腿限价单和本次操作。未授权后续条件触发、OCO、多腿或自动追加订单。'),
+          t('倒计时仅限本次确认。每条新警告都要另行核对。'),
+        ])
+          assert.ok(html.includes(value), value);
+      } else {
+        assert.ok(html.includes(t('本次操作不新增订单。已有订单在券商确认终止前仍可能成交。')));
+        assert.doesNotMatch(html, /[≤≥] 1\.2300 USD/);
+        if (action === 'CANCEL') assert.ok(html.includes('70901'));
+      }
+      if (action === 'REPLY' || action === 'DECLINE')
+        assert.ok(html.includes(t('仅答复当前这条券商警告。')));
+      assert.doesNotMatch(html, /<button|<input/);
+    }
+  }
+});
+
+test('an expired paper preview disables only new exposure and leaves human rejection and cancellation available', () => {
+  for (const language of ['zh', 'zh-TW', 'en']) {
+    const t = translator(language);
+    for (const status of ['PREVIEWED', 'AWAITING_BROKER_REPLY', 'ACKNOWLEDGED']) {
+      const html = render(
+        language,
+        h(OrderCard, {
+          order: {
+            ...order,
+            status,
+            state: { kind: status },
+            ...(status === 'ACKNOWLEDGED'
+              ? { receipt: { status: 'Submitted', remainingQuantity: 1 } }
+              : {}),
+            expiresAt: '2000-01-01T00:00:00Z',
+          },
+          client,
+          onChange: () => undefined,
+        }),
+      );
+      const buttons = [...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)];
+      function disabled(label) {
+        const button = buttons.find(([, , text]) => text === t(label));
+        assert.ok(button, label);
+        return button[1].includes('disabled');
+      }
+      if (status === 'PREVIEWED') {
+        assert.equal(disabled('核对并生成冻结确认卡'), true);
+        assert.equal(disabled('刷新券商预览'), false);
+      } else if (status === 'AWAITING_BROKER_REPLY') {
+        assert.equal(disabled('核对本次券商警告'), true);
+        assert.equal(disabled('准备拒绝警告'), false);
+      } else assert.equal(disabled('准备撤单确认'), false);
+    }
+  }
+});
 
 test('order review locales preserve raw financial fields, explicit unknowns and unselected evidence consent', () => {
   for (const [language, header, freshness] of [
@@ -377,6 +454,40 @@ test('PAPER preview displays escaped broker warnings and distinguishes the quote
       assert.ok(html.includes(word), word);
     assert.equal(html.split(order.preview.receivedAt).length, 2);
     assert.doesNotMatch(html, /<script>|undefined|NaN/);
+    const millis = Date.parse('2026-12-10T01:02:03.004Z');
+    for (const stamp of [millis, String(millis)]) {
+      const priced = renderPreview(
+        { updated: stamp, last: '1.10', bid: '1.09', ask: '1.11', marketDataAvailability: 'DpB' },
+        '',
+      );
+      assert.ok(priced.includes('2026-12-10T01:02:03.004Z'));
+      assert.ok(priced.includes('DpB') && priced.includes(translator(language)('延迟')));
+      assert.ok(!priced.includes(millis.toLocaleString('en-US')));
+    }
+    for (const invalid of [
+      Math.floor(millis / 1000),
+      'not-a-date',
+      '2026-02-31T00:00:00Z',
+      String(millis + 86400000),
+    ]) {
+      const unknown = renderPreview(
+        {
+          updated: invalid,
+          last: '1.10',
+          bid: '1.09',
+          ask: '1.11',
+          marketDataAvailability: 'bogus',
+        },
+        '',
+      );
+      assert.ok(
+        unknown.includes(
+          translator(language)('报价信息不完整。限价是订单条件，不能据此判断当前市价。'),
+        ),
+      );
+      assert.ok(unknown.includes(translator(language)('状态未知')));
+      assert.ok(!unknown.includes(String(invalid)));
+    }
     const complete = renderPreview(
       {
         updated: '2026-12-10T01:00:00Z',

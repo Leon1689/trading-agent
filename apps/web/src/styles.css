@@ -861,6 +861,21 @@ th {
   background: var(--surface-subtle);
   font-weight: 600;
 }
+.stock-sentence label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.stock-sentence textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-weight: 400;
+}
+.stock-sentence .actions {
+  justify-content: flex-end;
+}
+.stock-sentence,
 .settings-dialog {
   width: min(540px, calc(100vw - 30px));
   border: 1px solid #c6d3e5;
@@ -902,6 +917,7 @@ th {
 .personal-records select {
   max-width: 100%;
 }
+.stock-sentence::backdrop,
 .settings-dialog::backdrop {
   background: #081a364d;
 }
@@ -1314,6 +1330,29 @@ th {
 
 .strategy-arena {
   margin-top: 1.2rem;
+}
+.paper-close-review {
+  margin-block: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  min-width: 0;
+}
+.paper-close-review summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.paper-close-review input[type='file'] {
+  display: block;
+  margin: 0.5rem 0;
+  width: 100%;
+}
+.paper-close-review label.check {
+  margin: 0.8rem 0;
+}
+.paper-close-review .actions {
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
 }
 .arena-browser,
 .arena-detail,

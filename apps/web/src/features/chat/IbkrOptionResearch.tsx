@@ -1,3 +1,4 @@
+import { ibkrFeedLabels as feeds } from '../../shared/ibkr-feed-labels.ts';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   IbkrOptionQuerySchema,
@@ -11,15 +12,6 @@ import type { ApiClient } from '../../shared/api.ts';
 import { useI18n } from '../../shared/i18n.tsx';
 import { ErrorNotice } from '../../shared/ui.tsx';
 import { UiInputError } from '../../shared/input-error.ts';
-const feeds = {
-  FROZEN: '冻结',
-  DELAYED_FROZEN: '延迟冻结',
-  REALTIME: '供应商标记实时',
-  NOT_SUBSCRIBED: '未订阅',
-  INCOMPLETE: '行情不完整',
-  UNKNOWN: '状态未知',
-  DELAYED: '延迟',
-} as const;
 const filters = {
   UNFILTERED: '未指定流动性条件',
   WITHIN_FILTER: '符合所填筛选条件',

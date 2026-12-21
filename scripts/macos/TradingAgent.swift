@@ -71,7 +71,7 @@ final class Desk: NSObject, NSApplicationDelegate {
                 self.address=address
                 self.reopen.isEnabled=true
                 self.status.stringValue=self.alerts ? "隔离收件箱已打开。只含演示文字。需要你配对并亲自确认才会发送，1 小时后自动结束。" : self.paper ?
-                  "PAPER 工作台正在运行。提交、改单和撤单均需在界面逐次确认。退出会停止本机服务。" :
+                  "PAPER 工作台正在运行。提交和撤单均需逐次确认。此入口未启用改价与换汇。" :
                   "工作台正在运行。提问时才调用模型。此入口未连接券商。关闭窗口后，点击 Dock 图标可以重新打开。"
                 self.window.orderOut(nil)
             }

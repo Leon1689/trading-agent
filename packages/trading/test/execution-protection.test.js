@@ -521,6 +521,19 @@ test('account protection enforces identity, session mode and broker NAV on IBKR-
     observedAt: instant,
   };
   s.missing = ['non_atomic_snapshot', 'order_visibility_limited_to_current_brokerage_session'];
+  // Missing or different gateway identities must be rejected before any capture.
+  await assert.rejects(f.read(), { code: 'BUDGET_PROTECTION_SOURCE' });
+  f.state.readUrl = 'fixture-a';
+  f.state.executionUrl = 'fixture-b';
+  await assert.rejects(f.read(), { code: 'BUDGET_PROTECTION_SOURCE' });
+  assert.equal(f.state.calls, 0);
+  f.state.executionUrl = f.state.readUrl;
+  f.state.gate = () => {
+    f.state.readUrl = f.state.executionUrl = 'fixture-c';
+  };
+  await assert.rejects(f.read(), { code: 'BUDGET_PROTECTION_SOURCE' });
+  assert.equal(f.store.require('executionProtection', 'DU1').phase, 'FAILED');
+  f.state.gate = null;
   const report = await f.read();
   ok(report);
   assert.equal(report.source, 'IBKR_PAPER_READ');

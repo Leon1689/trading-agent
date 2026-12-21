@@ -543,6 +543,9 @@ function ArenaBrowser({ client, scopes, accountId, selectionRevision }: Props): 
           <StrategySettlementDetails detail={detail} />
           <StrategyPaperComparison
             key={JSON.stringify([
+              accountId,
+              selectionRevision,
+              scopes,
               detail.row.strategyId,
               detail.row.runId,
               detail.range.from,

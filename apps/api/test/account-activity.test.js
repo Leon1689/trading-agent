@@ -145,7 +145,9 @@ test('authenticated activity shows explicit permissions plus session and order h
     await h.post(path, { ...readActivity, snapshotId: activity.snapshotId }),
   );
   assert.deepEqual(fixed, { ...activity, readKind: 'FIXED_SNAPSHOT' });
-  assert.equal(h.f.calls.filter((x) => x.path === '/iserver/accounts').length, 1);
+  // The new multi-account read is bracketed by two checks. Replaying the saved record is local.
+  assert.equal(h.f.calls.filter((x) => x.path === '/iserver/accounts').length, 2);
+  assert.equal(h.f.calls.filter((x) => x.path === '/iserver/account/trades').length, 1);
   assert.deepEqual(h.store().list('tradeIntent'), []);
   assert.equal(h.store().paperOrders().length, 0);
 });

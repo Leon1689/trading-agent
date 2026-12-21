@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test --test-concurrency=2 packages/ledger/test/*.test.js packages/trading/test/*.test.js apps/trading-agent/test/*.test.js scripts/check-agent-design.test.mjs scripts/check-architecture.test.mjs scripts/check-publication.test.mjs scripts/package-trading.test.mjs apps/api/test/*.test.js apps/web/test/*.test.js scripts/check-runtime-boundaries.test.mjs scripts/check-feature-traces.test.mjs scripts/ibkr-paper-read.test.mjs scripts/ibkr-paper-orders.test.mjs",
+    "test": "node --test --test-concurrency=2 packages/ledger/test/*.test.js packages/trading/test/*.test.js apps/trading-agent/test/*.test.js scripts/check-agent-design.test.mjs scripts/check-architecture.test.mjs scripts/check-publication.test.mjs scripts/package-trading.test.mjs apps/api/test/*.test.js apps/web/test/*.test.js scripts/check-runtime-boundaries.test.mjs scripts/check-feature-traces.test.mjs scripts/ibkr-paper-read.test.mjs scripts/ibkr-paper-orders.test.mjs scripts/ibkr-desktop.test.mjs",
     "check": "node scripts/check.mjs && npm run check:types && npm run check:architecture && npm run check:runtime && npm run check:design && npm run check:features && npm run check:lint && npm run check:format",
     "pack": "node scripts/pack.mjs",
     "install:harness": "node scripts/install.mjs",
@@ -22,6 +22,7 @@
     "ibkr:check": "node scripts/ibkr-paper-read.mjs --check",
     "ibkr:workbench": "npm run build:web && node scripts/ibkr-paper-read.mjs --workbench",
     "check:ibkr-orders": "node --test scripts/ibkr-paper-orders.smoke.mjs",
+    "check:mac": "zsh -f scripts/macos/check-ibkr.sh",
     "check:browser": "node --test --test-concurrency=2 scripts/browser.smoke.mjs scripts/conversation.smoke.mjs scripts/strategy-paper.smoke.mjs",
     "check:publication": "node scripts/check-publication.mjs",
     "check:design": "node scripts/check-agent-design.mjs --audit",

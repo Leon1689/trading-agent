@@ -1,5 +1,19 @@
-import type { z } from 'zod';
-import type { OrderStateSchema } from '../../../../../packages/contracts/src/orders.ts';
+import { z } from 'zod';
+import {
+  CancellableReceiptSchema,
+  type OrderStateSchema,
+} from '../../../../../packages/contracts/src/orders.ts';
+
+const instant = z.iso.datetime({ offset: true });
+export function quoteUpdateTime(raw: unknown, received: unknown): string | null {
+  const time = typeof raw === 'number' || typeof raw === 'string' ? String(raw) : '';
+  const value = /^[1-9]\d{12}$/.test(time) ? new Date(Number(time)).toISOString() : time;
+  const observed = instant.safeParse(value);
+  const arrival = instant.safeParse(received);
+  if (!observed.success || (arrival.success && Date.parse(value) > Date.parse(arrival.data)))
+    return null;
+  return value;
+}
 
 /** The API's validated discriminated state, not its legacy storage status, drives actions. */
 export function orderPresentation(order: {
@@ -34,7 +48,10 @@ export function orderPresentation(order: {
     editable: ['NEEDS_INPUT', 'READY', 'PREVIEWED'].includes(kind),
     canReviewSubmit: state?.kind === 'PREVIEWED',
     canReviewReply: state?.kind === 'AWAITING_BROKER_REPLY',
-    canReviewCancel: !!state && (kind === 'ACKNOWLEDGED' || kind === 'PARTIALLY_FILLED'),
+    canReviewCancel:
+      !!state &&
+      (kind === 'ACKNOWLEDGED' || kind === 'PARTIALLY_FILLED') &&
+      CancellableReceiptSchema.safeParse(order.receipt).success,
     canRefresh: [
       'SUBMITTING',
       'UNKNOWN',

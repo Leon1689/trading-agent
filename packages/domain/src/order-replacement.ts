@@ -1,3 +1,4 @@
+import { orderReceiptQuantities } from './order-receipt-quantities.ts';
 import type { OrderRecord, OrderFields } from './order-state.ts';
 
 function wholeQuantity(value: unknown): number | null {
@@ -12,6 +13,9 @@ export function cancelledFilledQuantity(row: OrderRecord): number | null {
   const receipt = row.receipt;
   const filled = wholeQuantity(receipt?.filledQuantity);
   if (
+    row.status !== 'ACKNOWLEDGED' ||
+    row.lookupGap ||
+    !orderReceiptQuantities(row).terminal ||
     !row.brokerOrderId ||
     receipt?.snapshot !== true ||
     String(receipt.orderId) !== row.brokerOrderId ||

@@ -1,5 +1,14 @@
 # 任务工具与兼容操作目录
 
+## 2026-12-21 · v246 · IBKR 电脑端
+
+[本机操作](validation/ibkr-desktop.md)没有新增模型工具。单句填写仅更新表单。合约选择和 `draft_order` 只准备草案，订单审批、警告、换汇与资金跟踪仍通过各自的本人接口。
+
+- `POST /api/strategy-research/detail` 可附 `paperCheck` 或 `paperClose`，两者互斥。都要绑定本人当前的 `accountId`、`selectionRevision`、固定记录和区间，并核实 `broker`、`portfolio`、`compute` 及该策略的其他许可。只允许有内部结算记录的本人导入美元仿真。未请求对照时不附加对照数据。
+- 成交先查最新快照。可另传 `paperCheck.history` 的 `snapshotId` 和 `snapshotRevision` 锁定该快照，再核对同账户历史。多重归属和矛盾线索计入冲突。报表请求的 `paperClose` 要求 `dedicatedAccountConfirmed: true` 和日期严格递增的 `days`。每个日期含 `cashCents`、`valueCents`、`positions`。缺明细为 `null`。详见[核对契约](../packages/contracts/src/strategy-paper-close.ts)及[可接受报表](strategy-records.md)。个人策略的导入与详情请求在解析时核实数字原文，避免超精度值被静默改写。
+- `POST /api/human/funding/status` 可在 `refresh: false` 时携带 `useProtection`，须完整提交本次提供的 `snapshotId`、`source`、`receivedAt`、`expiresAt`、`fingerprint`。服务端再次复核当前版本、会话和时间。该请求本身不会确认跟踪、转账或下单。
+- 条件及组合仍使用 `/api/human/order-studies/` 下的原接口。创建、检查、取消和读取都核实原条款及固定版本。对照各腿规则与参考股票不能产生原生订单执行能力。
+
 ## 2026-12-19 · v241 · 提醒回执核对
 
 工作台的 `POST /api/human/iphone-alerts/verify` 只接收加密的 `reply`，或接收 12 位 `code` 与通道 `via`。手输走 DIRECT 或 RELAY，扫码的完整回执仅在当前电脑验证。返回 MATCH、MISMATCH、EXPIRED、BUSY 或 UNAVAILABLE，不返回订阅、明文、密钥或授权。匹配时仍须由本人执行独立的 `enroll`。在公开版手输成功后，后者也可以接受本机核对过的 `code`。

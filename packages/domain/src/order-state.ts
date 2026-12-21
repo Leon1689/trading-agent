@@ -1,5 +1,5 @@
 import type { AmendmentState } from './paper-amendment.ts';
-import { orderReceiptQuantities } from './order-receipt-quantities.ts';
+import { orderReceiptQuantities, receiptEvidenceMatches } from './order-receipt-quantities.ts';
 import type { RequestCorrelation } from './run-diagnostics.ts';
 import type { BudgetAssessment, BudgetCommitment, BudgetOrder } from './execution-budget.ts';
 import { terminalReceipt } from './order-monitor.ts';
@@ -70,6 +70,8 @@ export interface OrderApproval {
   budgetPolicyRevision?: number | null;
   protectionVersion?: string;
   tokenHash: string;
+  /** Missing on older records, which can still be released or reviewed again. */
+  termsHash?: string;
   action: HumanOrderAction;
   expiresAt: number;
   previewHash?: string;
@@ -150,6 +152,7 @@ export type PublicOrder = Omit<OrderRecord, 'approval'> & {
   mode: 'IBKR_PAPER';
   synthetic: boolean;
   executionResultIsFill: boolean;
+  replacementDraftQuantity?: number | null;
 };
 
 export function observedOrderState(
@@ -191,7 +194,9 @@ export function orderState(record: OrderRecord): OrderState {
   let state: OrderState;
   switch (record.status) {
     case 'ACKNOWLEDGED':
-      state = observedOrderState(record.receipt, record.fields.quantity, record.fields.assetClass);
+      state = receiptEvidenceMatches(record)
+        ? observedOrderState(record.receipt, record.fields.quantity, record.fields.assetClass)
+        : { kind: 'UNKNOWN', action: null };
       break;
     case 'SUBMITTING':
       state = { kind: 'SUBMITTING', action: record.pendingAction ?? null };

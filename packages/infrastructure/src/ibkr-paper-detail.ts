@@ -1,5 +1,6 @@
 import { PaperSeparateStatusSchema, type PaperOrder } from '../../contracts/src/ibkr-paper.ts';
 import { orderReceiptQuantities } from '../../domain/src/order-receipt-quantities.ts';
+import { orderAliasesDisagree, orderIdentityChanged } from '../../domain/src/order-observation.ts';
 
 /** Validate a second, narrow read without constructing a working order or a settlement. */
 export function verifiedDetail(
@@ -11,6 +12,8 @@ export function verifiedDetail(
   const d = PaperSeparateStatusSchema.safeParse(response).data;
   if (
     !d ||
+    orderAliasesDisagree(d, 'DETAIL') ||
+    orderIdentityChanged({ ...d, side: f.side }, { fields: f, clientOrderId, brokerOrderId: id }) ||
     d.order_id !== id ||
     d.account !== f.accountId ||
     [d.accountId, d.acctId, d.acct].some((a) => a != null && a !== f.accountId) ||

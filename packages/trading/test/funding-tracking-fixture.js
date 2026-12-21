@@ -1,4 +1,5 @@
 import { createStrategyAllocationAdapter } from '../../infrastructure/src/strategy-allocation-adapters.ts';
+import { createExecutionBudgets } from '../../infrastructure/src/execution-budget-adapters.ts';
 import { createAllocationFunding } from '../../infrastructure/src/allocation-funding-adapter.ts';
 import {
   allocationConfiguration,
@@ -119,8 +120,12 @@ export function trackingWork(t, options = {}) {
       return save();
     },
   };
-  const open = (store = f.store, fixture = true) =>
-    createAllocationFunding({
+  const policies = (store) =>
+    createExecutionBudgets({ store, now, source, allowedAccounts: () => ['DU1'] });
+  const open = (store = f.store, fixture = true) => {
+    const budgets = policies(store);
+    return createAllocationFunding({
+      reviewedProtection: budgets.reviewedProtection.bind(budgets),
       store,
       now,
       fixture,
@@ -129,6 +134,7 @@ export function trackingWork(t, options = {}) {
       liveAccounts: source.liveAccounts,
       executionAccounts: () => ['DU1'],
     });
+  };
   const service = open();
   const api = service.tracking;
   const seed = seedFunding(f.store, now, f.orders, options);
@@ -155,6 +161,7 @@ export function trackingWork(t, options = {}) {
   return {
     ...f,
     ...seed,
+    budgets: policies(f.store),
     api,
     open,
     state,

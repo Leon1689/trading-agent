@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type {
+  TrackingProtectionOffer,
   TrackingObservation,
   TrackingDecision,
   TrackingStatus,
@@ -81,12 +82,17 @@ function Balances({
 export function FundingHistory({
   value,
   expired,
+  busy,
+  onAdopt,
 }: {
   value: TrackingStatus;
+  busy?: boolean;
+  onAdopt?(offer: TrackingProtectionOffer): void;
   expired: boolean;
 }): ReactNode {
   const t = useI18n();
   const p = value.plan;
+  const offer = value.protectionOffer;
   const phase = expired && value.phase === 'ACTIVE' ? 'REVIEW_REQUIRED' : value.phase;
   return (
     <article
@@ -108,11 +114,32 @@ export function FundingHistory({
               <Money name={t('上次跟踪金额')} value={value.lastDecision.capitalMinor} />
             )}
           </dl>
-          {value.issues.map((key, i) => (
-            <p key={i}>
-              {t(fundingNotices.get(key) ?? '请重新核对资金计划、账户授权和固定策略版本。')}
-            </p>
-          ))}
+          {offer && !expired && (
+            <>
+              <p>
+                {t(
+                  offer.source === 'IBKR_PAPER_READ'
+                    ? 'IBKR 模拟账户只读快照'
+                    : '合成快照，仅供本地演练',
+                )}
+              </p>
+              <p>
+                {t('整户保护已复核 {time} 的快照，有效至 {end}。使用后仍需逐笔审批。', {
+                  time: offer.receivedAt,
+                  end: offer.expiresAt,
+                })}
+              </p>
+              <button type="button" disabled={busy || !onAdopt} onClick={() => onAdopt?.(offer)}>
+                {t('使用已复核的账户保护快照')}
+              </button>
+            </>
+          )}
+          {!offer &&
+            value.issues.map((key, i) => (
+              <p key={i}>
+                {t(fundingNotices.get(key) ?? '请重新核对资金计划、账户授权和固定策略版本。')}
+              </p>
+            ))}
           {expired && <p role="status">{t('来源已过期，请刷新。')}</p>}
           {value.observation && <Balances o={value.observation} />}
           {value.history.length > 0 && (

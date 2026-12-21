@@ -61,6 +61,7 @@ export const OrderSchema = z
     fields: OrderFieldsSchema,
     lastEdit: OrderEditRecordSchema.optional(),
     replacementPlan: ReplacementPlanSchema.optional(),
+    replacementDraftQuantity: z.number().int().positive().max(1000000).nullish(),
     amendment: OrderRecordSchema.shape.amendment,
     replacementOrigin: ReplacementOriginSchema.optional(),
     mode: z.string().optional(),

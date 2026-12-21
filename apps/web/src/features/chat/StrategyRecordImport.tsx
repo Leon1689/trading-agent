@@ -6,12 +6,25 @@ import type { MessageKey } from '../../shared/messages.ts';
 import { useState, useRef, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import {
+  exactStrategyNumber,
   StrategyRecordSchema,
   StrategyRecordImportResultSchema,
 } from '../../../../../packages/contracts/src/strategy-records.ts';
 import type { StrategyRecord } from '../../../../../packages/contracts/src/strategy-records.ts';
 import type { ApiClient } from '../../shared/api.ts';
 import { ErrorNotice } from '../../shared/ui.tsx';
+
+export function previewStrategyRecord(text: string): StrategyRecord {
+  try {
+    return StrategyRecordSchema.parse(parseWireJson(text, exactStrategyNumber));
+  } catch (error) {
+    throw new UiInputError(
+      error instanceof RangeError
+        ? '无法保留 JSON 中的数字精度，请核对原始金额和数量。尚未保存。'
+        : '记录格式不完整，请按格式说明核对 JSON；尚未保存。',
+    );
+  }
+}
 
 export function StrategyRecordImport({
   client,
@@ -35,9 +48,9 @@ export function StrategyRecordImport({
     setPreview(null);
     setSaved(null);
     try {
-      setPreview(StrategyRecordSchema.parse(parseWireJson(text)));
-    } catch {
-      setError(new UiInputError('记录格式不完整，请按格式说明核对 JSON；尚未保存。'));
+      setPreview(previewStrategyRecord(text));
+    } catch (failure) {
+      setError(failure);
     }
   }
   async function save(): Promise<void> {

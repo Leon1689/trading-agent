@@ -172,3 +172,47 @@ test('record errors localize known codes only and preserve trace IDs and unknown
     assert.match(show('UNKNOWN_SOURCE'), /upstream text 012\.300/);
   }
 });
+
+test('personal strategy preview preserves exact JSON decimals or reports loss before any write', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    root: fileURLToPath(new URL('..', import.meta.url)),
+    server: { middlewareMode: true, hmr: false },
+    logLevel: 'silent',
+  });
+  t.after(() => vite.close());
+  const { previewStrategyRecord } = await vite.ssrLoadModule(
+    '/src/features/chat/StrategyRecordImport.tsx',
+  );
+  const { observedFixture } =
+    await import('../../../packages/trading/test/strategy-record-fixture.js');
+  const record = observedFixture('v1');
+  record.trades[0].reason = 'raw text 10.000000000000000001 and 1e-400';
+  function source(quantity, fee = '5') {
+    const trade = {
+      ...record.trades[0],
+      quantity: JSON.rawJSON(quantity),
+      feeCents: JSON.rawJSON(fee),
+    };
+    return JSON.stringify({ ...record, trades: [trade] });
+  }
+  assert.deepEqual(previewStrategyRecord(source('1.00E+1', '50.00e-1')), record);
+  for (const raw of ['1e-8', '-0.0000000100', '0.1', '9007199254740991.0']) {
+    assert.equal(previewStrategyRecord(source(raw)).trades[0].quantity, Number(raw));
+  }
+  for (const raw of [
+    source('10.000000000000000001'),
+    source('-9.9999999999999999999e-1'),
+    source('9007199254740993'),
+    source('10', '1e-400'),
+    source('10', '-1.0e-999'),
+    source('10', '5.000000000000000001'),
+  ]) {
+    assert.throws(() => previewStrategyRecord(raw), { name: 'UiInputError', message: /数字精度/ });
+  }
+  assert.throws(() => previewStrategyRecord(source('10', '0.5')), /记录格式/);
+  assert.throws(
+    () => previewStrategyRecord(source('10').replace('"feeCents":5', '"feeCents":5,"feeCents":5')),
+    /记录格式/,
+  );
+});

@@ -7,7 +7,10 @@ const limits = { minIntervalMs: 0, timeoutMs: 2500, maxBytes: 100000, maxItems: 
 function brokerFixture(change = {}) {
   const calls = [];
   const provider = createProviders(
-    { ibkr: { baseUrl: 'http://127.0.0.1:5000/v1/api', accountIds: ['DU1'] }, limits },
+    {
+      ibkr: { baseUrl: 'http://127.0.0.1:5000/v1/api', accountIds: ['DU1'] },
+      limits: { ...limits, timeoutMs: 7500 },
+    },
     {
       fetchImpl: async (url, init) => {
         calls.push({ path: url.pathname, method: init.method });

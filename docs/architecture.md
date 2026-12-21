@@ -1,5 +1,13 @@
 # trading agent architecture
 
+## v246 · IBKR desktop review
+
+The [Mac launcher](validation/ibkr-desktop.md) runs one local child with an explicit mode. Opening the native window does no brokerage I/O. The user chooses a transient read-only session, one readback of the original order, or a separate PAPER workbench. The latter validates the full selected account both before and after its native permission prompt. Its per-account records persist. Closing the launcher stops the service. This action does not cancel any order. The dedicated launcher has no model, phone service, scheduled trading, shell or agent file access.
+
+React can fill a regular-hours USD stock form from one local sentence. The task still uses the existing contract selection, preview, server challenge and inbox. The API keeps approval credentials out of model tools. Application and domain services independently check receipt continuity, remaining quantities, amendment eligibility, portfolio limits and expiry. The funding and account protection views share a previously reviewed observation only after an explicit request.
+
+Strategy review reads the selected immutable run and visible snapshots through the existing detail route. It compares executions and user-selected daily close observations in separate requests. The browser parses IBKR CSV locally. The server receives only the normalized observations and scope bindings, discards them after comparison and never promotes the source to broker-verified history.
+
 ## v245 · Desktop phone pairing
 
 The workbench header opens [iPhone alert pairing](validation/iphone-pairing.md) on demand. The conversation and portfolio views stay mounted under a modal. The inbox reuses its own controller so an unfinished receipt stays editable. Both paths use the same local pairing endpoints and approval boundary. The public installation link contains no pairing parameters. The shortcut grants no access to research, accounts, or orders.

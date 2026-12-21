@@ -7,6 +7,13 @@ import {
 import { AmendmentSnapshotSchema } from '../../contracts/src/paper-amendment.ts';
 import type { AmendmentTerms, AmendmentSnapshot } from '../../contracts/src/paper-amendment.ts';
 import { checkAmendment } from '../../domain/src/paper-amendment.ts';
+import {
+  orderAliasesDisagree,
+  orderIdentityChanged,
+  mentionsOrder,
+  hasTerminalQuantities,
+  decimalAliasesConflict,
+} from '../../domain/src/order-observation.ts';
 
 function consistent(value: unknown): asserts value {
   checkAmendment(value, 'AMENDMENT_OBSERVATION');
@@ -32,9 +39,7 @@ export async function inspectPaperOrder(
   // A forced read can empty the cache. Only a subsequent read may supply the missing snapshot.
   if (!parsed.data.orders.length) parsed = await list(false);
   consistent(parsed.success && parsed.data.snapshot);
-  const matches = parsed.data.orders.filter(
-    (v) => v.orderId === brokerOrderId || v.order_ref === clientOrderId,
-  );
+  const matches = parsed.data.orders.filter((v) => mentionsOrder(v, clientOrderId, brokerOrderId));
   const unique = matches[0];
   consistent(
     matches.length === 1 &&
@@ -43,11 +48,16 @@ export async function inspectPaperOrder(
       unique.order_ref === clientOrderId,
   );
   for (const row of parsed.data.orders) {
+    consistent(!orderAliasesDisagree(row));
     const accounts = [row.account, row.acct, row.accountId].filter((a) => a !== undefined);
     consistent(accounts.length && accounts.every((x) => x === accounts[0]));
-    if (row === unique) consistent(accounts[0] === f.accountId);
+    if (row === unique)
+      consistent(accounts[0] === f.accountId && !orderIdentityChanged(row, terms));
     else if (accounts[0] === f.accountId && row.conid === f.conid)
-      consistent(['Filled', 'Cancelled', 'Canceled', 'Expired', 'Rejected'].includes(row.status));
+      consistent(
+        ['Filled', 'Cancelled', 'Canceled', 'Expired', 'Rejected'].includes(row.status) &&
+          hasTerminalQuantities(row),
+      );
   }
   const order = AmendmentOpenOrderSchema.safeParse(unique);
   consistent(order.success);
@@ -66,6 +76,10 @@ export async function inspectPaperOrder(
   );
   consistent(full.success);
   const info = full.data;
+  consistent(
+    !orderAliasesDisagree(info, 'DETAIL') &&
+      !orderIdentityChanged({ ...info, side: f.side }, terms),
+  );
   // Use only an explicit price on the matched limit order or its independently checked detail.
   const limit = v.limitPrice ?? v.price ?? info.limit_price;
   consistent(limit);
@@ -80,7 +94,7 @@ export async function inspectPaperOrder(
       info.cum_fill === v.filledQuantity &&
       info.size === v.remainingQuantity &&
       info.order_status === v.status &&
-      (!info.limit_price || Number(info.limit_price) === Number(limit)),
+      !decimalAliasesConflict(limit, info.limit_price, info.limitPrice, unique.limit_price),
   );
   const frozen = AmendmentSnapshotSchema.safeParse({
     accountId: f.accountId,

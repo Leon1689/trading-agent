@@ -201,3 +201,22 @@ test('response boundary rejects invalid, nonfinite or excessively nested JSON', 
     await assert.rejects(transport.get('fmp', '/quote'), code('UPSTREAM_SCHEMA'));
   }
 });
+
+test('IBKR order source decimals preserve secondary quantities even when ordinary JSON would round them away', async () => {
+  const t = new ReadOnlyTransport(
+    { ...settings, ibkrBaseUrl: 'https://localhost:5000/v1/api' },
+    {
+      fetchImpl: async () =>
+        new Response(
+          '{"total_size":2.0000000000000001,"cum_fill":1e-999,"remaining":0.0000000000000000001,"filled":1e-999}',
+        ),
+    },
+  );
+  const data = await t.get('ibkr', '/iserver/account/orders', { accountId: 'DU1' });
+  assert.deepEqual(data, {
+    total_size: '2.0000000000000001',
+    cum_fill: '1e-999',
+    remaining: '0.0000000000000000001',
+    filled: '1e-999',
+  });
+});

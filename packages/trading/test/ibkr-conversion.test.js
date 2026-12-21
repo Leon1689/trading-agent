@@ -176,3 +176,59 @@ test('dispatch is checked at the final transport handoff for submission, reply a
   assert.equal(n, 3);
   assert.equal(state.actions.length, 0);
 });
+
+test('FX preflight refuses an apparently closed stock order when another field still shows a working order', async (t) => {
+  for (const patch of [
+    { order_status: 'Submitted' },
+    { filled: '0.25' },
+    { remainingQuantity: '1' },
+    { accountCode: 'DU2' },
+    { conidex: 222 },
+  ]) {
+    const f = setupFx(t);
+    f.state.patch = (r) =>
+      r[e.book].orders.push({
+        orderId: 155,
+        account: 'DU1',
+        status: 'Cancelled',
+        conid: 111,
+        totalSize: '3',
+        remainingQuantity: '0',
+        filledQuantity: '0',
+        ...patch,
+      });
+    await assert.rejects(f.review());
+    assert.ok(f.state.calls.every((x) => x.method === 'GET'));
+  }
+});
+
+test('FX reconciliation checks secondary references, amounts and instrument fields without mixing the debit and credit units', async (t) => {
+  const f = setupFx(t);
+  await f.confirm(await f.review());
+  for (const patch of [
+    { order_id: '192' },
+    { orderRef: 'other' },
+    { clientOrderId: 'other' },
+    { conidEx: '111' },
+    { sec_type: 'STK' },
+    { filled: 1 },
+    { remaining: 0 },
+    { total_size: 100 },
+    { order_status: 'Cancelled' },
+  ]) {
+    f.state.observed = patch;
+    await assert.rejects(f.reconcile(), undefined, JSON.stringify(patch));
+    assert.equal(f.status().latest.stage, 'ACKNOWLEDGED');
+  }
+  f.state.observed = {
+    status: 'PartiallyFilled',
+    filledQuantity: '12.5000000001',
+    remainingQuantity: '67.4999999999',
+    filled: '12.5000000001',
+    remaining: '67.4999999999',
+    total_size: '80.00',
+    fxQty: 100,
+  };
+  assert.equal((await f.reconcile()).latest.stage, 'PARTIAL');
+  assert.equal(f.state.actions.length, 1);
+});

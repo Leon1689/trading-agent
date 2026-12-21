@@ -556,12 +556,14 @@ async function replacementSource(f, targetTotalQuantity = 3) {
     limitPrice: '99.5001',
   });
   assert.equal(planned.status, 200, JSON.stringify(planned));
+  assert.equal(planned.data.replacementDraftQuantity, null);
   return planned.data;
 }
 async function cancelledSource(f, source, filled = 1) {
   const cancelled = await f.confirm(await f.challenge(source, 'CANCEL'));
   assert.equal(cancelled.status, 200);
   assert.equal(cancelled.data.state.kind, 'CANCEL_PENDING');
+  assert.equal(cancelled.data.replacementDraftQuantity, null);
   f.state.orders = [
     {
       account: 'DU1',
@@ -576,6 +578,12 @@ async function cancelledSource(f, source, filled = 1) {
   ];
   const refreshed = await f.request(`/api/orders/${source.id}/refresh`, {});
   assert.equal(refreshed.status, 200, JSON.stringify(refreshed));
+  assert.equal(
+    refreshed.data.replacementDraftQuantity,
+    Number.isSafeInteger(filled) && filled < source.replacementPlan.targetTotalQuantity
+      ? source.replacementPlan.targetTotalQuantity - filled
+      : null,
+  );
   return refreshed.data;
 }
 

@@ -2,12 +2,13 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { FundingPorts } from '../../application/src/allocation-funding.ts';
-import type { TrackingPorts } from '../../application/src/funding-decision.ts';
+import type { ExecutionProtectionService } from '../../application/src/execution-protection.ts';
+import type { TrackingPorts, TrackingEvidence } from '../../application/src/funding-decision.ts';
 import { requireTracking } from '../../application/src/funding-decision.ts';
 import type { TrackingRecord } from '../../contracts/src/funding-tracking.ts';
 import { TrackingRecordSchema } from '../../contracts/src/funding-tracking.ts';
 import { AllocationPlanSchema } from '../../contracts/src/strategy-allocation.ts';
-import { createPaperSnapshotReader } from './execution-protection-adapter.ts';
+import { createPaperSnapshotReader, readProtectionState } from './execution-protection-adapter.ts';
 import type { ProtectionSource } from './execution-protection-adapter.ts';
 interface Store {
   db: DatabaseSync;
@@ -30,6 +31,8 @@ const stored = z.strictObject({
   accountId: z.string(),
   value: TrackingRecordSchema,
 });
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+export type ReviewedRead = ExecutionProtectionService['reviewed'];
 const readMarker = z
   .strictObject({
     id: z.string(),
@@ -38,7 +41,16 @@ const readMarker = z
     phase: z.enum(['PENDING', 'FAILED', 'RECEIVED']),
     snapshotId: z.string().min(1).nullable(),
     readRevision: z.number().int().nonnegative().safe(),
+    sourceKey: digest.optional(),
+    selectionKey: digest.optional(),
+    receivedAt: z.iso.datetime({ offset: true }).optional(),
+    protectionRevision: z.number().int().positive().safe().optional(),
   })
+  .refine(
+    (v) =>
+      !v.protectionRevision ||
+      (v.phase === 'RECEIVED' && v.selectionKey && v.sourceKey && v.receivedAt),
+  )
   .refine((v) => (v.phase === 'RECEIVED') === (v.snapshotId !== null));
 const keys = z.array(z.object({ id: z.string() }));
 export function trackingAdapter(
@@ -46,6 +58,7 @@ export function trackingAdapter(
   ports: FundingPorts,
   executionAccounts: () => readonly string[],
   source?: ProtectionSource,
+  reviewed?: ReviewedRead,
 ): TrackingPorts {
   const reader = createPaperSnapshotReader({ store, allowedAccounts: executionAccounts, source });
   function marker(id: string): z.infer<typeof readMarker> | null {
@@ -55,30 +68,53 @@ export function trackingAdapter(
     requireTracking(current.success && current.data.id === id, 'TRACKING_RECORD');
     return current.data;
   }
-  function connection(): void {
-    const pair = source?.connectionIdentity?.();
-    if (!source?.allowFixture)
-      requireTracking(
-        pair?.length === 2 && pair[0] && pair[0] === pair[1],
-        'BUDGET_PROTECTION_SOURCE',
-      );
+  // A first or previously successful explicit read can use a checked sample.
+  // Never turn a pending/failed attempt into a successful read via another workflow.
+  function offer(id: string, selectionKey: string): TrackingEvidence | null {
+    const current = marker(id);
+    if (
+      current &&
+      (current.phase !== 'RECEIVED' ||
+        current.selectionKey !== selectionKey ||
+        !current.receivedAt ||
+        !current.sourceKey)
+    )
+      return null;
+    const proof = reviewed?.(id, selectionKey);
+    if (
+      !proof ||
+      (current &&
+        (proof.snapshotId === current.snapshotId ||
+          proof.sourceKey !== current.sourceKey ||
+          proof.readRevision !== current.readRevision))
+    )
+      return null;
+    const next = reader.latest(id);
+    if (
+      !next ||
+      next.snapshot.id !== proof.snapshotId ||
+      next.sourceKey !== proof.sourceKey ||
+      next.readRevision !== proof.readRevision ||
+      !next.snapshot.receivedAt ||
+      (current?.receivedAt && Date.parse(next.snapshot.receivedAt) < Date.parse(current.receivedAt))
+    )
+      return null;
+    return { ...next, protection: proof };
   }
   // Persist the pending attempt before I/O. A late response cannot clear a newer attempt.
-  async function capture(id: string, signal: AbortSignal): Promise<string> {
-    requireTracking(source?.capture, 'TRACKING_UNAVAILABLE', 403);
+  async function capture(id: string, signal: AbortSignal, selectionKey: string): Promise<string> {
+    requireTracking(reader.capture, 'TRACKING_UNAVAILABLE', 403);
     signal.throwIfAborted();
     const { ticket, readRevision } = store.transaction(() => {
-      connection();
       const readRevision = reader.readRevision(id);
       const old = marker(id)?.revision ?? 0;
       store.put('fundingRead', id, { phase: 'PENDING', snapshotId: null, readRevision }, old);
       return { ticket: old + 1, readRevision };
     });
     try {
-      const snapshotId = await source.capture(id, signal);
+      const snapshotId = await reader.capture(id, signal);
       signal.throwIfAborted();
       return store.transaction(() => {
-        connection();
         const evidence = reader.latest(id);
         requireTracking(
           marker(id)?.revision === ticket &&
@@ -87,7 +123,19 @@ export function trackingAdapter(
             evidence.readRevision === readRevision,
           'TRACKING_READ_CHANGED',
         );
-        store.put('fundingRead', id, { phase: 'RECEIVED', readRevision, snapshotId }, ticket);
+        store.put(
+          'fundingRead',
+          id,
+          {
+            phase: 'RECEIVED',
+            readRevision,
+            snapshotId,
+            selectionKey,
+            sourceKey: evidence.sourceKey,
+            receivedAt: evidence.snapshot.receivedAt,
+          },
+          ticket,
+        );
         return snapshotId;
       });
     } catch (error) {
@@ -157,22 +205,74 @@ export function trackingAdapter(
     orders: ports.orders,
     allowed: ports.allowed,
     history,
-    latest(accountId) {
-      connection();
+    offer,
+    adopt(accountId, selectionKey, snapshotId) {
+      const current = marker(accountId);
+      const next = offer(accountId, selectionKey);
+      requireTracking(next?.protection && next.snapshot.id === snapshotId, 'TRACKING_READ_CHANGED');
+      const protectionRevision = next.protection.revision;
+      store.put(
+        'fundingRead',
+        accountId,
+        {
+          phase: 'RECEIVED',
+          readRevision: next.readRevision,
+          snapshotId,
+          sourceKey: next.sourceKey,
+          receivedAt: next.snapshot.receivedAt,
+          selectionKey,
+          protectionRevision,
+        },
+        current?.revision ?? 0,
+      );
+      store.append({
+        operation: 'funding.tracking.aligned',
+        actor: 'human',
+        accountId,
+        protectionRevision,
+        orderSubmitted: false,
+        moneyTransferred: false,
+      });
+    },
+    latest(accountId, candidateId, selectionKey) {
       const current = marker(accountId);
       requireTracking(current?.phase !== 'PENDING', 'TRACKING_READ_PENDING');
       requireTracking(current?.phase !== 'FAILED', 'TRACKING_READ_FAILED');
       const value = reader.latest(accountId);
+      if (!current && value) {
+        // An active protection policy cannot implicitly enroll its latest
+        // snapshot in tracking, even if this would be the first tracking read.
+        const state = readProtectionState(store, accountId);
+        requireTracking(!state || state.phase === 'DISABLED', 'TRACKING_READ_CHANGED');
+      }
       if (current)
         requireTracking(
           value &&
             current.snapshotId === value.snapshot.id &&
-            current.readRevision === value.readRevision,
+            current.readRevision === value.readRevision &&
+            (!current.sourceKey || current.sourceKey === value.sourceKey) &&
+            (!current.receivedAt || current.receivedAt === value.snapshot.receivedAt),
           'TRACKING_READ_CHANGED',
         );
+      if (current?.protectionRevision) {
+        requireTracking(
+          value && current.selectionKey && (!selectionKey || selectionKey === current.selectionKey),
+          'TRACKING_READ_CHANGED',
+        );
+        const proof = reviewed?.(accountId, current.selectionKey, candidateId);
+        requireTracking(
+          proof &&
+            proof.revision === current.protectionRevision &&
+            proof.snapshotId === current.snapshotId &&
+            proof.readRevision === value.readRevision &&
+            proof.sourceKey === value.sourceKey,
+          'TRACKING_READ_CHANGED',
+        );
+        return { ...value, protection: proof };
+      }
       return value;
     },
-    ...(source?.capture ? { capture } : {}),
+    ...(reader.capture ? { capture } : {}),
     secret: () => randomBytes(32).toString('base64url'),
     planFor(accountId) {
       const ids = keys.parse(

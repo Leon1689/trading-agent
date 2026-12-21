@@ -2,6 +2,7 @@ import { quantity } from './order-receipt-quantities.ts';
 
 interface ObservedFill {
   execution_id?: unknown;
+  executionId?: unknown;
   size?: unknown;
 }
 export type FillCheck =
@@ -26,8 +27,9 @@ export function compareRecentFills(
     return unverified;
   const counts = new Map<string, number>();
   for (const row of rows) {
-    const name = executionFamily(row.execution_id);
-    if (name !== null) counts.set(name, (counts.get(name) ?? 0) + 1);
+    for (const name of new Set([row.execution_id, row.executionId].map(executionFamily))) {
+      if (name !== null) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
   }
   try {
     const target = quantity(snapshotFill);

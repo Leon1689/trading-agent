@@ -59,7 +59,7 @@ const evaluate = (record, patch = {}) => ({
     },
   },
 });
-async function fixture(t) {
+async function fixture(t, studyOverrides = {}) {
   const home = mkdtempSync(join(tmpdir(), 'conditional-workspace-'));
   let clock = at;
   const runtime = await createStandaloneRuntime({
@@ -75,8 +75,9 @@ async function fixture(t) {
     rmSync(home, { recursive: true, force: true });
   });
   const origin = 'http://127.0.0.1:3100';
+  const ports = createApiPorts(runtime);
   const app = createTradingApi({
-    ports: createApiPorts(runtime),
+    ports: { ...ports, orderStudies: { ...ports.orderStudies, ...studyOverrides } },
     security: {
       origin,
       launchToken: 'synthetic-condition-workspace-test-token-only',
@@ -381,4 +382,34 @@ test('Hono order study rejects untrusted writes, unknown keys, missing scope, LI
   );
   assert.equal(expiry.record.state, 'EXPIRED');
   assert.equal(expiry.record.observations, 0);
+});
+
+test('Hono binds valid study replies to the requested observation, action and revision', async (t) => {
+  let reply;
+  const f = await fixture(t, { check: () => reply, cancel: () => reply });
+  const row = await f.data(await f.write(studies + 'create', study(combo)));
+  const input = studyEvent(row, [optionQuote, quote]);
+  const api = createApiPorts(f.runtime).orderStudies;
+  const ctx = { actor: 'human', signal: new AbortController().signal };
+  const matched = api.check(input, ctx);
+  reply = matched;
+  assert.deepEqual(await f.data(await f.write(studies + 'check', input)), matched);
+  assert.equal((await f.write(studies + 'cancel', studyMutation(row))).status, 502);
+  for (const patch of [
+    { eventId: 'other' },
+    { source: 'other' },
+    { authority: 'USER_REPORTED_UNVERIFIED' },
+  ]) {
+    reply = structuredClone(matched);
+    Object.assign(reply.record.last.observation, patch);
+    const response = await f.write(studies + 'check', input);
+    assert.equal(response.status, 502);
+    assert.equal((await response.json()).error.code, 'INVALID_RESPONSE');
+  }
+  reply = row;
+  assert.equal((await f.write(studies + 'check', input)).status, 502);
+  reply = matched;
+  assert.equal((await f.write(studies + 'check', { ...input, revision: 2 })).status, 502);
+  assert.equal(f.runtime.service.store.list('orderStudyObservation').length, 1);
+  assert.equal(f.runtime.service.store.list('order').length, 0);
 });

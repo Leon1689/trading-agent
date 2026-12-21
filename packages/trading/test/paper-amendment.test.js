@@ -418,3 +418,19 @@ test('prior verified fee ceiling survives a price change without a budget and ma
   assert.equal(next.basis.approvedLimitMinor, '29997');
   assert.equal(f.state.writes.length, 1);
 });
+
+test('IBKR: contradictory stored working-order aliases cannot open a price review', async (t) => {
+  const f = await setupPaper(t);
+  const row = f.store.require('tradeIntent', f.row().id);
+  const updated = f.store.put(
+    'tradeIntent',
+    row.id,
+    { ...row, receipt: { ...row.receipt, order_status: 'Cancelled' } },
+    row.revision,
+  );
+  assert.equal(f.status().canAmend, false);
+  await assert.rejects(f.review('99.00'));
+  assert.deepEqual(f.store.require('tradeIntent', row.id), updated);
+  assert.equal(f.row().state.kind, 'UNKNOWN');
+  assert.equal(f.state.writes.length, 0);
+});

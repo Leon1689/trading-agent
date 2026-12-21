@@ -225,13 +225,43 @@ test('local conditional previews and saved terms share the full trigger, timing 
   for (const language of ['zh', 'zh-TW', 'en']) {
     const t = translator(language);
     for (const [rule, details] of [
-      [oco, [t('OCO 触发即互斥'), '≤ 90', '89.00', '≥ 110', '111.00']],
+      [
+        oco,
+        [
+          t('OCO 触发即互斥'),
+          t('最新价'),
+          '≤ 90',
+          t('买价') + ' ≥ 89.00',
+          '≥ 110',
+          t('买价') + ' ≥ 111.00',
+        ],
+      ],
       [
         { ...oco, leg: { ...oco.leg, side: 'BUY' }, stop: oco.profit, profit: oco.stop },
-        ['≥ 110', '≤ 90'],
+        ['≥ 110', '≤ 90', t('卖价') + ' ≤ 111.00', t('卖价') + ' ≤ 89.00'],
       ],
-      [cross, ['INDEX', '12 ≥ 15.00', t('触发后限价'), '98.00']],
-      [combo, ['2 × 3 = 6', '2 × 2 = 4', '99.95 × 100', t('最多净付'), '101.00 USD × 2']],
+      [{ kind: 'STOP_LIMIT', leg: oco.leg, stop: oco.stop }, [t('最新价'), t('买价') + ' ≥ 89.00']],
+      [
+        { kind: 'TAKE_PROFIT_LIMIT', leg: oco.leg, profit: oco.profit },
+        [t('最新价'), t('买价') + ' ≥ 111.00'],
+      ],
+      [
+        cross,
+        [t('参考股票最新价'), 'INDEX', '12 ≥ 15.00', t('触发后限价'), t('买价') + ' ≥ 98.00'],
+      ],
+      [
+        combo,
+        [
+          '2 × 3 = 6',
+          '2 × 2 = 4',
+          '99.95 × 100',
+          t('最多净付'),
+          '101.00 USD × 2',
+          t('买价'),
+          t('卖价'),
+        ],
+      ],
+      [{ ...combo, netSide: 'MIN_CREDIT' }, [t('最少净收'), '101.00 USD × 2']],
     ]) {
       const spec = study(rule).spec;
       const html = renderToStaticMarkup(h(LanguageProvider, { language }, h(StudyTerms, { spec })));
@@ -243,10 +273,69 @@ test('local conditional previews and saved terms share the full trigger, timing 
         'REGULAR',
         'DAY',
         '1.25 USD',
+        t('含起始时刻，不含截止时刻。总费用只扣一次。'),
+        ...(rule.kind === 'OCO' ? [t('任一分支触发即停止另一分支，限价未满足也会停止。')] : []),
+        ...(rule.kind === 'COMBO' ? [t('每组净额限制 / USD（不含费）')] : []),
         ...details,
       ])
         assert.ok(html.includes(text), text);
       assert.doesNotMatch(html, /Human in the loop|<button/);
+    }
+  }
+});
+
+test('desktop rule evidence shows separate timestamps, shared underlying, permission limits and localized rejection reasons', async () => {
+  const { StudyRuleEvidence } = await server.ssrLoadModule('/src/features/chat/StudyRuleRead.tsx');
+  const { ErrorNotice } = await server.ssrLoadModule('/src/shared/ui.tsx');
+  const { UiInputError } = await server.ssrLoadModule('/src/shared/input-error.ts');
+  const rows = combo.legs.map((leg, index) => ({
+    symbol: leg.symbol,
+    underlyingConid: '10',
+    listing: 'NASDAQ',
+    checkedAt: new Date(Date.UTC(2026, 11, 12, 0, 0, 0, index)).toISOString(),
+    observation: {
+      conid: String(leg.conid),
+      side: leg.side,
+      asset: leg.assetClass,
+      types: ['limit'],
+      timeInForce: ['GTC'],
+    },
+  }));
+  for (const language of ['zh', 'zh-TW', 'en']) {
+    const t = translator(language);
+    const renderEvidence = (rule, records) =>
+      renderToStaticMarkup(
+        h(
+          LanguageProvider,
+          { language },
+          h(StudyRuleEvidence, { spec: study(rule).spec, rows: records }),
+        ),
+      );
+    const html = renderEvidence(combo, rows);
+    const separate = t('规则分次查询，不能当作同一时点的行情快照。');
+    for (const text of [
+      separate,
+      t('底层股票') + ' · TEST · 10 · NASDAQ',
+      rows[0].checkedAt,
+      rows[1].checkedAt,
+      t('未见计划有效期') + ' DAY',
+      t('单腿记录不证明条件触发、OCO 或组合兼容。未拆单，未授权交易。'),
+    ])
+      assert.ok(html.includes(text), text);
+    assert.doesNotMatch(html, /Human in the loop|<button|DU1/);
+    assert.equal(renderEvidence(oco, [rows[0]]).includes(separate), false);
+    const reference = { symbol: 'INDEX', conid: '12', checkedAt: rows[1].checkedAt };
+    assert.ok(renderEvidence(cross, [{ ...rows[0], reference }]).includes(separate));
+    for (const key of [
+      '核对时间顺序未核实，请重新查询整组规则。',
+      '底层股票的代码、合约编号或上市地不一致，身份未核实。',
+      '返回清单未列出计划到期月，合约未核实。',
+      '对应的看涨或看跌清单未列出计划行权价，合约未核实。',
+    ]) {
+      const issue = renderToStaticMarkup(
+        h(LanguageProvider, { language }, h(ErrorNotice, { error: new UiInputError(key) })),
+      );
+      assert.ok(issue.includes(t(key)), t(key));
     }
   }
 });

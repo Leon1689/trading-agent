@@ -327,6 +327,7 @@ export function createOrderApplication(input: CreateOrdersInput): OrderApplicati
     now: input.now,
   });
   const allocation = createAllocationFunding({
+    reviewedProtection: budget.reviewedProtection.bind(budget),
     trackingSource,
     store: input.store,
     now: input.now,

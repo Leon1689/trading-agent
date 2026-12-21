@@ -10,7 +10,7 @@ const revision = z.number().int().positive().safe();
 const identity = z.string().min(1).max(160);
 const bound = z.strictObject({ accountId: PaperAccountSchema, selectionRevision: revision });
 const grant = bound.extend({ allowedScopes: ApiScopesSchema });
-export const TrackingStatusRequestSchema = grant.extend({ refresh: z.boolean() });
+
 const request = grant.extend({
   planId: identity,
   planRevision: revision,
@@ -29,6 +29,21 @@ export const TrackingConfirmSchema = grant.extend({
 export const TrackingReleaseSchema = bound.extend({ challengeId });
 export const TrackingReleaseResultSchema = bound.extend({ released: z.literal(true) });
 const evidence = z.enum(['IBKR_PAPER_READ', 'SYNTHETIC_FIXTURE']);
+const protectionOffer = z
+  .strictObject({
+    snapshotId: identity,
+    source: evidence,
+    receivedAt: stamp,
+    expiresAt: stamp,
+    fingerprint: digest,
+  })
+  .refine((v) => Date.parse(v.expiresAt) > Date.parse(v.receivedAt));
+export const TrackingStatusRequestSchema = grant
+  .extend({
+    refresh: z.boolean(),
+    useProtection: protectionOffer.optional(),
+  })
+  .refine((v) => !v.refresh || !v.useProtection);
 const observation = z
   .strictObject({
     snapshotId: identity,
@@ -164,6 +179,7 @@ const plan = z.strictObject({
 export const TrackingStatusSchema = bound
   .extend({
     plan: plan.nullable(),
+    protectionOffer: protectionOffer.optional(),
     phase: z.enum(['NO_PLAN', 'NOT_TRACKED', 'ACTIVE', 'PAUSED', 'REVIEW_REQUIRED']),
     trackingRevision: z.number().int().nonnegative().safe(),
     observation: observation.nullable(),
@@ -177,6 +193,11 @@ export const TrackingStatusSchema = bound
   })
   .refine((r) => {
     if (
+      (r.protectionOffer &&
+        (r.plan?.state !== 'ACTIVE' ||
+          r.observation ||
+          r.issues.length !== 1 ||
+          r.issues[0] !== 'TRACKING_READ_CHANGED')) ||
       (r.phase === 'NO_PLAN') !== (r.plan === null) ||
       (r.trackingRevision === 0) !== (r.lastDecision === null)
     )
@@ -207,6 +228,21 @@ export type TrackingConfirm = z.infer<typeof TrackingConfirmSchema>;
 export type TrackingRelease = z.infer<typeof TrackingReleaseSchema>;
 export type TrackingChallenge = z.infer<typeof TrackingChallengeSchema>;
 export type TrackingStatus = z.infer<typeof TrackingStatusSchema>;
+export type TrackingProtectionOffer = z.infer<typeof protectionOffer>;
 export type TrackingObservation = z.infer<typeof observation>;
 export type TrackingRecord = z.infer<typeof TrackingRecordSchema>;
 export type TrackingDecision = z.infer<typeof TrackingDecisionSchema>;
+export function matchesProtectionOffer(
+  status: TrackingStatus,
+  offer: TrackingProtectionOffer,
+): boolean {
+  const observed = status.observation;
+  return (
+    !status.issues.length &&
+    status.plan?.state === 'ACTIVE' &&
+    observed?.snapshotId === offer.snapshotId &&
+    observed.source === offer.source &&
+    observed.receivedAt === offer.receivedAt &&
+    observed.expiresAt === offer.expiresAt
+  );
+}

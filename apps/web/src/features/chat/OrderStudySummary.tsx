@@ -33,6 +33,8 @@ export function StudyTerms({ spec }: { spec: OrderStudySpec }): ReactNode {
   const t = useI18n();
   const rule = spec.rule;
   const legs = rule.kind === 'COMBO' ? rule.legs : [rule.leg];
+  const limit = (side: 'BUY' | 'SELL', price: string): string =>
+    (side === 'BUY' ? t('卖价') + ' ≤ ' : t('买价') + ' ≥ ') + price + ' USD';
   return (
     <>
       <p>
@@ -42,6 +44,7 @@ export function StudyTerms({ spec }: { spec: OrderStudySpec }): ReactNode {
       <p>
         {spec.startsAt} → {spec.expiresAt} · {t('允许的报价时差 / 秒')} {spec.maxAgeSeconds}
       </p>
+      <p className="fine-print">{t('含起始时刻，不含截止时刻。总费用只扣一次。')}</p>
       <ul>
         {legs.map((l) => (
           <li key={l.conid}>
@@ -50,31 +53,40 @@ export function StudyTerms({ spec }: { spec: OrderStudySpec }): ReactNode {
               ? l.expiration + ' ' + l.right + ' ' + l.strike + ' × ' + l.multiplier
               : t('股票')}{' '}
             · {l.side} {l.positionEffect} · {spec.units} × {l.ratio} = {spec.units * l.ratio}
+            {rule.kind === 'COMBO' && <> · {t(l.side === 'BUY' ? '卖价' : '买价')}</>}
           </li>
         ))}
       </ul>
       {'stop' in rule && (
         <p>
-          {t('止损触发价')} {rule.leg.side === 'BUY' ? '≥' : '≤'} {rule.stop.trigger} →{' '}
-          {t('止损限价')} {rule.stop.limit}
+          {t('止损触发价')} · {t('最新价')} {rule.leg.side === 'BUY' ? '≥' : '≤'}{' '}
+          {rule.stop.trigger} USD → {t('止损限价')} · {limit(rule.leg.side, rule.stop.limit)}
         </p>
       )}
       {'profit' in rule && (
         <p>
-          {t('止盈触发价')} {rule.leg.side === 'BUY' ? '≤' : '≥'} {rule.profit.trigger} →{' '}
-          {t('止盈限价')} {rule.profit.limit}
+          {t('止盈触发价')} · {t('最新价')} {rule.leg.side === 'BUY' ? '≤' : '≥'}{' '}
+          {rule.profit.trigger} USD → {t('止盈限价')} · {limit(rule.leg.side, rule.profit.limit)}
         </p>
       )}
       {rule.kind === 'PRICE_CONDITION' && (
         <p>
-          {rule.reference.symbol} · {rule.reference.conid} {rule.operator === 'GTE' ? '≥' : '≤'}{' '}
-          {rule.threshold} → {t('触发后限价')} {rule.limit}
+          {t('参考股票最新价')} · {rule.reference.symbol} · {rule.reference.conid}{' '}
+          {rule.operator === 'GTE' ? '≥' : '≤'} {rule.threshold} USD → {t('触发后限价')} ·{' '}
+          {limit(rule.leg.side, rule.limit)}
         </p>
       )}
-      {rule.kind === 'COMBO' && (
+      {rule.kind === 'COMBO' ? (
         <p>
+          {t('每组净额限制 / USD（不含费）')} ·{' '}
           {t(rule.netSide === 'MAX_DEBIT' ? '最多净付' : '最少净收')} {rule.netLimit} USD ×{' '}
           {spec.units}
+        </p>
+      ) : (
+        <p className="fine-print">
+          {rule.kind === 'OCO'
+            ? t('任一分支触发即停止另一分支，限价未满足也会停止。')
+            : t('触发后只核对这批报价。即使未满足限价，演练也会结束。')}
         </p>
       )}
     </>

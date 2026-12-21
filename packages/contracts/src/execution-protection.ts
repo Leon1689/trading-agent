@@ -52,6 +52,7 @@ const reason = z.enum([
 ]);
 const sample = z.strictObject({
   snapshotId: z.string().min(1).max(160),
+  selectionKey: digest.optional(),
   digest,
   source: authority,
   readRevision: z.number().int().nonnegative(),

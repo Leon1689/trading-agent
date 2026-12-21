@@ -289,7 +289,7 @@
       }
     ]
   },
-  "asOf": "2026-12-19",
+  "asOf": "2026-12-21",
   "scope": "PERSONAL_INVESTMENT_ASSISTANT",
   "fullParity": false,
   "inventoryCompleteFor": "70 required capabilities recorded in the personal knowledge base; not undisclosed vendor internals",
@@ -1951,7 +1951,11 @@
         "packages/infrastructure/src/ibkr-history.ts",
         "packages/infrastructure/src/ibkr-history-adapter.ts",
         "packages/contracts/src/ibkr-history.ts",
-        "apps/api/src/routes/orders.ts"
+        "apps/api/src/routes/orders.ts",
+        "packages/domain/src/order-observation.ts",
+        "packages/domain/src/order-receipt-quantities.ts",
+        "scripts/ibkr-desktop.mjs",
+        "scripts/macos/IBKRDesk.swift"
       ],
       "validationPaths": [
         "packages/trading/test/accounts-boundary.test.js",
@@ -1979,16 +1983,21 @@
         "docs/validation/remaining-verification.md",
         "packages/trading/test/ibkr-history.test.js",
         "apps/api/test/api.test.js",
-        "docs/validation/ibkr-history.md"
+        "docs/validation/ibkr-history.md",
+        "docs/validation/ibkr-desktop.md",
+        "packages/trading/test/ibkr-activity-consistency.test.js",
+        "packages/trading/test/read-transport.test.js",
+        "scripts/ibkr-desktop.test.mjs",
+        "scripts/macos/IBKRDeskTests.swift"
       ],
-      "limits": "统一账户白名单/只读快照/来源与缺失cash兼容；真实账户未配置。 S051：只读IBKR/预测/门面迁TS，身份与异常负例通过；预测深度JSON已返回但卡片未展示，真实外部未验收。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S265 按本账户判断委托和成交是否被截断，保留净值精度。固定快照与会话环境冲突时显示未知。仍需逐账户核账。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。 S274 单笔查询保留未激活原单的实报数量。详情不符、不可用或未启用时不推测原因。成交与结算仍需外部证据。 S275 重连后独立核对唯一模拟账户、原单和可见成交。空列表保留未知，单笔复查缺失不构成委托终态。 S277 唯一 PAPER 账户复查现金、购买力和空列表。原单与近期成交未匹配，单笔详情不可用。仍需非空交易、来源时间和成交证据。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 只读快照对空且未确认的委托列表再读取一次。UI 和 CLI 分别保留未归属、未知快照及上限。合成检查通过。仍待可核对的真实非空成交、持仓和跨重连一致性。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。 S282 只读核对近期成交与累计数量，原单终态须由真实回执验证。 S283 未决股票原单可另查同合约七天活动。活动缺少订单级证据，单独保留终态与改撤验收。 S285 同一历史请求最多一次。服务错误、未核实字段和空记录分别显示，均不判定原单终态。",
+      "limits": "统一账户白名单/只读快照/来源与缺失cash兼容；真实账户未配置。 S051：只读IBKR/预测/门面迁TS，身份与异常负例通过；预测深度JSON已返回但卡片未展示，真实外部未验收。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S265 按本账户判断委托和成交是否被截断，保留净值精度。固定快照与会话环境冲突时显示未知。仍需逐账户核账。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。 S274 单笔查询保留未激活原单的实报数量。详情不符、不可用或未启用时不推测原因。成交与结算仍需外部证据。 S275 重连后独立核对唯一模拟账户、原单和可见成交。空列表保留未知，单笔复查缺失不构成委托终态。 S277 唯一 PAPER 账户复查现金、购买力和空列表。原单与近期成交未匹配，单笔详情不可用。仍需非空交易、来源时间和成交证据。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 只读快照对空且未确认的委托列表再读取一次。UI 和 CLI 分别保留未归属、未知快照及上限。合成检查通过。仍待可核对的真实非空成交、持仓和跨重连一致性。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。 S282 只读核对近期成交与累计数量，原单终态须由真实回执验证。 S283 未决股票原单可另查同合约七天活动。活动缺少订单级证据，单独保留终态与改撤验收。 S285 同一历史请求最多一次。服务错误、未核实字段和空记录分别显示，均不判定原单终态。 S295 只在 IBKR 电脑端核实实际会话和完整身份，持仓重页、委托满页和成交同义字段冲突分别标记。多账户未确认选择时不读全局活动。真实非空账户与重连仍待验。",
       "trace": {
         "sourceEvidence": [
           "H",
           "E",
           "D"
         ],
-        "entry": "持仓简报 › 选择账户与快照 › 账户资金与成交",
+        "entry": "持仓简报 › 选择账户与快照 › 现金、持仓、委托、成交及来源 / 收件箱 › 原单复查",
         "ui": [
           {
             "path": "apps/web/src/features/positions/PositionsFeature.tsx",
@@ -2039,6 +2048,10 @@
           {
             "path": "packages/application/src/ibkr-history.ts",
             "symbol": "createHistoryCheck"
+          },
+          {
+            "path": "packages/application/src/account-activity.ts",
+            "symbol": "ibkrExecutionAliasesDisagree"
           }
         ],
         "interfaces": [
@@ -2176,6 +2189,34 @@
           {
             "path": "packages/trading/test/ibkr-history.test.js",
             "test": "only fixed evidence labels may travel with an incomplete history result"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR keeps the requested cash and positions without querying the active account of a different selection"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR rejects overlapping position pages and overfull pages without counting duplicate holdings"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR full gateway page warns even with one owned row and keeps only its own order"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR: equivalent execution aliases preserve the original size and conflicting aliases invalidate only the execution section"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR: a fixed execution keeps exact amounts and rejects opposing side or price in the original trade"
+          },
+          {
+            "path": "packages/trading/test/ibkr-order-readback.test.js",
+            "test": "IBKR desktop: missing flags never select a port implicitly and gateway errors are safe to display"
+          },
+          {
+            "path": "packages/trading/test/read-transport.test.js",
+            "test": "IBKR order source decimals preserve secondary quantities even when ordinary JSON would round them away"
           }
         ],
         "personalScope": "分别呈现账户资料与本机仿真。券商订单和成交完整性取决于只读授权及真实回执，待验。 S268 IBKR 单一 PAPER 账户已核对资金字段、持仓分页、可见委托、近期成交和页面撤权。非空记录及完整对账待验。 S270 强制刷新委托缓存首次为空时只读复查一次，拒绝冲突的账户、订单和客户引用。非空历史及完整对账待验。 S274 单笔查询保留未激活原单的实报数量。详情不符、不可用或未启用时不推测原因。成交与结算仍需外部证据。 S275 重连后独立核对唯一模拟账户、原单和可见成交。空列表保留未知，单笔复查缺失不构成委托终态。"
@@ -4700,7 +4741,14 @@
         "packages/infrastructure/src/ibkr-order-readback.ts",
         "scripts/ibkr-paper-recheck.mjs",
         "packages/domain/src/recent-fills.ts",
-        "apps/web/src/app/useAccountSelection.ts"
+        "apps/web/src/app/useAccountSelection.ts",
+        "apps/web/src/features/chat/StockSentence.tsx",
+        "apps/web/src/features/chat/stock-sentence.ts",
+        "apps/web/src/shared/ibkr-feed-labels.ts",
+        "packages/domain/src/order-observation.ts",
+        "packages/domain/src/order-receipt-quantities.ts",
+        "scripts/ibkr-desktop.mjs",
+        "scripts/macos/IBKRDesk.swift"
       ],
       "validationPaths": [
         "apps/api/test/order-flow.test.js",
@@ -4733,14 +4781,19 @@
         "docs/validation/mobile-hub.md",
         "packages/trading/test/ibkr-order-readback.test.js",
         "docs/validation/remaining-verification.md",
-        "scripts/strategy-paper.smoke.mjs"
+        "scripts/strategy-paper.smoke.mjs",
+        "apps/web/test/language-task-forms.test.js",
+        "apps/web/test/stock-sentence.test.js",
+        "docs/validation/ibkr-desktop.md",
+        "scripts/ibkr-desktop.test.mjs",
+        "scripts/macos/IBKRDeskTests.swift"
       ],
-      "limits": "UI独占challenge/确认/失效已覆盖；真实IBKR PAPER和模型对话拟单联调缺配置。 S047：实际任务结果接入持久对话卡，回读/范围撤销/JSON导出通过，729回归；历史卡片浏览和其余验收缺项继续。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S240 本地确认退出、重放反例和隔离对话转交验证通过。外部模型及实际 PAPER 仍待。 S264 本机真实模型和合成订单环境已分别标注。真实 PAPER 及实际账户能力仍待验证。 S265 拟单、预览及查单逐项核对合约、价格、数量、来源和版本，发现不一致即停止。仍需本人在获准 PAPER 环境复核。 S268 一次经授权的股票 What-If 返回预估佣金和提示，审批卡分列预览提示和行情信息。未确认、提交或成交。 S270 启动不预览或自动发送。收件箱区分订单编号、撤单请求及未核实状态，三次独立审批通过合成回归。 S271 空白订单台可从对话选择股票合约并预览。逐层警告单独审核，回执身份不一致时停止。实际券商回报待验。 S274 用本轮匹配快照解释未激活和剩余数量。禁止把原单重新提交或凭同一账户同一合约的另一张预览绕过核对。 S275 当轮查单未匹配时显示历史数量并使旧确认失效。取得完整同单快照后才重新评估。 S277 保留本人逐笔审批。原单复核仍无匹配，不作重发或确认，待核对完整的券商回报。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。 S282 只读核对近期成交与累计数量，原单终态须由真实回执验证。 S282 双标签页阻断延迟响应，重新选择后确认框未勾选。真实账户切换另验。",
+      "limits": "UI独占challenge/确认/失效已覆盖；真实IBKR PAPER和模型对话拟单联调缺配置。 S047：实际任务结果接入持久对话卡，回读/范围撤销/JSON导出通过，729回归；历史卡片浏览和其余验收缺项继续。 S064：IBKR执行网关迁TS/zod和固定端点传输；精确行情合约身份、流取消/限额/有限JSON、无写入重试；订单卡联合状态修复。806全量、32执行和2展示专项，假网关逐笔UI确认/对账及390px通过；真实IBKR尚未联调。 S240 本地确认退出、重放反例和隔离对话转交验证通过。外部模型及实际 PAPER 仍待。 S264 本机真实模型和合成订单环境已分别标注。真实 PAPER 及实际账户能力仍待验证。 S265 拟单、预览及查单逐项核对合约、价格、数量、来源和版本，发现不一致即停止。仍需本人在获准 PAPER 环境复核。 S268 一次经授权的股票 What-If 返回预估佣金和提示，审批卡分列预览提示和行情信息。未确认、提交或成交。 S270 启动不预览或自动发送。收件箱区分订单编号、撤单请求及未核实状态，三次独立审批通过合成回归。 S271 空白订单台可从对话选择股票合约并预览。逐层警告单独审核，回执身份不一致时停止。实际券商回报待验。 S274 用本轮匹配快照解释未激活和剩余数量。禁止把原单重新提交或凭同一账户同一合约的另一张预览绕过核对。 S275 当轮查单未匹配时显示历史数量并使旧确认失效。取得完整同单快照后才重新评估。 S277 保留本人逐笔审批。原单复核仍无匹配，不作重发或确认，待核对完整的券商回报。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。 S282 只读核对近期成交与累计数量，原单终态须由真实回执验证。 S282 双标签页阻断延迟响应，重新选择后确认框未勾选。真实账户切换另验。 S295 增加三语股票限价单句填表，填入后清除旧合约编号。人工核对合约、冻结和每笔审批不变。真实模型到同一 PAPER 订单回执仍待验。",
       "trace": {
         "sourceEvidence": [
           "T"
         ],
-        "entry": "对话 › 拟定订单或查询已有订单，收件箱 › 核对回执与 Human in the loop",
+        "entry": "对话 › 拟定订单 › 单句填表或模型准备草案 / 收件箱 › 冻结、Human in the loop 与同一订单回执",
         "ui": [
           {
             "path": "apps/web/src/features/chat/TaskWorkbench.tsx",
@@ -4765,6 +4818,14 @@
           {
             "path": "apps/web/src/app/useAccountSelection.ts",
             "symbol": "useAccountSelection"
+          },
+          {
+            "path": "apps/web/src/features/chat/StockSentence.tsx",
+            "symbol": "StockSentence"
+          },
+          {
+            "path": "apps/web/src/features/chat/stock-sentence.ts",
+            "symbol": "parseStockSentence"
           }
         ],
         "services": [
@@ -4993,6 +5054,18 @@
           {
             "path": "packages/trading/test/ibkr-order-readback.test.js",
             "test": "order readback refuses contradictory client, quantity and execution aliases"
+          },
+          {
+            "path": "apps/web/test/stock-sentence.test.js",
+            "test": "a local stock sentence prepares editable terms only, with a fresh contract selection and no authority"
+          },
+          {
+            "path": "apps/web/test/stock-sentence.test.js",
+            "test": "the whole sentence must identify one unambiguous USD regular-session limit purchase or long exit"
+          },
+          {
+            "path": "apps/web/test/language-task-forms.test.js",
+            "test": "the optional stock sentence starts empty in all three languages without collecting account or submission fields"
           }
         ],
         "personalScope": "模型只可拟单和查单。单笔查询核对账户、原单和数量，未匹配时保留历史标记。已验本地模型与合成网关，预览由本人单次复核，真实券商 PAPER 联调仍待。 S268 一次经授权的股票 What-If 返回预估佣金和提示，审批卡分列预览提示和行情信息。未确认、提交或成交。 S270 启动不预览或自动发送。收件箱区分订单编号、撤单请求及未核实状态，三次独立审批通过合成回归。 S271 空白订单台可从对话选择股票合约并预览。逐层警告单独审核，回执身份不一致时停止。实际券商回报待验。 S274 用本轮匹配快照解释未激活和剩余数量。禁止把原单重新提交或凭同一账户同一合约的另一张预览绕过核对。 S275 当轮查单未匹配时显示历史数量并使旧确认失效。取得完整同单快照后才重新评估。"
@@ -5103,7 +5176,8 @@
         "apps/web/src/features/chat/IbkrOptionResearch.tsx",
         "apps/web/src/features/chat/StudyRuleRead.tsx",
         "apps/web/src/features/chat/study-rules.ts",
-        "packages/application/src/ibkr-option-research.ts"
+        "packages/application/src/ibkr-option-research.ts",
+        "apps/web/src/shared/ibkr-feed-labels.ts"
       ],
       "validationPaths": [
         "packages/trading/test/conditional-boundary.test.js",
@@ -5123,16 +5197,18 @@
         "packages/trading/test/ibkr-option-research.test.js",
         "docs/validation/mobile-hub.md",
         "scripts/strategy-paper.smoke.mjs",
-        "docs/validation/remaining-verification.md"
+        "docs/validation/remaining-verification.md",
+        "docs/validation/ibkr-desktop.md",
+        "packages/trading/test/order-study-response.test.js"
       ],
-      "limits": "本地条件规则TS与事务回归；券商原生OCO、多腿能力未接全。 S043：本地模拟和全部原quant函数已迁typed layers，具名HTTP/React模拟详情实际验收；兼容dispatch及其他整体缺项仍保留。 S239 单腿限价授权范围与不支持的原生条件操作均明示。真实原生审批和后续触发尚未验证。 S265 保存前完整披露条件、时间、费用和逐腿条款，券商原生触发能力未获验证，继续阻断不支持的执行。 S268 条件研究及订单输入复用 PAPER 账号格式。实际条件、组合和触发权限仍待核对。 S279 IBKR PAPER 已读回一只股票和一份期权的双向合约规则。现有 research_market 可按明确方向核验单一合约并显示有限订单类型与有效期。已测试身份和权限冲突。原生 OCO 和组合审批、实际触发继续阻断。 S282 按合约和方向串行只读核对。无原生 OCO 或多腿批准与执行。 S284 核对参考股票以及多腿之间的底层合约，未从默认 OCA、单腿类型或智能路由推断整组执行能力。",
+      "limits": "本地条件规则TS与事务回归；券商原生OCO、多腿能力未接全。 S043：本地模拟和全部原quant函数已迁typed layers，具名HTTP/React模拟详情实际验收；兼容dispatch及其他整体缺项仍保留。 S239 单腿限价授权范围与不支持的原生条件操作均明示。真实原生审批和后续触发尚未验证。 S265 保存前完整披露条件、时间、费用和逐腿条款，券商原生触发能力未获验证，继续阻断不支持的执行。 S268 条件研究及订单输入复用 PAPER 账号格式。实际条件、组合和触发权限仍待核对。 S279 IBKR PAPER 已读回一只股票和一份期权的双向合约规则。现有 research_market 可按明确方向核验单一合约并显示有限订单类型与有效期。已测试身份和权限冲突。原生 OCO 和组合审批、实际触发继续阻断。 S282 按合约和方向串行只读核对。无原生 OCO 或多腿批准与执行。 S284 核对参考股票以及多腿之间的底层合约，未从默认 OCA、单腿类型或智能路由推断整组执行能力。 S295 核对固定条款、生效期、方向、底层、上市地和分次来源。逐腿结果不能证明原生触发、互斥或整组执行，相关送单仍阻断。",
       "trace": {
         "sourceEvidence": [
           "T",
           "E",
           "D"
         ],
-        "entry": "对话 › 条件与多腿演练 › 读取本地演练 › 只读查询各腿的 IBKR 规则，或单独查询 IBKR 期权链",
+        "entry": "对话 › 条件与多腿演练 › 查看条款、查询各腿规则或核对参考股票 / IBKR 期权链",
         "ui": [
           {
             "path": "apps/web/src/features/chat/TaskWorkbench.tsx",
@@ -5277,6 +5353,42 @@
           {
             "path": "packages/trading/test/ibkr-option-research.test.js",
             "test": "order study distinguishes trigger-time exclusion, split-fill risk and conditional order types from ordinary limits"
+          },
+          {
+            "path": "packages/trading/test/order-study-response.test.js",
+            "test": "Synthetic OCO and combo outcomes are valid for their exact rules"
+          },
+          {
+            "path": "packages/trading/test/order-study-response.test.js",
+            "test": "No native approval or split is accepted for these observations"
+          },
+          {
+            "path": "packages/trading/test/order-study-response.test.js",
+            "test": "OCO uses last for exclusion even when the quote gaps beyond the chosen limit"
+          },
+          {
+            "path": "packages/trading/test/order-study-response.test.js",
+            "test": "the reference controls a price condition, the traded contract sets the limit and cash flow"
+          },
+          {
+            "path": "packages/trading/test/order-study-response.test.js",
+            "test": "a combo binds the same set of quotes to the declared leg order, units, multiplier and amounts"
+          },
+          {
+            "path": "packages/trading/test/order-study-response.test.js",
+            "test": "a study page cannot present a duplicate revision as another rule"
+          },
+          {
+            "path": "apps/api/test/conditional-workspace.test.js",
+            "test": "Hono binds valid study replies to the requested observation, action and revision"
+          },
+          {
+            "path": "packages/trading/test/order-study.test.js",
+            "test": "a selected study cannot change terms or replace its last quote while closing or expiring"
+          },
+          {
+            "path": "packages/trading/test/order-study.test.js",
+            "test": "an older study event must still reconcile when replayed after another observation and restart"
           }
         ],
         "personalScope": "按本人输入核对规则与每条腿。仅只读查询单项合约订单类型和有效期，未授权券商触发、OCO、组合或自动交易。"
@@ -5369,7 +5481,13 @@
         "packages/infrastructure/src/ibkr-history.ts",
         "packages/infrastructure/src/ibkr-history-adapter.ts",
         "packages/contracts/src/ibkr-history.ts",
-        "apps/api/src/routes/orders.ts"
+        "apps/api/src/routes/orders.ts",
+        "apps/web/src/shared/broker-read-events.ts",
+        "apps/web/src/shared/ibkr-feed-labels.ts",
+        "packages/domain/src/order-observation.ts",
+        "scripts/hub.mjs",
+        "scripts/ibkr-desktop.mjs",
+        "scripts/macos/IBKRDesk.swift"
       ],
       "validationPaths": [
         "packages/trading/test/order-state.test.js",
@@ -5420,15 +5538,21 @@
         "docs/validation/mobile-hub.md",
         "docs/validation/remaining-verification.md",
         "packages/trading/test/ibkr-history.test.js",
-        "docs/validation/ibkr-history.md"
+        "docs/validation/ibkr-history.md",
+        "docs/validation/ibkr-desktop.md",
+        "packages/trading/test/ibkr-activity-consistency.test.js",
+        "scripts/hub.smoke.mjs",
+        "scripts/ibkr-desktop.test.mjs",
+        "scripts/macos/IBKRDeskTests.swift",
+        "scripts/strategy-paper.smoke.mjs"
       ],
-      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S216：统一订单终态精确数量，异常回执保留原单、历史显示未知；108专项/1961全量、实际合成轮询退避/重启/暂停恢复及三语/390px通过。终态不等于结算或账本闭环，68/114完整、46未完整。 S217：拒绝回执编号错配与累计成交回退，保留原单、固定占用和审批；116专项/1969全量、合成界面/重启/幂等及三语/390px通过。真实更正与结算仍待，68/114完整、46未完整。 S223 本次补充关联路径，独立验收沿用矩阵。 S258 固定策略金额与授权账户快照分开核对，跟踪只调整本地计划。独立人工确认不会授权提交或转账。真实 PAPER 及其执行差异仍待实测。 S259 原单改价单独启用，修改、每条警告和本地跟踪分别核对，按订单和账户独立查回。真实 PAPER 与换汇待验。 S260 S259 的待办换汇已实现 USD 支出、直接货币对核验、模拟逐次审批、警告、撤单与查回。未核验真实 IBKR PAPER 及资金结算。 S265 换汇撤单复核绑定原始账户、币种对、合约及未结数量。仍需真实 PAPER 回执和结算证据，LIVE 保持关闭。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。 S271 核对单笔下单、警告与撤单回执。错误与订单编号并存、重复警告、拒绝警告后收到矛盾回报时保留待核状态。个人 PAPER 全流程及结算待验。 S274 未激活时保留查单，收起改价、撤单及替代单操作。只有独立核实原单状态后才能重新评估。外部 PAPER 有效挂单、改价及撤单仍待核验。LIVE 未开放。 S275 未匹配的原单可继续只读查询，阻断改价、撤单、替代和重复预览。单笔详情单独显示，不据此更新成交或释放占用。实际改撤待验。 S277 没有新发委托。真实模拟改价及撤单待可核验的同一委托与独立审批，实盘未开放。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。 S282 只读核对近期成交与累计数量，原单终态须由真实回执验证。 S283 未决股票原单可另查同合约七天活动。活动缺少订单级证据，单独保留终态与改撤验收。 S285 同一历史请求最多一次。服务错误、未核实字段和空记录分别显示，均不判定原单终态。",
+      "limits": "本轮未达到整项新设计验收；已有旧功能不据此删除，按原验收继续实现与验证。 S216：统一订单终态精确数量，异常回执保留原单、历史显示未知；108专项/1961全量、实际合成轮询退避/重启/暂停恢复及三语/390px通过。终态不等于结算或账本闭环，68/114完整、46未完整。 S217：拒绝回执编号错配与累计成交回退，保留原单、固定占用和审批；116专项/1969全量、合成界面/重启/幂等及三语/390px通过。真实更正与结算仍待，68/114完整、46未完整。 S223 本次补充关联路径，独立验收沿用矩阵。 S258 固定策略金额与授权账户快照分开核对，跟踪只调整本地计划。独立人工确认不会授权提交或转账。真实 PAPER 及其执行差异仍待实测。 S259 原单改价单独启用，修改、每条警告和本地跟踪分别核对，按订单和账户独立查回。真实 PAPER 与换汇待验。 S260 S259 的待办换汇已实现 USD 支出、直接货币对核验、模拟逐次审批、警告、撤单与查回。未核验真实 IBKR PAPER 及资金结算。 S265 换汇撤单复核绑定原始账户、币种对、合约及未结数量。仍需真实 PAPER 回执和结算证据，LIVE 保持关闭。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。 S271 核对单笔下单、警告与撤单回执。错误与订单编号并存、重复警告、拒绝警告后收到矛盾回报时保留待核状态。个人 PAPER 全流程及结算待验。 S274 未激活时保留查单，收起改价、撤单及替代单操作。只有独立核实原单状态后才能重新评估。外部 PAPER 有效挂单、改价及撤单仍待核验。LIVE 未开放。 S275 未匹配的原单可继续只读查询，阻断改价、撤单、替代和重复预览。单笔详情单独显示，不据此更新成交或释放占用。实际改撤待验。 S277 没有新发委托。真实模拟改价及撤单待可核验的同一委托与独立审批，实盘未开放。 S279 只读复查唯一模拟账户的现金、可用资金与购买力，当前可见持仓、委托和近期成交为空。未匹配原单不能清除占用，实际终态与改撤回执待验。 S279 列表确认缺失时增加独立单笔查询。只读命令与 Gateway 共用详情校验。结果不作为释放或改撤依据，重连后原单仍缺真实券商终态。 S282 只读核对近期成交与累计数量，原单终态须由真实回执验证。 S283 未决股票原单可另查同合约七天活动。活动缺少订单级证据，单独保留终态与改撤验收。 S285 同一历史请求最多一次。服务错误、未核实字段和空记录分别显示，均不判定原单终态。 S295 Mac 逐次选择改价和指定币种的美元换汇。未决成交、明确未报或缺数量时保留风险占用，改撤与替换需独立审批。真实改撤、费用与换汇仍待验。",
       "trace": {
         "sourceEvidence": [
           "D",
           "G"
         ],
-        "entry": "收件箱 › 订单状态、原单改价与替换计划 / PAPER 换汇 / PAPER 策略资金跟踪 / 原单未匹配时只读核对近 7 天活动",
+        "entry": "收件箱 › 查单、改价、撤单与替换计划 / PAPER 换汇、策略资金跟踪 / 待核原单独立活动",
         "ui": [
           {
             "path": "apps/web/src/features/inbox/OrderCard.tsx",
@@ -5527,6 +5651,10 @@
           {
             "path": "packages/application/src/ibkr-history.ts",
             "symbol": "createHistoryCheck"
+          },
+          {
+            "path": "packages/application/src/order-replacement.ts",
+            "symbol": "OrderReplacements"
           }
         ],
         "interfaces": [
@@ -6070,6 +6198,26 @@
           {
             "path": "packages/trading/test/ibkr-history.test.js",
             "test": "only fixed evidence labels may travel with an incomplete history result"
+          },
+          {
+            "path": "packages/trading/test/ibkr-conversion.test.js",
+            "test": "FX preflight refuses an apparently closed stock order when another field still shows a working order"
+          },
+          {
+            "path": "packages/trading/test/ibkr-conversion.test.js",
+            "test": "FX reconciliation checks secondary references, amounts and instrument fields without mixing the debit and credit units"
+          },
+          {
+            "path": "packages/trading/test/order-receipt-continuity.test.js",
+            "test": "IBKR: unresolved local state prevents an old zero-fill cancellation from releasing capital"
+          },
+          {
+            "path": "packages/trading/test/order-state.test.js",
+            "test": "IBKR: an old cancellation card cannot send another request once a pending cancellation is reported"
+          },
+          {
+            "path": "apps/api/test/funding-tracking.test.js",
+            "test": "a human may explicitly align tracking with the newer checked protection snapshot without another broker request or approval"
           }
         ],
         "personalScope": "仅获准的模拟账户。独立启用原单改价和美元支出换汇，按本人会话逐次核对预览、警告、撤单与订单状态。资金跟踪只调整本地计划，不划款。外部 IBKR PAPER 仍待验收，LIVE 拒绝。 S268 DUT 账户已贯通订单、改单、换汇的输入和固定路径。实际只调用一次 What-If。没有测试外部写入或结算。 S270 同单改价从相符的结构化字段核价。撤单拒绝保留原单与占用，最终状态需独立快照。合成生命周期通过，外部回报及结算待验。 S271 核对单笔下单、警告与撤单回执。错误与订单编号并存、重复警告、拒绝警告后收到矛盾回报时保留待核状态。个人 PAPER 全流程及结算待验。 S274 未激活时保留查单，收起改价、撤单及替代单操作。只有独立核实原单状态后才能重新评估。外部 PAPER 有效挂单、改价及撤单仍待核验。LIVE 未开放。 S275 未匹配的原单可继续只读查询，阻断改价、撤单、替代和重复预览。单笔详情单独显示，不据此更新成交或释放占用。实际改撤待验。"
@@ -8110,7 +8258,11 @@
         "packages/infrastructure/src/read-providers.ts",
         "packages/contracts/src/provider-settings.ts",
         "packages/contracts/src/deployment-config.ts",
-        "packages/infrastructure/src/ibkr-paper-gateway.ts"
+        "packages/infrastructure/src/ibkr-paper-gateway.ts",
+        "apps/web/src/shared/broker-read-events.ts",
+        "packages/domain/src/order-observation.ts",
+        "scripts/ibkr-desktop.mjs",
+        "scripts/macos/IBKRDesk.swift"
       ],
       "validationPaths": [
         "packages/trading/test/snapshot-consolidation.test.js",
@@ -8146,14 +8298,19 @@
         "packages/trading/test/ibkr-paper-boundary.test.js",
         "scripts/strategy-paper.smoke.mjs",
         "scripts/ibkr-paper-orders.smoke.mjs",
-        "docs/validation/remaining-verification.md"
+        "docs/validation/remaining-verification.md",
+        "docs/validation/ibkr-desktop.md",
+        "packages/trading/test/ibkr-activity-consistency.test.js",
+        "scripts/hub.smoke.mjs",
+        "scripts/ibkr-desktop.test.mjs",
+        "scripts/macos/IBKRDeskTests.swift"
       ],
-      "limits": "S113：本地多账户固定快照、来源/时点/环境兼容与历史权限回收已接入；真实多券商/FX/日变化及完整审批失效和浏览器未验收。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S262 补充逐家账户匹配信息和恢复验证。账户查询不等于券商持续会话或交易权限。 S264 本机真实模型和合成订单环境已分别标注。真实 PAPER 及实际账户能力仍待验证。 S265 列表未加载、失联或已选账户缺失时禁止新读，固定快照另核对归属。实际账户切换待验证。 S268 IBKR 只读工作台锁定单个 PAPER 账户。失联、选中账户变化和非 PAPER 拒绝已在合成环境测试。真实跨账户仍待核对。 S270 新订单工作台独立授权唯一模拟账户，启动和交易操作分别核对身份。多账户实际切换待验。 S282 双标签页阻断延迟响应，重新选择后确认框未勾选。真实账户切换另验。",
+      "limits": "S113：本地多账户固定快照、来源/时点/环境兼容与历史权限回收已接入；真实多券商/FX/日变化及完整审批失效和浏览器未验收。 S234 F13、F57 当前为已实现待验证。真实环境、跨账户、实际可用资金和订单成交需按用户配置另验。moomoo、Webull 现行接口不推断环境或缺项。 S262 补充逐家账户匹配信息和恢复验证。账户查询不等于券商持续会话或交易权限。 S264 本机真实模型和合成订单环境已分别标注。真实 PAPER 及实际账户能力仍待验证。 S265 列表未加载、失联或已选账户缺失时禁止新读，固定快照另核对归属。实际账户切换待验证。 S268 IBKR 只读工作台锁定单个 PAPER 账户。失联、选中账户变化和非 PAPER 拒绝已在合成环境测试。真实跨账户仍待核对。 S270 新订单工作台独立授权唯一模拟账户，启动和交易操作分别核对身份。多账户实际切换待验。 S282 双标签页阻断延迟响应，重新选择后确认框未勾选。真实账户切换另验。 S295 比较实际网关账户与选择，混杂的旧快照和迟到卡片不得沿用。启动确认后重核完整模拟账户，同尾号切换也中止。真实双账户待验。",
       "trace": {
         "sourceEvidence": [
           "E"
         ],
-        "entry": "持仓简报 › 选择账户 › 账户资金与成交 › 会话与权限",
+        "entry": "持仓简报 › 选择账户 › 会话能力、活动和切换失效 / Mac 启动权限复核",
         "ui": [
           {
             "path": "apps/web/src/features/positions/PositionsFeature.tsx",
@@ -8299,6 +8456,34 @@
           {
             "path": "packages/trading/test/ibkr-paper-boundary.test.js",
             "test": "IBKR: order lookups reject conflicting account aliases, local references and recycled identifiers"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR selected read rechecks the account and PAPER flag after activity before returning"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR: a single local permission does not prove that the actual gateway has a single account"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR: an unverified multi-account gateway supplies scoped cash and positions without requesting account-wide activity"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR: legacy fixed snapshots cannot expose a foreign activity row without stored session metadata"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR: fixed activity does not silently choose one inconsistent value or modify historical evidence"
+          },
+          {
+            "path": "packages/trading/test/ibkr-activity-consistency.test.js",
+            "test": "IBKR: an incomplete selection for another account cannot fall back to single-account activity"
+          },
+          {
+            "path": "apps/api/test/order-flow.test.js",
+            "test": "IBKR reconnect: the persisted inbox rejects cancel and replacement actions after a lost working order"
           }
         ],
         "personalScope": "选择与授权分离。草案、查单与回执在读取前后核对账户和选择版本，未匹配不重复提交。实际多券商环境与交易权限需再验。 S268 IBKR 只读工作台锁定单个 PAPER 账户。失联、选中账户变化和非 PAPER 拒绝已在合成环境测试。真实跨账户仍待核对。 S270 新订单工作台独立授权唯一模拟账户，启动和交易操作分别核对身份。多账户实际切换待验。"
@@ -8542,7 +8727,13 @@
         "apps/web/src/features/chat/StrategyPaperComparison.tsx",
         "packages/application/src/strategy-paper-check.ts",
         "packages/domain/src/strategy-paper-check.ts",
-        "packages/contracts/src/strategy-paper-check.ts"
+        "packages/contracts/src/strategy-paper-check.ts",
+        "apps/api/src/http.ts",
+        "apps/web/src/features/chat/PaperCloseReview.tsx",
+        "apps/web/src/features/chat/ibkr-statement.ts",
+        "packages/application/src/strategy-paper-close.ts",
+        "packages/contracts/src/strategy-paper-close.ts",
+        "packages/domain/src/order-observation.ts"
       ],
       "validationPaths": [
         "packages/trading/test/strategy-arena.test.js",
@@ -8559,14 +8750,17 @@
         "docs/validation/cloud-acceptance-v226.md",
         "packages/trading/test/strategy-paper-check.test.js",
         "scripts/strategy-paper.smoke.mjs",
-        "docs/validation/remaining-verification.md"
+        "docs/validation/remaining-verification.md",
+        "apps/web/test/ibkr-statement-fixture.js",
+        "apps/web/test/ibkr-statement.test.js",
+        "docs/validation/ibkr-desktop.md"
       ],
-      "limits": "S063：固定run的同区间/30天/本次回测以来详情，收益回撤持仓交易同源；股数/复权单位区分、未知币种保留。798全量及浏览器通过；仿真/真实绩效与完整策略生命周期仍待接入。 S214：策略固定记录新增明确区间末外部现金流、精确分值和分段连乘收益/回撤；33专项/1949全量及合成导入拒绝、22笔分页、三语/期间/重启和390px通过。F61自动可信记录、归属与完整对账继续，68/114完整、46未完整。 S236 F61 实际记录由本人导入，独立券商来源、实际账户归属和历史完整性仍待联调。 S265 按服务端时钟拒绝未来时点的导入和受理前的仿真成交。真实来源的区间收益和持仓仍待核对。 S282 对照所选区间与本地近期 PAPER 快照，仍需真实历史、估值及策略归属证据。",
+      "limits": "S063：固定run的同区间/30天/本次回测以来详情，收益回撤持仓交易同源；股数/复权单位区分、未知币种保留。798全量及浏览器通过；仿真/真实绩效与完整策略生命周期仍待接入。 S214：策略固定记录新增明确区间末外部现金流、精确分值和分段连乘收益/回撤；33专项/1949全量及合成导入拒绝、22笔分页、三语/期间/重启和390px通过。F61自动可信记录、归属与完整对账继续，68/114完整、46未完整。 S236 F61 实际记录由本人导入，独立券商来源、实际账户归属和历史完整性仍待联调。 S265 按服务端时钟拒绝未来时点的导入和受理前的仿真成交。真实来源的区间收益和持仓仍待核对。 S282 对照所选区间与本地近期 PAPER 快照，仍需真实历史、估值及策略归属证据。 S295 本人主动核对同账户历史快照、跨版本成交冲突、日结单收盘净值、持仓及收益回撤。仅支持声明的英文美元格式。个人报表格式、独立归属和真实区间收益仍待验。",
       "trace": {
         "sourceEvidence": [
           "T"
         ],
-        "entry": "对话 › 策略研究榜单 › 固定记录详情、期间选择、本地模拟和已保存的 IBKR PAPER 成交核对",
+        "entry": "对话 › 策略研究榜单 › 固定版本详情、期间切换、PAPER 成交历史与单日结单核对",
         "ui": [
           {
             "path": "apps/web/src/features/chat/StrategyArena.tsx",
@@ -8591,6 +8785,18 @@
           {
             "path": "apps/web/src/features/chat/StrategyPaperComparison.tsx",
             "symbol": "StrategyPaperComparison"
+          },
+          {
+            "path": "apps/web/src/features/chat/PaperCloseReview.tsx",
+            "symbol": "PaperCloseReview"
+          },
+          {
+            "path": "apps/web/src/features/chat/ibkr-statement.ts",
+            "symbol": "parsePaperStatement"
+          },
+          {
+            "path": "apps/web/src/features/chat/ibkr-statement.ts",
+            "symbol": "readPaperStatements"
           }
         ],
         "services": [
@@ -8605,6 +8811,10 @@
           {
             "path": "packages/application/src/strategy-paper-check.ts",
             "symbol": "compareSavedPaper"
+          },
+          {
+            "path": "packages/application/src/strategy-paper-close.ts",
+            "symbol": "comparePaperCloses"
           }
         ],
         "interfaces": [
@@ -8653,6 +8863,50 @@
           {
             "path": "apps/api/test/strategy-arena.test.js",
             "test": "PAPER evidence compares saved executions within one interval and selection without writing or polling"
+          },
+          {
+            "path": "apps/api/test/strategy-arena.test.js",
+            "test": "desktop IBKR statement comparisons bind one human selection, exact daily cash, positions, marks and the same performance period"
+          },
+          {
+            "path": "apps/api/test/strategy-arena.test.js",
+            "test": "strategy imports and PAPER comparisons reject numbers rounded in JSON before saving or matching"
+          },
+          {
+            "path": "apps/web/test/ibkr-statement.test.js",
+            "test": "IBKR desktop decodes only the selected day, exact USD amounts and individual stock and standard option marks"
+          },
+          {
+            "path": "apps/web/test/ibkr-statement.test.js",
+            "test": "IBKR malformed, aggregate, unsupported and ambiguous daily statements do not silently match"
+          },
+          {
+            "path": "apps/web/test/ibkr-statement.test.js",
+            "test": "desktop file processing is explicitly bounded, rejects duplicate days and discards canceled reads"
+          },
+          {
+            "path": "apps/web/test/ibkr-statement.test.js",
+            "test": "a secondary NAV performance section is ignored, never used as the strategy return"
+          },
+          {
+            "path": "apps/web/test/ibkr-statement.test.js",
+            "test": "discard the file when the panel is closed during a read"
+          },
+          {
+            "path": "apps/web/test/language-strategy-flow.test.js",
+            "test": "personal strategy preview preserves exact JSON decimals or reports loss before any write"
+          },
+          {
+            "path": "packages/trading/test/strategy-paper-check.test.js",
+            "test": "PAPER execution history keeps broker order IDs and client references independent across every saved alias"
+          },
+          {
+            "path": "packages/trading/test/strategy-paper-check.test.js",
+            "test": "a matching trade must also agree with explicit aliases for units, currency, price and contract terms"
+          },
+          {
+            "path": "packages/trading/test/strategy-paper-check.test.js",
+            "test": "PAPER history checks scopes and the current selection before reading potentially conflicting orders"
           }
         ],
         "personalScope": "按同一批档案重算收益、回撤、持仓和成交。独立区分模拟与实际记录，全区间实源核对待验。"
@@ -9042,7 +9296,12 @@
         "apps/api/src/routes/funding-tracking.ts",
         "apps/web/src/features/inbox/FundingReview.tsx",
         "packages/contracts/src/account-id.ts",
-        "packages/domain/src/execution-linked-fills.ts"
+        "packages/domain/src/execution-linked-fills.ts",
+        "apps/web/src/shared/broker-read-events.ts",
+        "packages/application/src/execution-protection.ts",
+        "packages/contracts/src/execution-protection.ts",
+        "packages/domain/src/order-observation.ts",
+        "packages/domain/src/wheel-order-resources.ts"
       ],
       "validationPaths": [
         "packages/trading/test/strategy-allocation.test.js",
@@ -9063,14 +9322,19 @@
         "docs/validation/cloud-acceptance-v226.md",
         "packages/trading/test/ibkr-paper-identity.test.js",
         "packages/trading/test/execution-linked-fills.test.js",
-        "docs/validation/remaining-verification.md"
+        "docs/validation/remaining-verification.md",
+        "docs/validation/ibkr-desktop.md",
+        "packages/trading/test/execution-protection.test.js",
+        "packages/trading/test/funding-tracking-fixture.js",
+        "packages/trading/test/wheel-order-resources.test.js",
+        "scripts/strategy-paper.smoke.mjs"
       ],
-      "limits": "S119：单账户固定策略版本、整数资金权重、净值暂停线、日历检查及草稿转交完整本地流程通过14专项与浏览器；当前仅本人声明的USD多头整股且无其他义务，不等于券商资金验证。混合资产、已有挂单/期权义务与完整执行衔接仍未实现，整项保持未验收。 S237 F68 仅覆盖本人确认材料内的 USD 证券和标准实物交割期权。F66 的独立券商资金核验与完整执行仍未通过。 S238 独立只读与执行的资金核对仅通过隔离的本机合成演练，实际 IBKR PAPER 联调仍待。 S258 固定策略金额与授权账户快照分开核对，跟踪只调整本地计划。独立人工确认不会授权提交或转账。真实 PAPER 及其执行差异仍待实测。 S265 现金时间不能代替持仓估值时间，复核后再检查过期和冲突。真实 PAPER 资金与结算仍待核对。 S268 资金计划和跟踪兼容 DUT，未发起资金操作。真实暂停线、费用和结算仍待验。 S282 已核对部分成交、重复、矛盾标识和资金时点。真实资金和风险来源仍待验证。",
+      "limits": "S119：单账户固定策略版本、整数资金权重、净值暂停线、日历检查及草稿转交完整本地流程通过14专项与浏览器；当前仅本人声明的USD多头整股且无其他义务，不等于券商资金验证。混合资产、已有挂单/期权义务与完整执行衔接仍未实现，整项保持未验收。 S237 F68 仅覆盖本人确认材料内的 USD 证券和标准实物交割期权。F66 的独立券商资金核验与完整执行仍未通过。 S238 独立只读与执行的资金核对仅通过隔离的本机合成演练，实际 IBKR PAPER 联调仍待。 S258 固定策略金额与授权账户快照分开核对，跟踪只调整本地计划。独立人工确认不会授权提交或转账。真实 PAPER 及其执行差异仍待实测。 S265 现金时间不能代替持仓估值时间，复核后再检查过期和冲突。真实 PAPER 资金与结算仍待核对。 S268 资金计划和跟踪兼容 DUT，未发起资金操作。真实暂停线、费用和结算仍待验。 S282 已核对部分成交、重复、矛盾标识和资金时点。真实资金和风险来源仍待验证。 S295 本人可复用同一次账户选择与会话中的整户保护快照。资金跟踪不划款。真实策略资金、费用、结算和暂停线仍待验。",
       "trace": {
         "sourceEvidence": [
           "E"
         ],
-        "entry": "持仓简报 › 跨策略资金与再平衡 / 收件箱 › PAPER 策略资金跟踪",
+        "entry": "持仓简报 › 资金计划与暂停线 / 收件箱 › PAPER 策略资金跟踪、复用已复核的账户保护快照",
         "ui": [
           {
             "path": "apps/web/src/features/positions/StrategyAllocation.tsx",
@@ -9095,6 +9359,10 @@
           {
             "path": "apps/web/src/features/inbox/FundingTracking.tsx",
             "symbol": "FundingTracking"
+          },
+          {
+            "path": "apps/web/src/features/inbox/FundingReview.tsx",
+            "symbol": "FundingReview"
           }
         ],
         "services": [
@@ -9113,6 +9381,10 @@
           {
             "path": "packages/application/src/funding-decision.ts",
             "symbol": "checkCurrentTracking"
+          },
+          {
+            "path": "packages/application/src/funding-tracking.ts",
+            "symbol": "FundingTrackingService"
           }
         ],
         "interfaces": [
@@ -9200,6 +9472,34 @@
           {
             "path": "packages/trading/test/allocation-funding.test.js",
             "test": "a newer cash or funds field cannot conceal a conflicting time, or conflicting working-order aliases"
+          },
+          {
+            "path": "apps/api/test/funding-tracking.test.js",
+            "test": "a human may explicitly align tracking with the newer checked protection snapshot without another broker request or approval"
+          },
+          {
+            "path": "apps/api/test/funding-tracking.test.js",
+            "test": "only the browser and current account selection that requested both reads can accept the exact offer"
+          },
+          {
+            "path": "apps/api/test/funding-tracking.test.js",
+            "test": "hitting a stop, an in-flight refresh or a new review invalidates the entire prior choice"
+          },
+          {
+            "path": "apps/api/test/funding-tracking.test.js",
+            "test": "a first protected snapshot also requires explicit reuse and cannot stand in for a confirmed funding decision"
+          },
+          {
+            "path": "apps/web/test/funding-tracking.test.js",
+            "test": "only a current protection offer exposes the explicit local reuse action, with source, deadline and per-order approval"
+          },
+          {
+            "path": "packages/trading/test/funding-tracking.test.js",
+            "test": "protection cannot recover a failed tracking read, a different gateway, a changed gate or a superseded offer"
+          },
+          {
+            "path": "packages/trading/test/funding-tracking.test.js",
+            "test": "an unavailable budget record blocks protected reuse but never prevents a separate pause"
           }
         ],
         "personalScope": "仅在获准 PAPER 计划内逐次核实跟踪资金、账户来源和分配，变更计划金额会暂停并要求更新快照。真实账户和执行差异仍待核对。 S268 资金计划和跟踪兼容 DUT，未发起资金操作。真实暂停线、费用和结算仍待验。"
@@ -9503,7 +9803,16 @@
         "apps/web/src/shared/protection-notices.ts",
         "packages/contracts/src/account-id.ts",
         "packages/domain/src/execution-linked-fills.ts",
-        "packages/domain/src/allocation-funding.ts"
+        "packages/domain/src/allocation-funding.ts",
+        "apps/web/src/shared/broker-read-events.ts",
+        "packages/application/src/funding-decision.ts",
+        "packages/application/src/funding-tracking.ts",
+        "packages/contracts/src/funding-tracking.ts",
+        "packages/domain/src/order-observation.ts",
+        "packages/domain/src/wheel-order-resources.ts",
+        "packages/infrastructure/src/funding-tracking-adapter.ts",
+        "apps/web/src/features/inbox/FundingReview.tsx",
+        "apps/web/src/features/inbox/FundingTracking.tsx"
       ],
       "validationPaths": [
         "packages/trading/test/execution-budget.test.js",
@@ -9538,15 +9847,22 @@
         "docs/validation/conversational-research.md",
         "packages/trading/test/execution-linked-fills.test.js",
         "packages/trading/test/allocation-funding.test.js",
-        "docs/validation/remaining-verification.md"
+        "docs/validation/remaining-verification.md",
+        "apps/api/test/funding-tracking.test.js",
+        "apps/web/test/funding-tracking.test.js",
+        "docs/validation/ibkr-desktop.md",
+        "packages/trading/test/funding-tracking-fixture.js",
+        "packages/trading/test/funding-tracking.test.js",
+        "packages/trading/test/wheel-order-resources.test.js",
+        "scripts/strategy-paper.smoke.mjs"
       ],
-      "limits": "S117：账户累计现金/股份/频率分配与暂停、审批政策版本/原子检查、重启保留实现；不是券商余额、实时止损或完整仓位风控。未配置仍原流程；旧commitment未知关闭放行；仍待全策略估值/止损/真实对账及交互验收。 S215：共享执行额度修复终态数量缺失/矛盾释放及旧订单占用漏计；45专项/1954全量、合成阻断/有效释放、三语/重启和390px通过。F70组合风险、动态止损与真实券商联调继续，68/114完整、46未完整。 S216：统一订单终态精确数量，异常回执保留原单、历史显示未知；108专项/1961全量、实际合成轮询退避/重启/暂停恢复及三语/390px通过。终态不等于结算或账本闭环，68/114完整、46未完整。 S217：拒绝回执编号错配与累计成交回退，保留原单、固定占用和审批；116专项/1969全量、合成界面/重启/幂等及三语/390px通过。真实更正与结算仍待，68/114完整、46未完整。 S223 本次补充关联路径，独立验收沿用矩阵。 S256 账户保护覆盖全部应用内策略订单。仅按本人刷新复核的快照判断，非连续监测。缺失证据、币种、交割和成交未核清时阻断，未联调真实 PAPER。 S265 持仓内期权进入到期日即使原刷新期未满也使保护凭据失效。真实 PAPER 限额、失联与恢复仍待验。 S268 账户级保护与预算规则沿用独立白名单。已核对模拟身份，未通过外部并发、强制暂停及恢复验收。 S270 撤单请求失败不释放原订单的风险占用，状态不明需先只读对账。外部保护与并发仍待验。 S271 下单或警告结果不明时保留原单并阻止重复提交。待本人确认后的账户风险与资金核对。 S274 未激活不能释放原单占用或抹去部分成交。未核实终态前，同一账户同一合约须防止重复委托。真实风险与资金结果待验。 S275 同账户同合约未决原单保留数量及占用，列表暂空不会解除。待核实真实资金、并发和失联复原。 S277 继续阻断未决原单的重复委托，不推测成交或释放占用。真实条件下的资金、频率与失联恢复仍待验。 S282 已核对部分成交、重复、矛盾标识和资金时点。真实资金和风险来源仍待验证。",
+      "limits": "S117：账户累计现金/股份/频率分配与暂停、审批政策版本/原子检查、重启保留实现；不是券商余额、实时止损或完整仓位风控。未配置仍原流程；旧commitment未知关闭放行；仍待全策略估值/止损/真实对账及交互验收。 S215：共享执行额度修复终态数量缺失/矛盾释放及旧订单占用漏计；45专项/1954全量、合成阻断/有效释放、三语/重启和390px通过。F70组合风险、动态止损与真实券商联调继续，68/114完整、46未完整。 S216：统一订单终态精确数量，异常回执保留原单、历史显示未知；108专项/1961全量、实际合成轮询退避/重启/暂停恢复及三语/390px通过。终态不等于结算或账本闭环，68/114完整、46未完整。 S217：拒绝回执编号错配与累计成交回退，保留原单、固定占用和审批；116专项/1969全量、合成界面/重启/幂等及三语/390px通过。真实更正与结算仍待，68/114完整、46未完整。 S223 本次补充关联路径，独立验收沿用矩阵。 S256 账户保护覆盖全部应用内策略订单。仅按本人刷新复核的快照判断，非连续监测。缺失证据、币种、交割和成交未核清时阻断，未联调真实 PAPER。 S265 持仓内期权进入到期日即使原刷新期未满也使保护凭据失效。真实 PAPER 限额、失联与恢复仍待验。 S268 账户级保护与预算规则沿用独立白名单。已核对模拟身份，未通过外部并发、强制暂停及恢复验收。 S270 撤单请求失败不释放原订单的风险占用，状态不明需先只读对账。外部保护与并发仍待验。 S271 下单或警告结果不明时保留原单并阻止重复提交。待本人确认后的账户风险与资金核对。 S274 未激活不能释放原单占用或抹去部分成交。未核实终态前，同一账户同一合约须防止重复委托。真实风险与资金结果待验。 S275 同账户同合约未决原单保留数量及占用，列表暂空不会解除。待核实真实资金、并发和失联复原。 S277 继续阻断未决原单的重复委托，不推测成交或释放占用。真实条件下的资金、频率与失联恢复仍待验。 S282 已核对部分成交、重复、矛盾标识和资金时点。真实资金和风险来源仍待验证。 S295 保护和跟踪复核同一证据版本，按最早时限失效。资金缺口、成交冲突、失联和切换须先复核。真实并发、跨策略限制、止损和恢复仍待验。",
       "trace": {
         "sourceEvidence": [
           "D",
           "G"
         ],
-        "entry": "持仓简报 › 资金占用，收件箱 › 账户共享交易额度",
+        "entry": "持仓简报 › 资金占用 / 收件箱 › 整户保护、额度、暂停与恢复",
         "ui": [
           {
             "path": "apps/web/src/features/positions/StrategyAllocation.tsx",
@@ -9571,6 +9887,14 @@
           {
             "path": "apps/web/src/features/inbox/ExecutionProtection.tsx",
             "symbol": "ProtectionDetails"
+          },
+          {
+            "path": "apps/web/src/features/inbox/FundingReview.tsx",
+            "symbol": "FundingReview"
+          },
+          {
+            "path": "apps/web/src/features/inbox/FundingTracking.tsx",
+            "symbol": "FundingTracking"
           }
         ],
         "services": [
@@ -9585,6 +9909,10 @@
           {
             "path": "packages/application/src/execution-protection.ts",
             "symbol": "ExecutionProtectionService"
+          },
+          {
+            "path": "packages/application/src/execution-protection.ts",
+            "symbol": "protectionSelection"
           }
         ],
         "interfaces": [
@@ -9750,6 +10078,38 @@
           {
             "path": "packages/trading/test/allocation-funding.test.js",
             "test": "a newer cash or funds field cannot conceal a conflicting time, or conflicting working-order aliases"
+          },
+          {
+            "path": "apps/api/test/funding-tracking.test.js",
+            "test": "hitting a stop, an in-flight refresh or a new review invalidates the entire prior choice"
+          },
+          {
+            "path": "packages/trading/test/execution-linked-fills.test.js",
+            "test": "local exposure and tracked capital reject colliding client references even without the original broker id"
+          },
+          {
+            "path": "packages/trading/test/execution-linked-fills.test.js",
+            "test": "linked fills cross-check raw and normalized quantities and both execution id spellings"
+          },
+          {
+            "path": "packages/trading/test/execution-protection.test.js",
+            "test": "fresh protection evidence cannot carry an option into its expiration day"
+          },
+          {
+            "path": "packages/trading/test/execution-protection.test.js",
+            "test": "an option review proof expires at the UTC cutoff even when the account read remains current"
+          },
+          {
+            "path": "packages/trading/test/funding-tracking.test.js",
+            "test": "protection cannot recover a failed tracking read, a different gateway, a changed gate or a superseded offer"
+          },
+          {
+            "path": "packages/trading/test/funding-tracking.test.js",
+            "test": "an unavailable budget record blocks protected reuse but never prevents a separate pause"
+          },
+          {
+            "path": "packages/trading/test/wheel-order-resources.test.js",
+            "test": "a conflicting cancellation cannot remove collateral, including fractional stock observations"
           }
         ],
         "personalScope": "本人启用单一 USD 账户保护后，所有策略的确认与警告继续均核对同一资金、仓位、频率、快照峰值和回撤。保护不授予执行，不连续监盘。真实 IBKR PAPER 仍待联调。 S268 账户级保护与预算规则沿用独立白名单。已核对模拟身份，未通过外部并发、强制暂停及恢复验收。 S270 撤单请求失败不释放原订单的风险占用，状态不明需先只读对账。外部保护与并发仍待验。 S271 下单或警告结果不明时保留原单并阻止重复提交。待本人确认后的账户风险与资金核对。 S274 未激活不能释放原单占用或抹去部分成交。未核实终态前，同一账户同一合约须防止重复委托。真实风险与资金结果待验。 S275 同账户同合约未决原单保留数量及占用，列表暂空不会解除。待核实真实资金、并发和失联复原。"

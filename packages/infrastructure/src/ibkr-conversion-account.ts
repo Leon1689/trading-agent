@@ -1,3 +1,8 @@
+import {
+  hasTerminalQuantities,
+  orderAliasesDisagree,
+  mentionsOrder,
+} from '../../domain/src/order-observation.ts';
 import { requireConversion as check, currencyUnits } from '../../domain/src/paper-conversion.ts';
 import {
   FxAccountsSchema,
@@ -33,7 +38,13 @@ async function book(g: IbkrPaperTransport, id: string, signal?: AbortSignal): Pr
   const all = new Set<string>();
   for (const row of parsed.data.orders) {
     const ids = [row.account, row.acct, row.accountId].filter((x) => x !== undefined);
-    check(ids.length > 0 && ids.every((x) => x === id) && !all.has(row.orderId), 'CONVERSION_BOOK');
+    check(
+      !orderAliasesDisagree(row) &&
+        ids.length > 0 &&
+        ids.every((x) => x === id) &&
+        !all.has(row.orderId),
+      'CONVERSION_BOOK',
+    );
     all.add(row.orderId);
   }
   return parsed.data.orders;
@@ -70,8 +81,10 @@ export async function conversionAccount(
   );
   const orders = await book(g, id, signal);
   check(
-    orders.every((o) =>
-      ['Filled', 'Cancelled', 'Canceled', 'Rejected', 'Expired'].includes(o.status),
+    orders.every(
+      (o) =>
+        ['Filled', 'Cancelled', 'Canceled', 'Rejected', 'Expired'].includes(o.status) &&
+        hasTerminalQuantities(o),
     ),
     'CONVERSION_BUSY',
   );
@@ -107,9 +120,7 @@ export async function observeConversion(
   signal?: AbortSignal,
 ): Promise<ConversionObservation> {
   const rows = await book(g, i.accountId, signal);
-  const matches = rows.filter(
-    (r) => r.order_ref === clientOrderId || (orderId !== null && r.orderId === orderId),
-  );
+  const matches = rows.filter((r) => mentionsOrder(r, clientOrderId, orderId ?? undefined));
   const parsed = FxListedOrderSchema.safeParse(matches[0]);
   check(matches.length === 1 && parsed.success, 'CONVERSION_OBSERVATION');
   const row = parsed.data;

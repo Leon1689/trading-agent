@@ -19,6 +19,7 @@ before(async () => {
   ({ LanguageProvider } = await vite.ssrLoadModule('/src/shared/i18n.tsx'));
   components = {
     ...(await vite.ssrLoadModule('/src/features/chat/TaskWorkbench.tsx')),
+    ...(await vite.ssrLoadModule('/src/features/chat/StockSentence.tsx')),
     ...(await vite.ssrLoadModule('/src/features/chat/BacktestFields.tsx')),
     ...(await vite.ssrLoadModule('/src/features/chat/WheelScenarioFields.tsx')),
   };
@@ -171,4 +172,17 @@ test('task and series validation localizes typed errors with exact row, symbol a
   assert.match(render('en', ErrorNotice, { error: errors[1] }), /budget must be a finite number/);
   assert.match(render('en', ErrorNotice, { error: errors[4] }), /Dates for AAA/);
   assert.match(render('en', ErrorNotice, { error: errors[5] }), /Row 3/);
+});
+
+test('the optional stock sentence starts empty in all three languages without collecting account or submission fields', () => {
+  for (const [language, label, example] of [
+    ['zh', '填入表单并核对', '买入开仓 TEST 1 股'],
+    ['en', 'Fill and review', 'Buy to open 1 share of TEST'],
+    ['zh-TW', '填入表單並核對', '買入開倉 TEST 1 股'],
+  ]) {
+    const html = render(language, components.StockSentence, { accountId: 'DU1234', busy: false });
+    assert.ok(html.includes(label) && html.includes(example));
+    assert.match(html, /<textarea[^>]+><\/textarea>/);
+    assert.doesNotMatch(html, /DU1234|type="submit"|name="accountId"/);
+  }
 });

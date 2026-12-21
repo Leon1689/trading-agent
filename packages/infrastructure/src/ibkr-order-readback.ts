@@ -1,4 +1,10 @@
-import { quantityAliasesDisagree } from '../../domain/src/execution-linked-fills.ts';
+import {
+  orderAliasesDisagree,
+  canonicalOrderStatus,
+  decimalAliasesConflict,
+  orderIdentityChanged,
+  contracts,
+} from '../../domain/src/order-observation.ts';
 import { compareRecentFills, type FillCheck } from '../../domain/src/recent-fills.ts';
 import { verifiedDetail } from './ibkr-paper-detail.ts';
 import { createHash } from 'node:crypto';
@@ -13,8 +19,11 @@ import {
   PaperOrderSchema,
   PaperOrdersSchema,
   PaperSessionSchema,
+  paperObservationAliases,
 } from '../../contracts/src/ibkr-paper.ts';
-import { LookupStatusSchema } from '../../contracts/src/orders.ts';
+import { parseWireJson } from '../../contracts/src/wire-json.ts';
+import { sourceTime } from '../../domain/src/value-account.ts';
+import { LookupStatusSchema, OrderReceiptSchema } from '../../contracts/src/orders.ts';
 import {
   orderReceiptQuantities,
   preservesObservedFill,
@@ -25,11 +34,12 @@ const localSchema = z.strictObject({
   fields: PaperOrderSchema,
   client: ClientOrderIdSchema,
   broker: PaperOrderIdSchema.pipe(z.string().regex(/^[1-9]\d{0,29}$/)),
-  filled: z.union([z.string(), z.number().finite()]).nullable(),
-  remaining: z.union([z.string(), z.number().finite()]).nullable(),
-  priorStatus: LookupStatusSchema.nullable(),
-  priorOrder: PaperOrderIdSchema.nullable(),
-  snapshot: z.union([z.literal(0), z.literal(1)]).nullable(),
+  budgetSubmittedAt: z.iso.datetime().nullable(),
+  receiptKind: z.enum(['null', 'object']).nullable(),
+  receipt: OrderReceiptSchema.extend({
+    status: LookupStatusSchema.nullable(),
+    orderId: PaperOrderIdSchema.nullable(),
+  }),
 });
 type Original = z.infer<typeof localSchema>;
 type Reader = Pick<ReadOnlyTransport, 'get'>;
@@ -61,6 +71,17 @@ function privateFile(path: string): void {
   )
     fail('PRIVATE_HISTORY');
 }
+// SQLite json_extract turns booleans into 0/1. Project only the order evidence,
+// preserving the original JSON types and excluding notes, approvals and warnings.
+const receiptColumns = [
+  ...Object.keys(paperObservationAliases),
+  'snapshot',
+  'account',
+  'conid',
+  'side',
+]
+  .map((key) => "'" + key + "', body -> '$.receipt." + key + "'")
+  .join(',');
 function original(root: string, id: string): Original {
   const base = join(realpathSync(root), '.trading-agent-ibkr-paper');
   const dir = join(base, createHash('sha256').update(id).digest('hex'));
@@ -84,25 +105,32 @@ function original(root: string, id: string): Original {
   try {
     const rows = db
       .prepare(
-        "SELECT json_extract(body,'$.fields') AS fields, json_extract(body,'$.clientOrderId') AS client, json_extract(body,'$.brokerOrderId') AS broker, json_extract(body,'$.receipt.filledQuantity') AS filled, json_extract(body,'$.receipt.remainingQuantity') AS remaining, json_extract(body,'$.receipt.status') AS priorStatus, json_extract(body,'$.receipt.orderId') AS priorOrder, json_extract(body,'$.receipt.snapshot') AS snapshot FROM records WHERE kind='tradeIntent' AND json_extract(body,'$.brokerOrderId') IS NOT NULL LIMIT 2",
+        `SELECT json_extract(body,'$.fields') AS fields, json_extract(body,'$.clientOrderId') AS client,
+          body -> '$.brokerOrderId' AS broker, json_extract(body,'$.budgetSubmittedAt') AS budgetSubmittedAt,
+          json_type(body,'$.receipt') AS receiptKind, json_object(${receiptColumns}) AS receipt
+          FROM records WHERE kind='tradeIntent' AND json_extract(body,'$.brokerOrderId') IS NOT NULL LIMIT 2`,
       )
       .all();
     if (rows.length !== 1 || !rows[0] || typeof rows[0].fields !== 'string')
       fail('SINGLE_ORIGINAL_REQUIRED');
-    const { fields, ...symbols } = rows[0];
-    const parsed = localSchema.safeParse({ ...symbols, fields: JSON.parse(fields) });
+    const { fields, broker, receipt, ...symbols } = rows[0];
+    if (typeof broker !== 'string' || typeof receipt !== 'string') fail('PRIVATE_HISTORY');
+    const parsed = localSchema.safeParse({
+      ...symbols,
+      fields: parseWireJson(fields),
+      broker: parseWireJson(broker),
+      receipt: parseWireJson(receipt, (_key, value, context) =>
+        typeof value === 'number' ? (context?.source ?? value) : value,
+      ),
+    });
     if (!parsed.success || parsed.data.fields.accountId !== id) fail('PRIVATE_HISTORY');
     const row = parsed.data;
     if (
-      (row.priorOrder !== null && row.priorOrder !== row.broker) ||
       !orderReceiptQuantities({
         fields: row.fields,
-        receipt: {
-          status: row.priorStatus,
-          filledQuantity: row.filled,
-          remainingQuantity: row.remaining,
-          snapshot: row.snapshot === 1,
-        },
+        brokerOrderId: row.broker,
+        clientOrderId: row.client,
+        receipt: row.receipt,
       }).consistent
     )
       fail('PRIVATE_HISTORY');
@@ -119,11 +147,14 @@ const keyed = z.object({
   account_id: z.string().nullish(),
   acctcode: z.string().nullish(),
   accountCode: z.string().nullish(),
+  order_clearing_account: z.string().nullish(),
   orderId: PaperOrderIdSchema.optional(),
   order_id: PaperOrderIdSchema.optional(),
   order_ref: z.string().nullish(),
   orderRef: z.string().nullish(),
   clientOrderId: z.string().nullish(),
+  cOID: z.string().nullish(),
+  local_order_id: z.string().nullish(),
   quantity: z.unknown().optional(),
   totalSize: z.unknown().optional(),
   filled: z.unknown().optional(),
@@ -142,11 +173,49 @@ const keyed = z.object({
   sec_type: z.string().nullish(),
   currency: z.string().nullish(),
   conidEx: z.string().nullish(),
+  conidex: z.union([z.string(), z.number().int().positive().safe()]).nullish(),
+  instrumentId: z.union([z.string(), z.number().int().positive().safe()]).nullish(),
   execution_id: z.unknown().optional(),
   size: z.unknown().optional(),
+  trade_time: z.unknown().optional(),
+  trade_time_r: z.unknown().optional(),
 });
 type Row = z.infer<typeof keyed>;
-function identity(x: Row, order: Original): 'OTHER' | 'LINKED' | 'CONFLICT' {
+// trade_time is UTC to the second. trade_time_r may include milliseconds.
+// A later cancellation can replace submissionStartedAt. Only the original
+// budgetSubmittedAt is a stable lower bound when the record provides one.
+function conflictingTradeTime(row: Row, order: Original): boolean {
+  const { trade_time: utc, trade_time_r: epoch } = row;
+  if (utc == null && epoch == null) return false;
+  let millis: number | null = null;
+  if (epoch != null) {
+    if (
+      (typeof epoch !== 'number' && typeof epoch !== 'string') ||
+      !/^[1-9]\d{9}(?:\d{3})?$/.test(String(epoch))
+    )
+      return true;
+    millis = Number(epoch) * (String(epoch).length === 10 ? 1000 : 1);
+  }
+  if (utc != null) {
+    if (typeof utc !== 'string' || !/^\d{8}-\d{2}:\d{2}:\d{2}$/.test(utc)) return true;
+    const parsed = sourceTime(
+      utc.slice(0, 4) + '-' + utc.slice(4, 6) + '-' + utc.slice(6, 8) + 'T' + utc.slice(9) + 'Z',
+    );
+    if (parsed === null || (millis !== null && Math.floor(millis / 1000) * 1000 !== parsed))
+      return true;
+    millis ??= parsed;
+  }
+  const lower = sourceTime(order.budgetSubmittedAt);
+  const from =
+    lower === null ? null : String(epoch).length === 13 ? lower : Math.floor(lower / 1000) * 1000;
+  // The gateway covers today and the preceding six days. Allow for the
+  // account's calendar crossing midnight on a different date from UTC.
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const earliest = (Math.floor(now / day) - 7) * day;
+  return millis === null || millis < earliest || millis > now || (from !== null && millis < from);
+}
+function identity(x: Row, order: Original, execution = false): 'OTHER' | 'LINKED' | 'CONFLICT' {
   const accounts = [
     x.account,
     x.accountId,
@@ -155,29 +224,35 @@ function identity(x: Row, order: Original): 'OTHER' | 'LINKED' | 'CONFLICT' {
     x.account_id,
     x.acctcode,
     x.accountCode,
+    x.order_clearing_account,
   ].filter((v) => v != null);
   const ids = [x.orderId, x.order_id].filter((v) => v != null);
-  const refs = [x.order_ref, x.orderRef, x.clientOrderId].filter((x) => x != null);
+  const refs = [x.order_ref, x.orderRef, x.clientOrderId, x.cOID, x.local_order_id].filter(
+    (x) => x != null,
+  );
   const same = ids.includes(order.broker) || refs.includes(order.client);
   const f = order.fields;
   if (!accounts.length || accounts.some((a) => a !== f.accountId)) return 'CONFLICT';
-  if (!same)
-    return Number(x.conid) === f.conid && !ids.length && !refs.length ? 'CONFLICT' : 'OTHER';
+  if (!same) {
+    const instruments = contracts(x).filter((c) => c != null);
+    const possible = !instruments.length || instruments.some((c) => String(c) === String(f.conid));
+    return possible && !ids.length && !x.order_ref?.trim() ? 'CONFLICT' : 'OTHER';
+  }
   if (
     ids.some((v) => v !== order.broker) ||
     refs.some((v) => v !== order.client) ||
-    quantityAliasesDisagree(x) ||
+    (execution && !ids.length && x.order_ref !== order.client) ||
     (x.executionId != null && x.executionId !== x.execution_id) ||
-    (x.size != null &&
-      x.quantity != null &&
-      quantityAliasesDisagree({ totalSize: x.size, quantity: x.quantity })) ||
+    (execution && (decimalAliasesConflict(x.size, x.quantity) || conflictingTradeTime(x, order))) ||
     Number(x.conid) !== f.conid ||
     [x.ticker, x.symbol].some((v) => v != null && v !== f.symbol) ||
     [x.cashCcy, x.currency].some((v) => v != null && v !== f.currency) ||
     [x.secType, x.sec_type].some(
       (v) => v != null && v !== (f.assetClass === 'STOCK' ? 'STK' : 'OPT'),
     ) ||
-    (x.conidEx != null && x.conidEx !== String(f.conid)) ||
+    [x.conidEx, x.conidex, x.instrumentId].some(
+      (id) => id != null && String(id) !== String(f.conid),
+    ) ||
     !(f.side === 'BUY' ? ['BUY', 'B', 'BOT'] : ['SELL', 'S', 'SLD']).includes(x.side ?? '')
   )
     return 'CONFLICT';
@@ -202,13 +277,21 @@ function listing(
   const normalize = (v: string | null | undefined): string | null | undefined =>
     v === 'Canceled' ? 'Cancelled' : v;
   if (
-    order.snapshot === 1 &&
-    ['Filled', 'Cancelled', 'Canceled', 'Rejected', 'Expired'].includes(order.priorStatus ?? '') &&
-    normalize(order.priorStatus) !== normalize(row.status)
+    order.receipt.snapshot === true &&
+    ['Filled', 'Cancelled', 'Canceled', 'Rejected', 'Expired'].includes(
+      order.receipt.status ?? '',
+    ) &&
+    normalize(order.receipt.status) !== normalize(row.status)
   )
     return uncertain;
   if (
     !status.success ||
+    orderAliasesDisagree(row) ||
+    orderIdentityChanged(row, {
+      fields: f,
+      brokerOrderId: order.broker,
+      clientOrderId: order.client,
+    }) ||
     String(row.orderId) !== order.broker ||
     row.side !== f.side ||
     !/^[1-9]\d*(?:\.0+)?$/.test(String(row.totalSize)) ||
@@ -216,16 +299,22 @@ function listing(
     row.filledQuantity == null ||
     row.remainingQuantity == null ||
     !orderReceiptQuantities({ fields: f, receipt }).consistent ||
-    !preservesObservedFill({ fields: f, receipt: { filledQuantity: order.filled } }, receipt)
+    (canonicalOrderStatus(row.status) === 'PartiallyFilled' &&
+      (Number(row.filledQuantity) === 0 || Number(row.remainingQuantity) === 0)) ||
+    !preservesObservedFill(
+      { fields: f, receipt: { filledQuantity: order.receipt.filledQuantity } },
+      receipt,
+    )
   )
     return uncertain;
+  const hasValidity = !!row.timeInForce?.trim();
   return {
     order: 'MATCHED',
     status: status.data,
     filled: String(row.filledQuantity),
     remaining: String(row.remainingQuantity),
-    ...(row.timeInForce == null ? { validityUnknown: true as const } : {}),
-    validityDiffers: row.timeInForce != null && row.timeInForce !== f.timeInForce,
+    ...(!hasValidity ? { validityUnknown: true as const } : {}),
+    validityDiffers: hasValidity && row.timeInForce !== f.timeInForce,
   };
 }
 type Fills = Pick<PaperReadback, 'executions' | 'quantityCheck'>;
@@ -233,7 +322,7 @@ const unverifiedFills: Fills = { executions: 'UNVERIFIED', quantityCheck: { stat
 function executions(raw: unknown, order: Original, filled?: string): Fills {
   const parsed = z.array(keyed).max(10000).safeParse(raw);
   if (!parsed.success) return unverifiedFills;
-  const marks = parsed.data.map((r) => identity(r, order));
+  const marks = parsed.data.map((r) => identity(r, order, true));
   if (marks.includes('CONFLICT')) return unverifiedFills;
   const quantityCheck = compareRecentFills(
     parsed.data,
@@ -262,12 +351,12 @@ async function verify(reader: Reader, id: string): Promise<void> {
 async function observeDetail(
   reader: Reader,
   order: Original,
-): Promise<NonNullable<PaperReadback['detail']>> {
+): Promise<Pick<PaperReadback, 'detail' | 'validityUnknown'>> {
   let raw: unknown;
   try {
     raw = await reader.get('ibkr', '/iserver/account/order/status/' + order.broker);
   } catch {
-    return { kind: 'UNAVAILABLE' };
+    return { detail: { kind: 'UNAVAILABLE' } };
   }
   const d = verifiedDetail(raw, order.fields, order.client, order.broker);
   const known = keyed.safeParse(raw).data;
@@ -276,21 +365,24 @@ async function observeDetail(
     !d ||
     !known ||
     identity(known, order) !== 'LINKED' ||
-    (order.snapshot === 1 &&
-      terminal.includes(order.priorStatus ?? '') &&
-      order.priorStatus?.replace('Canceled', 'Cancelled') !==
+    (order.receipt.snapshot === true &&
+      terminal.includes(order.receipt.status ?? '') &&
+      order.receipt.status?.replace('Canceled', 'Cancelled') !==
         d.order_status.replace('Canceled', 'Cancelled')) ||
     !preservesObservedFill(
-      { fields: order.fields, receipt: { filledQuantity: order.filled } },
+      { fields: order.fields, receipt: { filledQuantity: order.receipt.filledQuantity } },
       { filledQuantity: d.cum_fill },
     )
   ) {
-    return { kind: 'UNVERIFIED' };
+    return { detail: { kind: 'UNVERIFIED' } };
   }
   return {
-    kind: 'DETAIL_ONLY',
-    status: d.order_status,
-    validityDiffers: d.tif != null && d.tif !== order.fields.timeInForce,
+    ...(d.tif == null ? { validityUnknown: true as const } : {}),
+    detail: {
+      kind: 'DETAIL_ONLY',
+      status: d.order_status,
+      validityDiffers: d.tif != null && d.tif !== order.fields.timeInForce,
+    },
   };
 }
 /** Read-only companion. No portfolio ledger writes, order submission, or private URL output. */
@@ -316,7 +408,7 @@ export async function recheckPaperOrder(
   // A missing list entry is not evidence of a fill or cancellation. Keep the
   // separate, potentially cached response out of order status and quantity fields.
   if (found.order === 'MISSING') {
-    found.detail = await observeDetail(reader, order);
+    found = { ...found, ...(await observeDetail(reader, order)) };
     await verify(reader, id);
   }
   let trades = unverifiedFills;

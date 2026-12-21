@@ -10,11 +10,15 @@ import type { MessageKey } from '../../shared/messages.ts';
 import { LocalOrderResources } from './LocalOrderResources.tsx';
 import { WheelEvidenceTimingFields } from '../../shared/WheelEvidenceTimingFields.tsx';
 import { ExecutionBudgetSummary } from './ExecutionBudgets.tsx';
-import { orderPresentation } from './order-presentation.ts';
+import { orderPresentation, quoteUpdateTime } from './order-presentation.ts';
+import { ibkrFeed } from '../../../../../packages/contracts/src/ibkr-option-research.ts';
+import { ibkrFeedLabels } from '../../shared/ibkr-feed-labels.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import {
   HumanChallengeSchema,
+  matchesReviewedOrder,
+  reviewDeadline,
   JsonObjectSchema,
 } from '../../../../../packages/contracts/src/api.ts';
 import type { HumanChallenge } from '../../../../../packages/contracts/src/api.ts';
@@ -80,6 +84,42 @@ const actions = {
   CANCEL: '请求撤单',
 } as const satisfies Readonly<Record<string, MessageKey>>;
 type Action = keyof typeof actions;
+
+export function ApprovalScope({ challenge }: { challenge: HumanChallenge }): ReactNode {
+  const t = useI18n();
+  const { action, order, triggerScope } = challenge;
+  const { fields } = order;
+  const buy = fields.side === 'BUY';
+  return (
+    <div className="trigger-scope">
+      <strong>{t('本次授权范围')} · IBKR PAPER</strong>
+      <p>
+        {fields.accountId} · {fields.symbol ?? t('未知')} · {fields.conid ?? t('未知')}
+        {action === 'CANCEL' && (
+          <>
+            {' '}
+            · {t('券商订单编号')} {order.brokerOrderId}
+          </>
+        )}
+      </p>
+      {(action === 'REPLY' || action === 'DECLINE') && <p>{t('仅答复当前这条券商警告。')}</p>}
+      {triggerScope.canRestUntilExpiry ? (
+        <>
+          <p>
+            {t(buy ? '买入' : '卖出')} {fields.quantity} · {fields.positionEffect} · {t('限价单')}{' '}
+            {buy ? '≤' : '≥'} {fields.limitPrice} USD · {fields.timeInForce} · {fields.session}
+          </p>
+          <p>{t('仅限当前单腿限价单和本次操作。未授权后续条件触发、OCO、多腿或自动追加订单。')}</p>
+          <p>{t('券商接受后，本单在有效期内可能继续挂单、部分或全部成交，无需再次确认。')}</p>
+          <p>{t('倒计时仅限本次确认。每条新警告都要另行核对。')}</p>
+        </>
+      ) : (
+        <p>{t('本次操作不新增订单。已有订单在券商确认终止前仍可能成交。')}</p>
+      )}
+    </div>
+  );
+}
+
 function WheelReviewFields({ order, client }: { order: Order; client: ApiClient }): ReactNode {
   const t = useI18n();
   const cc = order.fields.right === 'CALL';
@@ -210,7 +250,12 @@ export function OrderCard({
       currentBinding.current = null;
     };
   }, [binding]);
-  const [challenge, setChallenge] = useState<HumanChallenge | null>(null);
+  const [reviewCard, setChallenge] = useState<{
+    card: HumanChallenge;
+    order: Order;
+    binding: string;
+  } | null>(null);
+  const challenge = reviewCard?.binding === binding ? reviewCard.card : null;
   useEffect(
     () => () => {
       if (challenge) void session.release(challenge).catch(() => {});
@@ -229,25 +274,41 @@ export function OrderCard({
     setBusy(false);
     setError(null);
     setEditingDirty(false);
-  }, [order.id, order.revision]);
-  useEffect(() => {
-    if (!challenge) return;
-    const timer = window.setInterval(() => setClock(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [challenge]);
-  const viewed = challenge ? OrderSchema.parse(challenge.order) : order;
+    setClock(Date.now());
+  }, [binding]);
+  const viewed = reviewCard?.binding === binding ? reviewCard.order : order;
   const fields = viewed.fields;
   const presentation = orderPresentation(viewed);
   const detail = order.lookupGap?.detail;
   const observedAt = viewed.receipt?.observedAt;
   const actionsAvailable = orderPresentation(order);
+  const deadline =
+    order.expiresAt && (actionsAvailable.canReviewSubmit || actionsAvailable.canReviewReply)
+      ? reviewDeadline(order.expiresAt, order.fields)
+      : Infinity;
+  const previewExpired = deadline <= clock;
+  useEffect(() => {
+    const target = challenge ? Date.parse(challenge.expiresAt) : deadline;
+    if (!Number.isFinite(target) || target <= clock) return;
+    const timer = window.setTimeout(
+      () => setClock(Date.now()),
+      Math.min(Math.max(0, target - Date.now()), challenge ? 1000 : 2_147_483_647),
+    );
+    return () => window.clearTimeout(timer);
+  }, [challenge, deadline, clock]);
   const whatIf = document(document(viewed.preview).whatIf);
   const amount = document(whatIf.amount);
   const quote = documents(document(viewed.preview).quote)[0];
   const notice = typeof whatIf.warn === 'string' ? whatIf.warn.trim() : '';
-  const quoteIncomplete = [quote?.last, quote?.bid, quote?.ask, quote?.updated].some(
-    (v) => v == null || (typeof v === 'string' && !v.trim()),
-  );
+  const quoteTime = quoteUpdateTime(quote?.updated, document(viewed.preview).receivedAt);
+  const label =
+    typeof quote?.marketDataAvailability === 'string' ? quote.marketDataAvailability : null;
+  const feed = ibkrFeed(label && /^[RDZYNi][Pp]?B?$/.test(label) ? label : null);
+  const quoteIncomplete =
+    feed === 'UNKNOWN' ||
+    [quote?.last, quote?.bid, quote?.ask, quoteTime].some(
+      (v) => v == null || (typeof v === 'string' && !v.trim()),
+    );
   const expired = !!challenge && Date.parse(challenge.expiresAt) <= clock;
   async function perform(work: () => Promise<unknown>, reload = true): Promise<void> {
     const startedFor = currentBinding.current;
@@ -284,13 +345,12 @@ export function OrderCard({
           HumanChallengeSchema,
         );
         session.hold(next);
+        const frozen = OrderSchema.safeParse(next.order);
         if (
           currentBinding.current !== startedFor ||
-          next.id !== order.id ||
           next.action !== action ||
-          next.revision !== order.revision + 1 ||
-          next.order.id !== next.id ||
-          next.order.revision !== next.revision
+          !frozen.success ||
+          !matchesReviewedOrder(order, frozen.data)
         ) {
           await session.release(next);
           if (currentBinding.current === startedFor)
@@ -298,12 +358,18 @@ export function OrderCard({
           return;
         }
         setClock(Date.now());
-        setChallenge(next);
+        setChallenge({ card: next, order: frozen.data, binding });
       }, false),
     );
   }
   async function confirm(): Promise<void> {
-    if (!challenge || !accepted || expired || busy || !session.take(challenge)) return;
+    if (!challenge || !accepted || expired || busy) return;
+    const now = Date.now();
+    if (now >= Date.parse(challenge.expiresAt)) {
+      setClock(now);
+      return;
+    }
+    if (!session.take(challenge)) return;
     const current = challenge;
     setChallenge(null);
     setAccepted(false);
@@ -397,7 +463,7 @@ export function OrderCard({
         })}
         <br />
         {t('报价时点 {at} · 买价 {bid} / 卖价 {ask}', {
-          at: localizedDisplay(quote?.updated, t),
+          at: localizedDisplay(quoteTime, t),
           bid: localizedDisplay(quote?.bid, t),
           ask: localizedDisplay(quote?.ask, t),
         })}
@@ -406,7 +472,10 @@ export function OrderCard({
             <br />
             {t('最新成交价 {last} · 行情标识 {flag}', {
               last: localizedDisplay(quote?.last, t),
-              flag: localizedDisplay(quote?.marketDataAvailability, t),
+              flag: [
+                localizedDisplay(quote?.marketDataAvailability, t),
+                t(ibkrFeedLabels[feed]),
+              ].join(' · '),
             })}
             <br />
             {t('预览接收时间 {time}', {
@@ -634,16 +703,22 @@ export function OrderCard({
               }}
             >
               {needsWheelEvidence(order) && <WheelReviewFields order={order} client={client} />}
-              <button type="submit" disabled={busy}>
+              {previewExpired && <p className="notice">{t('已过期，请重新预览')}</p>}
+              <button type="submit" disabled={busy || previewExpired}>
                 {t('核对并生成冻结确认卡')}
               </button>
             </form>
           )}
           {actionsAvailable.canReviewReply && (
             <div className="actions">
+              {previewExpired && (
+                <p className="notice">
+                  {t('预览已过期，不能接受警告。你仍可单独核对并拒绝这条警告。')}
+                </p>
+              )}
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || previewExpired}
                 onClick={() => {
                   void review('REPLY');
                 }}
@@ -734,17 +809,7 @@ export function OrderCard({
       {challenge && (
         <section className="human-review" aria-label={t('人工确认')}>
           <h4>Human in the loop · {t(actions[challenge.action])}</h4>
-          <div className="trigger-scope">
-            <strong>{t('本次授权范围')}</strong>
-            <p>
-              {t('仅限当前单腿限价单和本次操作。未授权后续条件触发、OCO、多腿或自动追加订单。')}
-            </p>
-            <p>
-              {challenge.triggerScope.canRestUntilExpiry
-                ? t('券商接受后，本单在有效期内可能继续挂单、部分或全部成交，无需再次确认。')
-                : t('本次操作不新增订单。已有订单在券商确认终止前仍可能成交。')}
-            </p>
-          </div>
+          <ApprovalScope challenge={challenge} />
           <p>
             {t(
               '以上是服务器冻结的版本 {revision}。账户、数量、价格、费用、时段和风险均需你本人核对。',
@@ -753,7 +818,11 @@ export function OrderCard({
           </p>
           <p>
             {expired
-              ? t('确认已过期，请刷新预览后重新核对。')
+              ? t(
+                  challenge.action === 'SUBMIT'
+                    ? '确认已过期，请刷新预览后重新核对。'
+                    : '核对已过期，请关闭后重新核对。',
+                )
               : t('本次确认剩余 {seconds} 秒', {
                   seconds: Math.max(0, Math.ceil((Date.parse(challenge.expiresAt) - clock) / 1000)),
                 })}

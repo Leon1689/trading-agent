@@ -1,4 +1,4 @@
-import type { ExecutionProtectionService } from './execution-protection.ts';
+import type { ExecutionProtectionService, ReviewedProtection } from './execution-protection.ts';
 import type { ProtectionReport } from '../../contracts/src/execution-protection.ts';
 import { ProtectionRequestSchema } from '../../contracts/src/execution-protection.ts';
 import { ExecutionBudgetSaveSchema } from '../../contracts/src/execution-budget.ts';
@@ -76,12 +76,29 @@ export class ExecutionBudgetService {
       return saved;
     });
   }
-  reviewProtection(input: unknown, actor: string, signal: AbortSignal): Promise<ProtectionReport> {
+  reviewedProtection(
+    accountId: string,
+    selectionKey: string,
+    candidateId?: string,
+  ): ReviewedProtection | null {
+    this.allowed(accountId);
+    return this.ports.protection.reviewed(accountId, selectionKey, candidateId);
+  }
+  reviewProtection(
+    input: unknown,
+    actor: string,
+    signal: AbortSignal,
+    humanSessionId?: string,
+  ): Promise<ProtectionReport> {
     const parsed = ProtectionRequestSchema.safeParse(input);
     if (actor !== 'HUMAN_UI' || !parsed.success)
       throw new ExecutionBudgetError('BUDGET_PROTECTION_SCOPE', '仅由本人复核当前账户。');
     this.allowed(parsed.data.accountId);
-    return this.ports.protection.review(parsed.data, { actor, signal });
+    return this.ports.protection.review(parsed.data, {
+      actor,
+      signal,
+      ...(humanSessionId ? { humanSessionId } : {}),
+    });
   }
   assess(order: BudgetOrder): BudgetAssessment | null {
     const accountId = order.fields.accountId;

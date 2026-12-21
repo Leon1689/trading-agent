@@ -115,6 +115,7 @@ export function snapshotDetailsMatch(accountId: string, payload: Record<string, 
     value && typeof value === 'object' && !Array.isArray(value)
       ? Object.fromEntries(Object.entries(value))
       : {};
+  const ibkr = fields(payload.brokerSession).source === 'IBKR_ISERVER_ACCOUNTS';
   const details = fields(daily);
   const extra = fields(details.dailyDetails);
   const summary = fields(payload.summary);
@@ -138,6 +139,14 @@ export function snapshotDetailsMatch(accountId: string, payload: Record<string, 
     if (!Array.isArray(section)) continue;
     for (const row of section) {
       if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+      const original = ibkr ? fields(row.raw) : {};
+      if (
+        ibkr &&
+        [row.order_clearing_account, original.order_clearing_account].some(
+          (value) => value != null && value !== accountId,
+        )
+      )
+        return false;
       for (const key of [
         'accountId',
         'account',
@@ -148,7 +157,8 @@ export function snapshotDetailsMatch(accountId: string, payload: Record<string, 
         'account_id',
       ]) {
         const supplied = row[key];
-        if (supplied !== undefined && supplied !== null && supplied !== accountId) return false;
+        if (supplied != null && supplied !== accountId) return false;
+        if (original[key] != null && original[key] !== accountId) return false;
       }
     }
   }

@@ -1,5 +1,27 @@
 # 策略仿真与实际记录
 
+## 同一策略版本的独立核对（v246）
+
+[电脑端入口](validation/ibkr-desktop.md)沿用下文 v235 的账户、权限及美元仿真记录要求。先核实本人选定的固定版本、区间、账户和收盘时点。下列两项核对相互独立，核对结果不会改写记录、账本、订单或榜单。
+
+1. **成交**。点击「核对已保存的 IBKR PAPER 成交」先查最新快照。再点「对照本机历史快照」，按该最新快照的编号与版本核对前 200 份可见快照内的同账户资料，累计最多 100,000 条成交观察。历史部分只在本人请求后读取。相同成交不累计多次，单列仅在较早快照匹配的笔数。其他可见策略版本认领同一执行编号、券商委托编号矛盾、客户端引用冲突或疑似更正时，列为待核。隐藏材料、期限之外和已被截断的历史不能用于证明完整归属。
+2. **收盘**。展开「对照 IBKR 模拟账户日结单」，选择单日英文 Activity Statement 的 CSV。每个估值日一份。本人确认这个模拟账户在相应期间仅用于本策略版本且收盘口径一致后，再点击「核对日结单」。多策略混用的账户不能拿整户净值直接代替一项策略。关闭或清除本次核对即可移除临时结果。账户、版本、期间和权限变化需重新核对。
+
+### 可读报表范围与精度
+
+只处理 UTF-8 逗号分隔格式，单份上限 2 MiB，总量 32 MiB、366 天、5,000 行持仓，每天最多 2,000 行。字段以 [IBKR 净值](https://www.ibkrguides.com/reportingreference/reportguide/netassetvalue_default.htm)和[未平仓头寸](https://www.ibkrguides.com/reportingreference/reportguide/openpositions_default.htm)说明的含义为依据。以下表头是当前解析器接受的子集，使用[合成样例](../apps/web/test/ibkr-statement-fixture.js)验证，尚未核实个人实际导出版本。
+
+| 区段 | 读取与核对 |
+| --- | --- |
+| Statement | Title 为 Activity Statement。Period 为单一日期，如 `November 2, 2026` 或 `2026-11-02`。 |
+| Account Information | Account 必须与所选 IBKR 模拟账户完全相同。Base Currency 为 USD。 |
+| Net Asset Value | 按 Asset Class 比较 Current Long、Current Short、Current Total。只支持现金、股票、标准期权和总计。附属的 Time Weighted Rate of Return 不参与重算。 |
+| Open Positions | DataDiscriminator 为 Summary。读取 Asset Category、Currency、Symbol、Quantity、Mult、Close Price、Value。股票乘数 1，标准期权 100。期权可识别紧凑或填充的 OCC 格式及 `TEST 18DEC26 60 C`。 |
+
+数量最多八位小数，期权必须整张。市值等于有符号数量 × 乘数 × 收盘价，要求精确到美分。不同币种、非标准交割、合计矛盾、日期重复、汇总期间、超精度及不支持的非零资产须人工核对。没有持仓明细时仍可核对现金和净值，但不会据此判定空仓。
+
+仅当请求涵盖区间内全部记录估值日、首尾可用且原现金流声明支持时，才用报表净值重算。无外部出入金时，收益为末日净值除以首日净值减一。最大回撤为各日相对截至当日最高净值的最大跌幅。有明确调整依据时沿用原记录的现金流调整方法。缺一天不补点，报表内的整户收益率不会被复制到策略。差异日、缺报表日和重算结果单独显示。结果不能核实报表真伪、原现金流、策略独占归属或盘中路径。
+
 ## 核对已保存的 IBKR PAPER 成交（v235）
 
 1. 在持仓简报选中模拟账户。需要先有该账户已保存的券商快照。允许私人研究、确定性计算和券商只读。

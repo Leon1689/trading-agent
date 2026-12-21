@@ -1,4 +1,5 @@
 import {
+  matchesProtectionOffer,
   TrackingStatusRequestSchema,
   TrackingStatusSchema,
   TrackingReviewRequestSchema,
@@ -20,6 +21,8 @@ import {
   requireTracking,
   trackingConfig,
 } from './funding-decision.ts';
+import { ExecutionBudgetError } from '../../domain/src/execution-budget.ts';
+import { protectionSelection } from './execution-protection.ts';
 import type { DecisionBasis, TrackingPorts, TrackingSummary } from './funding-decision.ts';
 
 interface Actor {
@@ -83,7 +86,65 @@ export class FundingTrackingService {
     );
     return { plan, history };
   }
-  private present(input: Bound, state: TrackingSummary): TrackingStatus {
+  private selection(input: Bound, ctx: Actor): string {
+    return protectionSelection(
+      this.ports.hash,
+      ctx.humanSessionId,
+      input.accountId,
+      input.selectionRevision,
+    );
+  }
+  private offer(
+    input: Bound,
+    state: TrackingSummary,
+    selectionKey: string,
+  ): TrackingStatus['protectionOffer'] {
+    const { plan, history } = state;
+    if (!plan?.snapshot || plan.state !== 'ACTIVE') return;
+    const p = this.ports;
+    try {
+      const next = p.offer(input.accountId, selectionKey);
+      if (!next?.protection) return;
+      const read = readTracking({ ...p, latest: () => next }, input.accountId, plan);
+      const previous = history.find((row) => row.decision.observation);
+      const o = read.observation;
+      if (
+        !o ||
+        (previous?.decision.observation &&
+          previous.sourceKey === next.sourceKey &&
+          Date.parse(o.receivedAt) < Date.parse(previous.decision.observation.receivedAt))
+      )
+        return;
+      checkCurrentTracking(plan, read, p.now());
+      if (Date.parse(o.expiresAt) <= p.now()) return;
+      return {
+        snapshotId: o.snapshotId,
+        source: o.source,
+        receivedAt: o.receivedAt,
+        expiresAt: o.expiresAt,
+        fingerprint: p.hash([
+          selectionKey,
+          [...input.allowedScopes].sort(),
+          plan,
+          history[0]?.hash ?? null,
+          read.ordersKey,
+          next.protection,
+          o,
+        ]),
+      };
+    } catch (error) {
+      // Never prevent pausing tracking when a prospective replacement is unusable.
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        typeof error.code === 'string' &&
+        /^(?:BUDGET_|ALLOCATION_|TRACKING_)/.test(error.code)
+      )
+        return;
+      throw error;
+    }
+  }
+  private present(input: Bound, state: TrackingSummary, selectionKey: string): TrackingStatus {
     const p = this.ports;
     const { plan, history } = state;
     const active = history[0];
@@ -94,7 +155,7 @@ export class FundingTrackingService {
       if (!p.allowed(accountId) || !p.ready(plan)) issues.push('ACCESS');
       else {
         try {
-          observed = readTracking(p, accountId, plan);
+          observed = readTracking(p, accountId, plan, undefined, selectionKey);
           issues.push(...observed.issues);
           const last = history.find((record) => record.decision.observation);
           if (
@@ -114,6 +175,7 @@ export class FundingTrackingService {
             error.code === 'BUDGET_PROTECTION_RECORD'
           )
             issues.push('SOURCE');
+          else if (error instanceof ExecutionBudgetError) issues.push('TRACKING_RECORD');
           else if (error.code.startsWith('TRACKING_') || error.code.startsWith('ALLOCATION_'))
             issues.push(error.code);
           else throw error;
@@ -143,7 +205,12 @@ export class FundingTrackingService {
           : match && issues.length === 0
             ? 'ACTIVE'
             : 'REVIEW_REQUIRED';
+    const protectionOffer =
+      !observed && issues.length === 1 && issues[0] === 'TRACKING_READ_CHANGED'
+        ? this.offer(input, state, selectionKey)
+        : undefined;
     return TrackingStatusSchema.parse({
+      ...(protectionOffer ? { protectionOffer } : {}),
       accountId,
       selectionRevision,
       phase,
@@ -177,6 +244,7 @@ export class FundingTrackingService {
   async status(raw: unknown, ctx: Actor): Promise<TrackingStatus> {
     const input = TrackingStatusRequestSchema.parse(raw);
     const p = this.ports;
+    const selectionKey = this.selection(input, ctx);
     let expected: string | undefined;
     if (input.refresh) {
       const start = p.transaction(() => this.state(input, ctx));
@@ -187,12 +255,28 @@ export class FundingTrackingService {
       );
       const key = this.key(ctx, input.accountId);
       for (const [id, row] of this.cards) if (key === row.key) this.cards.delete(id);
-      expected = await p.capture(input.accountId, ctx.signal);
+      expected = await p.capture(input.accountId, ctx.signal, selectionKey);
       requireTracking(expected, 'TRACKING_READ');
       ctx.signal.throwIfAborted();
     }
     return p.transaction(() => {
-      const result = this.present(input, this.state(input, ctx));
+      const state = this.state(input, ctx);
+      if (input.useProtection) {
+        const offered = this.present(input, state, selectionKey).protectionOffer;
+        requireTracking(
+          offered && p.hash(offered) === p.hash(input.useProtection),
+          'TRACKING_READ_CHANGED',
+        );
+        p.adopt(input.accountId, selectionKey, offered.snapshotId);
+      }
+      const result = this.present(input, state, selectionKey);
+      if (input.useProtection) {
+        requireTracking(
+          matchesProtectionOffer(result, input.useProtection),
+          'TRACKING_READ_CHANGED',
+        );
+        ctx.signal.throwIfAborted();
+      }
       if (expected) requireTracking(p.latest(input.accountId)?.snapshot.id === expected);
       return result;
     });
@@ -203,7 +287,9 @@ export class FundingTrackingService {
   review(raw: unknown, ctx: Actor): TrackingChallenge {
     const input = TrackingReviewRequestSchema.parse(raw);
     const p = this.ports;
-    const basis = p.transaction(() => freezeTracking(p, input, this.state(input, ctx)));
+    const basis = p.transaction(() =>
+      freezeTracking(p, input, this.state(input, ctx), this.selection(input, ctx)),
+    );
     const key = this.key(ctx, input.accountId);
     for (const [id, row] of this.cards)
       if (row.expires <= p.now() || row.key === key) this.cards.delete(id);
@@ -286,14 +372,14 @@ export class FundingTrackingService {
     );
     return p.transaction(() => {
       const current = this.state(input, ctx);
-      const basis = freezeTracking(p, card.request, current);
+      const basis = freezeTracking(p, card.request, current, this.selection(input, ctx));
       requireTracking(
         basis.fingerprint === card.fingerprint && current.plan && card.expires > p.now(),
       );
       const receipt = this.receipt(basis, current);
       ctx.signal.throwIfAborted();
       p.apply(receipt, current.plan);
-      const result = this.present(input, this.state(input, ctx));
+      const result = this.present(input, this.state(input, ctx), this.selection(input, ctx));
       requireTracking(result.trackingRevision === receipt.revision);
       ctx.signal.throwIfAborted();
       return result;

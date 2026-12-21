@@ -445,6 +445,7 @@ test('IBKR reconnect: duplicated or possibly corrected execution IDs never infla
     { ...a, size: '0.5' },
     { ...a, execution_id: '0000.0001.01.02' },
     { ...a, order_ref: 'other' },
+    { ...a, order_ref: 'other', execution_id: 'other.execution', executionId: '0000.0001.01.02' },
   ]) {
     f.state.trades = [a, next];
     const report = await f.run();
@@ -538,6 +539,11 @@ test('order readback refuses contradictory client, quantity and execution aliase
     { quantity: 1 },
     { remaining: '0' },
     { filled: 2 },
+    { conidex: '999' },
+    { local_order_id: 'other' },
+    { order_status: 'Filled' },
+    { cum_fill: 2 },
+    { total_size: '999' },
   ]) {
     f.state.orders = [{ ...listed, ...alias }];
     assert.equal((await f.run()).order, 'UNVERIFIED');
@@ -547,6 +553,7 @@ test('order readback refuses contradictory client, quantity and execution aliase
     { clientOrderId: 'other' },
     { orderRef: 'other' },
     { executionId: 'other' },
+    { conidex: '999' },
     { quantity: '1' },
   ]) {
     f.state.trades = [{ ...trade, ...alias }];
@@ -555,3 +562,339 @@ test('order readback refuses contradictory client, quantity and execution aliase
     assert.doesNotMatch(describeReadback(report), /other|hidden-ref/);
   }
 });
+
+test('IBKR reconnect: trade size is per execution, order totals and human-readable descriptions remain independent', async (t) => {
+  const f = fixture(t);
+  f.state.orders = [
+    { ...listed, status: 'Filled', timeInForce: 'DAY', filledQuantity: 2, remainingQuantity: 0 },
+  ];
+  const a = {
+    ...trade,
+    execution_id: 'test.001.22.01',
+    size: '0.25',
+    quantity: '0.250',
+    totalSize: 2,
+    order_description: 'free text',
+  };
+  const b = {
+    ...trade,
+    execution_id: 'test.001.23.01',
+    size: '1.75',
+    quantity: '1.750',
+    totalSize: 2,
+  };
+  f.state.trades = [a, b];
+  assert.deepEqual((await f.run()).quantityCheck, { state: 'AGREES', count: 2, quantity: '2' });
+  f.state.trades = [a, { ...b, quantity: 2 }];
+  assert.equal((await f.run()).quantityCheck.state, 'UNVERIFIED');
+  for (const key of ['cOID', 'local_order_id']) {
+    f.state.trades = [{ ...trade, order_ref: undefined, [key]: record.clientOrderId }];
+    assert.equal((await f.run()).executions, 'UNVERIFIED');
+  }
+});
+
+const completeReport = {
+  checkedAt: '2026-01-05T13:57:00.000Z',
+  order: 'MATCHED',
+  status: 'Filled',
+  filled: '2',
+  remaining: '0',
+  validityDiffers: false,
+  executions: 'LINKED',
+  quantityCheck: { state: 'AGREES', count: 1, quantity: '2' },
+};
+test('IBKR desktop: a terminal label or a precomputed comparison cannot override incomplete or inconsistent evidence', () => {
+  assert.equal(needsReconciliation(completeReport), false);
+  const zero = {
+    ...completeReport,
+    status: 'Cancelled',
+    filled: '0.000000',
+    executions: 'NO_MATCH',
+    quantityCheck: { state: 'NO_RECENT_MATCH' },
+  };
+  assert.equal(needsReconciliation(zero), false);
+  for (const status of ['Rejected', 'Expired', 'Canceled'])
+    assert.equal(needsReconciliation({ ...zero, status }), false);
+  const partial = {
+    ...completeReport,
+    status: 'Cancelled',
+    filled: '0.125000',
+    quantityCheck: { state: 'AGREES', count: 2, quantity: '0.125' },
+  };
+  assert.equal(needsReconciliation(partial), false);
+  for (const patch of [
+    { checkedAt: null },
+    { checkedAt: '2026-02-29T00:00:00.000Z' },
+    { status: 'Filled', filled: '0' },
+    { filled: null },
+    { filled: '2.0000001' },
+    { remaining: undefined },
+    { remaining: '0.000001' },
+    { remaining: null },
+    { executions: undefined },
+    { executions: 'NO_MATCH' },
+    { quantityCheck: { state: 'AGREES' } },
+    { quantityCheck: { state: 'AGREES', quantity: '2', count: 0 } },
+    { quantityCheck: { state: 'AGREES', quantity: '1.999999', count: 1 } },
+    { quantityCheck: { state: 'NO_RECENT_MATCH' } },
+    { validityUnknown: null },
+    { detail: { kind: 'UNAVAILABLE' } },
+  ])
+    assert.equal(needsReconciliation({ ...completeReport, ...patch }), true, JSON.stringify(patch));
+  for (const patch of [
+    { status: 'Filled' },
+    { filled: '0.000001' },
+    { executions: 'LINKED' },
+    { filled: '' },
+    { quantityCheck: { state: 'NO_RECENT_MATCH', count: 1, quantity: '2' } },
+  ])
+    assert.equal(needsReconciliation({ ...zero, ...patch }), true, JSON.stringify(patch));
+  const rejected = { ...partial, status: 'Rejected' };
+  assert.equal(needsReconciliation(rejected), true);
+  assert.match(describeReadback(rejected), /拒绝.*成交/);
+  assert.match(describeReadback(completeReport), /复查完成时间.*UTC/);
+});
+
+test('IBKR desktop: display admits only typed observations and never prints gateway text, identifiers or bogus timestamps', () => {
+  const missing = {
+    checkedAt: completeReport.checkedAt,
+    order: 'MISSING',
+    executions: 'NO_MATCH',
+    quantityCheck: { state: 'NO_RECENT_MATCH' },
+  };
+  for (const report of [
+    null,
+    undefined,
+    {},
+    false,
+    { ...completeReport, checkedAt: 'DU1\nhidden-ref 1234501' },
+    { ...completeReport, status: 'DU1' },
+    { ...completeReport, filled: '1234501\nhidden-ref' },
+    { ...completeReport, remaining: 'hidden-ref' },
+    { ...completeReport, quantityCheck: { state: 'AGREES', count: 'DU1', quantity: '2' } },
+    { ...completeReport, quantityCheck: { state: 'AGREES', count: 1, quantity: 'hidden-ref' } },
+    { ...missing, detail: { kind: 'DETAIL_ONLY', status: 'hidden-ref', validityDiffers: false } },
+    { ...missing, quantityCheck: 'DU1' },
+  ]) {
+    assert.equal(needsReconciliation(report), true);
+    const text = describeReadback(report);
+    assert.doesNotMatch(text, /DU1|1234501|hidden-ref|undefined|null|NaN|数量一致/);
+    assert.match(text, /无法核实|未核实/);
+    assert.match(text, /请勿重复提交/);
+  }
+  assert.doesNotMatch(
+    describeReadback({ ...completeReport, account: 'DU1', orderId: '1234501', raw: 'hidden-ref' }),
+    /DU1|1234501|hidden-ref/,
+  );
+});
+
+test('IBKR desktop: missing time in force is distinct from a changed value for both the list and advisory detail', async (t) => {
+  const f = fixture(t);
+  for (const timeInForce of [null, undefined, '', ' \t']) {
+    f.state.orders = [{ ...listed, status: 'Cancelled', remainingQuantity: 0, timeInForce }];
+    const r = await f.run();
+    assert.equal(r.order, 'MATCHED');
+    assert.equal(r.validityUnknown, true);
+    assert.equal(r.validityDiffers, false);
+    assert.match(describeReadback(r), /列表缺少有效期/);
+    assert.equal(needsReconciliation(r), true);
+  }
+  f.state.orders = [];
+  for (const tif of [null, undefined, 'DAY', 'GTC']) {
+    f.state.detail = {
+      account: selected,
+      order_id: record.brokerOrderId,
+      order_ref: record.clientOrderId,
+      conid: fields.conid,
+      sec_type: 'STK',
+      symbol: fields.symbol,
+      order_type: 'LMT',
+      order_status: 'Inactive',
+      tif,
+      total_size: '2',
+      size: '2',
+      cum_fill: '0',
+      side: 'B',
+      currency: 'USD',
+    };
+    const r = await f.run();
+    assert.equal(r.order, 'MISSING');
+    assert.equal(r.detail.kind, 'DETAIL_ONLY');
+    assert.equal(r.validityUnknown, tif == null ? true : undefined);
+    assert.equal(r.detail.validityDiffers, tif === 'GTC');
+    assert.equal(needsReconciliation(r), true);
+    if (tif == null) assert.match(describeReadback(r), /单笔详情缺少有效期/);
+    else assert.doesNotMatch(describeReadback(r), /缺少有效期/);
+  }
+});
+
+test('IBKR desktop: ambiguous same-contract executions and impossible partial fills cannot resolve the original', async (t) => {
+  const f = fixture(t);
+  for (const status of ['Partially Filled', 'PartiallyFilled']) {
+    for (const filledQuantity of [0, 2]) {
+      f.state.orders = [
+        { ...listed, status, filledQuantity, remainingQuantity: 2 - filledQuantity },
+      ];
+      assert.equal((await f.run()).order, 'UNVERIFIED');
+    }
+  }
+  f.state.orders = [{ ...listed, status: 'Cancelled', remainingQuantity: 0, timeInForce: 'DAY' }];
+  for (const patch of [
+    { order_ref: '' },
+    { order_ref: '  ' },
+    { order_ref: null, conid: undefined },
+    { order_ref: undefined, clientOrderId: 'unknown' },
+  ]) {
+    f.state.trades = [{ ...trade, ...patch }];
+    const report = await f.run();
+    assert.equal(report.executions, 'UNVERIFIED');
+    assert.equal(needsReconciliation(report), true);
+  }
+  f.state.trades = [{ ...trade, order_ref: 'other' }];
+  assert.equal(needsReconciliation(await f.run()), false);
+});
+
+test('IBKR desktop: SQLite boolean coercion and contradictory stored aliases cannot authorize a clean readback', async (t) => {
+  const receipt = {
+    status: 'Cancelled',
+    orderId: '1234501',
+    snapshot: true,
+    filledQuantity: '0',
+    remainingQuantity: '0',
+  };
+  for (const patch of [
+    { filledQuantity: false },
+    { remainingQuantity: false },
+    { snapshot: 1 },
+    { order_id: '999' },
+    { order_status: 'Submitted' },
+    { filled: 1 },
+    { clientOrderId: 'foreign' },
+    { accountId: 'DU2' },
+    { total_size: '3' },
+    { quantity: '2.0000000001' },
+  ]) {
+    const f = fixture(t, [{ ...record, receipt: { ...receipt, ...patch } }]);
+    const before = hash(readFileSync(f.path));
+    await assert.rejects(f.run(), { code: 'PRIVATE_HISTORY' }, JSON.stringify(patch));
+    assert.equal(f.calls.length, 0);
+    assert.equal(hash(readFileSync(f.path)), before);
+  }
+  const f = fixture(t, [
+    {
+      ...record,
+      receipt: {
+        ...receipt,
+        order_id: 1234501,
+        order_status: 'Canceled',
+        filled: '0.00',
+        clientOrderId: 'hidden-ref',
+        total_size: '2.0',
+        metadata: 'not-for-display',
+      },
+    },
+  ]);
+  f.state.orders = [{ ...listed, status: 'Cancelled', remainingQuantity: 0, timeInForce: 'DAY' }];
+  const r = await f.run();
+  assert.equal(needsReconciliation(r), false);
+  assert.doesNotMatch(
+    JSON.stringify(r) + describeReadback(r),
+    /not-for-display|hidden-ref|1234501|DU1/,
+  );
+});
+
+test('IBKR desktop: contradictory or impossible reported execution times cannot complete a reconciliation', async (t) => {
+  const at = Math.floor(Date.now() / 1000) * 1000 - 86400000;
+  const stamp = new Date(at).toISOString();
+  const trade_time = stamp.slice(0, 10).replaceAll('-', '') + '-' + stamp.slice(11, 19);
+  const f = fixture(t, [
+    {
+      ...record,
+      budgetSubmittedAt: new Date(at - 2000).toISOString(),
+      submissionStartedAt: new Date(at + 5000).toISOString(),
+    },
+  ]);
+  f.state.orders = [
+    { ...listed, timeInForce: 'DAY', status: 'Filled', filledQuantity: 2, remainingQuantity: 0 },
+  ];
+  for (const patch of [
+    { trade_time_r: at - 3000 },
+    { trade_time_r: Date.now() + 3600000 },
+    { trade_time: '20260230-13:57:00' },
+    { trade_time, trade_time_r: at + 2000 },
+  ]) {
+    f.state.trades = [{ ...trade, ...patch }];
+    const r = await f.run();
+    assert.equal(r.executions, 'UNVERIFIED', JSON.stringify(patch));
+    assert.equal(needsReconciliation(r), true);
+  }
+  f.state.trades = [{ ...trade, trade_time, trade_time_r: at + 100 }];
+  assert.equal(needsReconciliation(await f.run()), false);
+  const old = fixture(t);
+  old.state.orders = f.state.orders;
+  old.state.trades = [{ ...trade, trade_time_r: at - 9 * 86400000 }];
+  assert.equal(needsReconciliation(await old.run()), true);
+});
+
+test('IBKR desktop: missing flags never select a port implicitly and gateway errors are safe to display', async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    throw Object.assign(new Error('DU1 hidden-ref /private/synthetic/1234501'), {
+      code: 'PRIVATE_TRANSPORT_DETAIL',
+    });
+  });
+  for (const args of [
+    null,
+    {},
+    ['--selected-paper', '--port', null],
+    ['--selected-paper', '--port', undefined],
+  ])
+    await assert.rejects(recheck(args), { code: 'OPTIONS' });
+  assert.equal(calls, 0);
+  await assert.rejects(recheck(['--selected-paper', '--port', '59999']), (e) => {
+    assert.equal(e.code, 'READBACK_UNAVAILABLE');
+    assert.doesNotMatch(
+      e.message + JSON.stringify(e),
+      /DU1|hidden-ref|1234501|PRIVATE_TRANSPORT_DETAIL|private/,
+    );
+    return true;
+  });
+  assert.equal(calls, 1);
+});
+
+test(
+  'IBKR reconnect: stop while reading the original aborts the transport before any further lookup',
+  { timeout: 10000 },
+  async (t) => {
+    const f = fixture(t);
+    const home = process.env.HOME;
+    process.env.HOME = f.root;
+    const before = hash(readFileSync(f.path));
+    const controller = new AbortController();
+    const hits = [];
+    let orderSignal;
+    try {
+      t.mock.method(globalThis, 'fetch', async (input, init) => {
+        const path = new URL(input).pathname.replace('/v1/api', '');
+        hits.push(path);
+        if (path === '/iserver/auth/status')
+          return Response.json({ authenticated: true, connected: true, competing: false });
+        if (path === api.accounts)
+          return Response.json({ accounts: [selected], selectedAccount: selected, isPaper: true });
+        orderSignal = init.signal;
+        controller.abort();
+        return Response.json({ orders: [], snapshot: true });
+      });
+      await assert.rejects(recheck(['--selected-paper', '--port', '59999'], controller.signal), {
+        name: 'AbortError',
+      });
+      assert.deepEqual(hits, ['/iserver/auth/status', api.accounts, api.accounts, api.orders]);
+      assert.equal(orderSignal.aborted, true);
+      assert.equal(hash(readFileSync(f.path)), before);
+    } finally {
+      if (home === undefined) delete process.env.HOME;
+      else process.env.HOME = home;
+    }
+  },
+);

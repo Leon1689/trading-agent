@@ -120,25 +120,72 @@ export const PaperPortfolioAccountsSchema = z.array(
 export const PaperPositionsSchema = z.array(
   z.object({ acctId: z.string().optional(), conid, position: scalar }),
 );
+// Keep secondary observations until identity and quantity checks finish.
+// None of these fields supplies a missing required field or grants an action.
+export const paperObservationAliases = {
+  accountId: scalar.nullish(),
+  accountCode: scalar.nullish(),
+  order_clearing_account: scalar.nullish(),
+  account_id: scalar.nullish(),
+  acctId: scalar.nullish(),
+  acct: scalar.nullish(),
+  acctcode: scalar.nullish(),
+  orderId: scalar.nullish(),
+  order_id: scalar.nullish(),
+  order_ref: scalar.nullish(),
+  orderRef: scalar.nullish(),
+  clientOrderId: scalar.nullish(),
+  local_order_id: scalar.nullish(),
+  cOID: scalar.nullish(),
+  instrumentId: scalar.nullish(),
+  conidex: scalar.nullish(),
+  conidEx: scalar.nullish(),
+  ticker: scalar.nullish(),
+  symbol: scalar.nullish(),
+  sec_type: scalar.nullish(),
+  secType: scalar.nullish(),
+  cashCcy: scalar.nullish(),
+  currency: scalar.nullish(),
+  totalSize: scalar.nullish(),
+  total_size: scalar.nullish(),
+  quantity: scalar.nullish(),
+  filledQuantity: scalar.nullish(),
+  filled: scalar.nullish(),
+  cum_fill: scalar.nullish(),
+  remainingQuantity: scalar.nullish(),
+  remaining: scalar.nullish(),
+  status: scalar.nullish(),
+  order_status: scalar.nullish(),
+  orderType: scalar.nullish(),
+  order_type: scalar.nullish(),
+  timeInForce: scalar.nullish(),
+  tif: scalar.nullish(),
+  price: scalar.nullish(),
+  limitPrice: scalar.nullish(),
+  limit_price: scalar.nullish(),
+};
 export const PaperOrdersSchema = z.object({
   snapshot: z.boolean().optional(),
-  orders: z.array(
-    z.object({
-      account: z.string().optional(),
-      acct: z.string().optional(),
-      accountId: z.string().optional(),
-      conid: conid.optional(),
-      status: z.string().optional(),
-      side: z.string().optional(),
-      timeInForce: z.string().max(32).nullish(),
-      totalSize: scalar.optional(),
-      orderId: scalar.optional(),
-      order_ref: z.string().optional(),
-      filledQuantity: scalar.nullable().optional(),
-      remainingQuantity: scalar.nullable().optional(),
-      avgPrice: scalar.nullable().optional(),
-    }),
-  ),
+  orders: z
+    .array(
+      z.object({
+        ...paperObservationAliases,
+        account: z.string().optional(),
+        acct: z.string().optional(),
+        accountId: z.string().optional(),
+        conid: conid.optional(),
+        status: z.string().optional(),
+        side: z.string().optional(),
+        timeInForce: z.string().max(32).nullish(),
+        totalSize: scalar.optional(),
+        orderId: scalar.optional(),
+        order_ref: z.string().optional(),
+        filledQuantity: scalar.nullable().optional(),
+        remainingQuantity: scalar.nullable().optional(),
+        avgPrice: scalar.nullable().optional(),
+      }),
+    )
+    .max(999), // Live Orders returns at most 1000 rows, even when more may exist.
 });
 // Only the readback fields needed to explain Inactive. No vendor prose leaves the gateway.
 const observedQuantity = z
@@ -146,6 +193,7 @@ const observedQuantity = z
   .transform(String)
   .pipe(z.string().regex(/^\d{1,16}(?:\.\d{1,6})?$/));
 export const PaperInactiveDetailSchema = z.object({
+  ...paperObservationAliases,
   account: PaperAccountSchema,
   order_id: PaperOrderIdSchema,
   conid,

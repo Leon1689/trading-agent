@@ -41,6 +41,10 @@ test('the Hub starts as a local workbench with no credentials and refuses implic
     ['paper-orders'],
     ['paper-research'],
     ['paper-read', '--authorize-selected-paper'],
+    ['paper-read', '--allow-price-change'],
+    ['paper-orders', '--allow-price-change'],
+    ['paper-orders', '--authorize-selected-paper', '--allow-price-change', '--mobile'],
+    ['paper-research', '--authorize-selected-paper', '--allow-price-change'],
     ['--port', '5001'],
     ['local', '--keychain'],
   ])
@@ -50,6 +54,11 @@ test('the Hub starts as a local workbench with no credentials and refuses implic
     '5000',
   );
   assert.equal(hubOptions(['paper-read', '--port', '5071']).mobile, false);
+  assert.equal(
+    hubOptions(['paper-orders', '--authorize-selected-paper', '--allow-price-change']).amend,
+    true,
+  );
+  assert.equal(hubOptions(['paper-orders', '--authorize-selected-paper']).amend, false);
   const opts = deepSeekOptions(['--paper', '--port', '5071']);
   const config = resolveConfig(deepSeekProfile('DU1', opts.gatewayPort));
   validateDesk(config, 'DU1', '5071');
@@ -314,4 +323,74 @@ test('Tailscale lookup accepts only the current untagged owner and the exact HTT
   const big = source.replaceAll('9', '10999999999999999');
   assert.deepEqual(await read(big), { origin, login, port: 4119 });
   await assert.rejects(read(big.replace('"ID":10999999999999999', '"ID":11000000000000000')));
+});
+
+test('desktop PAPER launch reaches the isolated workbench only after a scoped choice, without drafting or executing', async (t) => {
+  const home = freshHome(t);
+  const { existsSync } = await import('node:fs');
+  const { launchDesktop, validateOrigin } = await import('./ibkr-desktop.mjs');
+  const getLocal = globalThis.fetch;
+  const calls = [];
+  const account = 'DUT000001';
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(input);
+    if (url.protocol === 'http:' && url.hostname === '127.0.0.1') return getLocal(input, init);
+    assert.equal(url.origin, 'https://localhost:59999');
+    const path = url.pathname.slice('/v1/api'.length);
+    calls.push([init.method, path]);
+    if (path === '/iserver/auth/status')
+      return Response.json({ authenticated: true, connected: true, competing: false });
+    if (path === '/iserver/accounts')
+      return Response.json({ accounts: [account], selectedAccount: account, isPaper: true });
+    assert.fail('Unexpected upstream route');
+  });
+  const request = JSON.stringify({
+    mode: 'ORDERS',
+    port: '59999',
+    authorizeSelectedPaper: true,
+    allowPriceChange: true,
+    conversion: {
+      authorizeUsdConversion: true,
+      target: 'EUR',
+      maxDailyDebit: '30.01',
+      feeReserve: '1.10',
+      keepCash: '2.00',
+    },
+  });
+  const history = join(home, '.trading-agent-ibkr-paper');
+  await assert.rejects(
+    launchDesktop(request, async () => false),
+    { code: 'DECLINED' },
+  );
+  assert.equal(existsSync(history), false);
+  for (const [plan, writable] of [
+    [JSON.stringify({ mode: 'READ_ONLY', port: '59999' }), false],
+    [request, true],
+  ]) {
+    let reviewed = 0;
+    const { desk } = await launchDesktop(plan, async (msg) => {
+      reviewed++;
+      assert.match(msg, /30\.01/);
+      assert.ok(!msg.includes(account));
+      return true;
+    });
+    try {
+      assert.equal(reviewed, writable ? 1 : 0);
+      assert.equal(existsSync(history), writable);
+      validateOrigin(desk.url);
+      const current = await authenticate(desk.url);
+      const session = await current.get('/api/session');
+      assert.equal(session.status, 200);
+      if (writable) assert.equal(desk.draft, 'NONE');
+    } finally {
+      await desk.close();
+    }
+  }
+  assert.deepEqual(
+    calls,
+    Array.from({ length: 4 }, () => [
+      ['POST', '/iserver/auth/status'],
+      ['GET', '/iserver/accounts'],
+    ]).flat(),
+  );
 });

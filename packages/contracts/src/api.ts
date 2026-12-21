@@ -1,4 +1,6 @@
 import { IbkrPaperAccountIdSchema } from './account-id.ts';
+import { OrderRecordSchema, OrderStateSchema } from './orders.ts';
+import { PaperOrderSchema } from './ibkr-paper.ts';
 import { ChatContextFields } from './chat-context.ts';
 import { pageInteger } from './http-parameters.ts';
 import { AccessScopeSchema, AccessScopesSchema } from './access-scopes.ts';
@@ -128,17 +130,97 @@ export const HumanReleaseResultSchema = z.strictObject({
   reviewReleased: z.literal(true),
   orderSubmitted: z.literal(false),
 });
-export const HumanReviewResultSchema = z
-  .object({
-    id: ResourceIdSchema,
-    revision: RevisionSchema,
-    mode: z.literal('IBKR_PAPER'),
-    fields: OrderFieldsSchema.required({ accountId: true }),
-    confirmationToken: z.string().min(32).max(256),
+export const ReviewedLimitFieldsSchema = PaperOrderSchema.refine(
+  (f) =>
+    f.assetClass === 'OPTION' ||
+    [f.expiration, f.right, f.strike, f.multiplier].every((value) => value === undefined),
+);
+export function reviewDeadline(expiresAt: string, fields: { expiration?: string }): number {
+  return Math.min(
+    Date.parse(expiresAt),
+    fields.expiration ? Date.parse(fields.expiration) : Infinity,
+  );
+}
+export function canRestUntilExpiry(action: z.infer<typeof HumanActionSchema>): boolean {
+  return action === 'SUBMIT' || action === 'REPLY';
+}
+
+// Only these values may be carried over from the requested version. The review adds
+// a new revision, a pending action and fresh budget, collateral and resource assessments.
+const reviewTerms = z.object({
+  id: ResourceIdSchema,
+  revision: RevisionSchema,
+  mode: z.literal('IBKR_PAPER'),
+  synthetic: z.boolean().optional(),
+  requiresHumanConfirmation: z.literal(true),
+  status: OrderRecordSchema.shape.status,
+  state: OrderStateSchema,
+  fields: OrderFieldsSchema.required({ accountId: true }),
+  clientOrderId: OrderRecordSchema.shape.clientOrderId.optional(),
+  brokerOrderId: OrderRecordSchema.shape.brokerOrderId,
+  preview: JsonObjectSchema.nullish(),
+  previewHash: OrderRecordSchema.shape.previewHash,
+  expiresAt: z.iso.datetime({ offset: true }).nullish(),
+  receipt: JsonObjectSchema.nullish(),
+  warnings: OrderRecordSchema.shape.warnings,
+  lookupGap: z.never().optional(),
+});
+export function matchesReviewedOrder(before: unknown, frozen: unknown): boolean {
+  const source = reviewTerms.safeParse(before);
+  const next = reviewTerms.safeParse(frozen);
+  if (!source.success || !next.success || next.data.revision !== source.data.revision + 1)
+    return false;
+  const terms = ({ revision: _revision, state, ...rest }: z.infer<typeof reviewTerms>): string =>
+    JSON.stringify({ ...rest, state: state.kind === 'AWAITING_HUMAN' ? state.previous : state });
+  return terms(source.data) === terms(next.data);
+}
+
+const review = reviewTerms
+  .extend({
     confirmAction: HumanActionSchema,
     confirmationExpiresAt: z.iso.datetime(),
+    executionResultIsFill: z.literal(false).optional(),
   })
   .catchall(JsonValueSchema);
+function consistentReview(order: z.infer<typeof review>): boolean {
+  const { state, status, confirmAction: action, fields } = order;
+  if (state.kind !== 'AWAITING_HUMAN' || state.action !== action) return false;
+  const previous = state.previous.kind;
+  if (action === 'CANCEL')
+    return (
+      status === 'ACKNOWLEDGED' &&
+      !!order.brokerOrderId &&
+      (previous === 'ACKNOWLEDGED' || previous === 'PARTIALLY_FILLED')
+    );
+  if (action === 'SUBMIT') {
+    if (status !== 'PREVIEWED' || previous !== 'PREVIEWED') return false;
+  } else if (
+    status !== 'AWAITING_BROKER_REPLY' ||
+    previous !== 'AWAITING_BROKER_REPLY' ||
+    !order.warnings?.some((warning) => warning.trim())
+  )
+    return false;
+  if (action === 'DECLINE') return true;
+  const until = Date.parse(order.confirmationExpiresAt);
+  return (
+    ReviewedLimitFieldsSchema.safeParse(fields).success &&
+    !!order.preview &&
+    !!order.expiresAt &&
+    until <= reviewDeadline(order.expiresAt, fields)
+  );
+}
+export const HumanReviewResultSchema = review
+  .extend({
+    confirmationToken: z.string().min(32).max(256),
+  })
+  .refine(consistentReview);
+const frozenOrder = review
+  .extend({
+    confirmationToken: z.never().optional(),
+    approval: z.never().optional(),
+    replyId: z.never().optional(),
+  })
+  .refine(consistentReview);
 export const HumanChallengeSchema = z
   .strictObject({
     triggerScope: z.strictObject({
@@ -151,12 +233,17 @@ export const HumanChallengeSchema = z
     id: ResourceIdSchema,
     revision: RevisionSchema,
     action: HumanActionSchema,
-    challengeId: z.string(),
+    challengeId: HumanConfirmSchema.shape.challengeId,
     expiresAt: z.iso.datetime(),
-    order: JsonObjectSchema,
+    order: frozenOrder,
   })
   .refine(
-    (v) => v.triggerScope.canRestUntilExpiry === (v.action === 'SUBMIT' || v.action === 'REPLY'),
+    (v) =>
+      v.triggerScope.canRestUntilExpiry === canRestUntilExpiry(v.action) &&
+      v.id === v.order.id &&
+      v.revision === v.order.revision &&
+      v.action === v.order.confirmAction &&
+      Date.parse(v.expiresAt) <= Date.parse(v.order.confirmationExpiresAt),
   );
 export type HumanChallenge = z.infer<typeof HumanChallengeSchema>;
 export const SettingsSchema = z.strictObject({

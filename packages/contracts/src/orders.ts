@@ -128,6 +128,20 @@ export const LookupStatusSchema = z.enum([
   'Expired',
   'Filled',
 ]);
+/** A submission acknowledgment may precede the first complete book. A pending
+ * cancellation, a final-looking status or zero remaining cannot begin another one. */
+export const CancellableReceiptSchema = z.object({
+  status: LookupStatusSchema.extract([
+    'PendingSubmit',
+    'PreSubmitted',
+    'Submitted',
+    'PartiallyFilled',
+    'Partially Filled',
+  ]),
+  remainingQuantity: z
+    .union([z.number().positive(), z.string().regex(/^(?!0+(?:\.0+)?$)\d{1,16}(?:\.\d{1,6})?$/)])
+    .nullish(),
+});
 const LookupDetailSchema = z.union([
   z.strictObject({ kind: z.enum(['UNAVAILABLE', 'UNVERIFIED', 'NOT_REQUESTED']) }),
   z.strictObject({ kind: z.literal('DETAIL_ONLY'), status: LookupStatusSchema }),
@@ -152,6 +166,7 @@ const approval = z
   .object({
     accountResourceVersion: z.string().min(1).max(256).optional(),
     tokenHash: z.string(),
+    termsHash: z.string().min(1).optional(),
     budgetPolicyRevision: z.number().int().positive().nullable().optional(),
     protectionVersion: z
       .string()

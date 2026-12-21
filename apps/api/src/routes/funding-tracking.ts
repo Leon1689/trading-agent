@@ -1,5 +1,6 @@
 import type { Hono } from 'hono';
 import {
+  matchesProtectionOffer,
   TrackingStatusRequestSchema,
   TrackingStatusSchema,
   TrackingReviewRequestSchema,
@@ -23,6 +24,8 @@ export function registerFundingTrackingRoutes(
     const { human, check } = bind(ctx, input);
     const data = TrackingStatusSchema.parse(await port.status(input, human));
     check(data);
+    if (input.useProtection && !matchesProtectionOffer(data, input.useProtection))
+      throw new ApiFailure('INVALID_RESPONSE', '账户保护快照与本次选择不一致。', 502);
     return success(ctx, data);
   });
   app.post('/api/human/funding/review', async (ctx) => {

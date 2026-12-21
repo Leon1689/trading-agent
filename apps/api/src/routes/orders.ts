@@ -4,6 +4,7 @@ import {
 } from '../../../../packages/contracts/src/ibkr-history.ts';
 import { bindChatAccount } from './chat-context.ts';
 import { bindOrderScope } from './order-context.ts';
+import { OrderSchema } from '../../../../packages/contracts/src/workbench-views.ts';
 import { WheelOrderResourcesSchema } from '../../../../packages/contracts/src/order-resources.ts';
 import {
   OrderRecordSchema,
@@ -21,7 +22,8 @@ import {
   HumanConfirmSchema,
   HumanReviewResultSchema,
   HumanReviewSchema,
-  JsonObjectSchema,
+  canRestUntilExpiry,
+  matchesReviewedOrder,
   OrderListQuerySchema,
   ResourceIdSchema,
   RevisionBodySchema,
@@ -209,6 +211,13 @@ export function registerOrderRoutes(
     const selection = context.get('session').accountSelection;
     const binding = selection.binding();
     const scopedHuman = { ...human, signal: AbortSignal.any([human.signal, binding.signal]) };
+    const source = parseResponse(OrderSchema, toPublicJson(await orders.get(id, scopedHuman)));
+    selection.requireCurrent(binding.selection, source.fields.accountId);
+    scopedHuman.signal.throwIfAborted();
+    if (source.id !== id)
+      throw new ApiFailure('INVALID_RESPONSE', 'The returned order differs from the request.', 502);
+    if (source.revision !== input.revision)
+      throw new ApiFailure('VERSION_CONFLICT', 'Order changed. Refresh before review.', 409);
     invalidate(id);
     if (challenges.size >= 100)
       throw new ApiFailure('CHALLENGE_LIMIT', 'Too many pending confirmations.', 429);
@@ -218,9 +227,8 @@ export function registerOrderRoutes(
     human.signal.throwIfAborted();
     if (
       !result.success ||
-      result.data.id !== id ||
       result.data.confirmAction !== input.action ||
-      result.data.revision < input.revision
+      !matchesReviewedOrder(source, result.data)
     ) {
       throw new ApiFailure(
         'INVALID_RESPONSE',
@@ -242,6 +250,21 @@ export function registerOrderRoutes(
         409,
       );
     const challengeId = randomBytes(32).toString('base64url');
+    const data = parseResponse(HumanChallengeSchema, {
+      triggerScope: {
+        orderType: 'LIMIT',
+        maxLegs: 1,
+        brokerTriggers: 'NONE',
+        automaticOrders: 0,
+        canRestUntilExpiry: canRestUntilExpiry(review.confirmAction),
+      },
+      id,
+      revision: review.revision,
+      action: review.confirmAction,
+      challengeId,
+      expiresAt: new Date(expiresAt).toISOString(),
+      order: toPublicJson(review),
+    });
     challenges.set(challengeId, {
       selection: binding.selection,
       accountId: review.fields.accountId,
@@ -250,21 +273,6 @@ export function registerOrderRoutes(
       revision: review.revision,
       expiresAt,
       confirmationToken: review.confirmationToken,
-    });
-    const data = HumanChallengeSchema.parse({
-      triggerScope: {
-        orderType: 'LIMIT',
-        maxLegs: 1,
-        brokerTriggers: 'NONE',
-        automaticOrders: 0,
-        canRestUntilExpiry: review.confirmAction === 'SUBMIT' || review.confirmAction === 'REPLY',
-      },
-      id,
-      revision: review.revision,
-      action: review.confirmAction,
-      challengeId,
-      expiresAt: new Date(expiresAt).toISOString(),
-      order: JsonObjectSchema.parse(toPublicJson(review)),
     });
     // The opaque browser challenge exists only on this human endpoint, never in task DTOs.
     return context.json({ ok: true, data, traceId: context.get('traceId') });

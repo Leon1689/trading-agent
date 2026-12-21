@@ -20,12 +20,33 @@ type Ticket = { accountId: string; revision: number };
 type StudyReference = { symbol: string; conid: string; checkedAt: string };
 export type StudyRules = {
   symbol: string;
+  underlyingConid: string;
+  listing: IbkrOptionReport['listing'];
   checkedAt: string;
   observation: IbkrRuleObservation;
   reference?: StudyReference;
 };
-function reject(): never {
-  throw new UiInputError('有合约、方向、参考股票或来源未核实，本次不展示结果。');
+function reject(key: MessageKey = '有合约、方向、参考股票或来源未核实，本次不展示结果。'): never {
+  throw new UiInputError(key);
+}
+const missingMonth = '返回清单未列出计划到期月，合约未核实。';
+const missingStrike = '对应的看涨或看跌清单未列出计划行权价，合约未核实。';
+function strikeKey(price: string): bigint {
+  const [whole, fraction = ''] = price.split('.');
+  return BigInt(whole + fraction.padEnd(4, '0'));
+}
+function verifyCatalogue(report: IbkrOptionReport): void {
+  const { query } = report;
+  if (!query.month) {
+    if (report.candidates || report.contracts.length || report.calls.length || report.puts.length)
+      reject('股票查询混入了期权资料，合约未核实。');
+    return;
+  }
+  if (!report.months.includes(query.month)) reject(missingMonth);
+  if (!query.strike || !query.right) reject(missingStrike);
+  const strikes = query.right === 'CALL' ? report.calls : report.puts;
+  const expected = strikeKey(query.strike);
+  if (!strikes.some((price) => strikeKey(price) === expected)) reject(missingStrike);
 }
 /** No plan ID, trigger, price limit, position size or account name in research text. */
 export async function studyRules(
@@ -70,7 +91,9 @@ export async function studyRules(
       ? rule.reference
       : undefined;
   const count = queries.length + (crossReference ? 1 : 0);
-  const identities = new Map<string, StudyReference>();
+  const identities = new Map<string, StudyReference & { listing: IbkrOptionReport['listing'] }>();
+  const tasks = new Set<string>();
+  let completedAt = -Infinity;
   const contracts = new Map<string, string>();
   const options = new Set(
     legs.filter((l) => l.assetClass === 'OPTION').map((l) => String(l.conid)),
@@ -89,21 +112,37 @@ export async function studyRules(
       signal,
     );
     signal.throwIfAborted();
-    if (
-      result.task !== 'research_market' ||
-      result.effects.length ||
-      result.submitted !== false ||
-      !['COMPLETE', 'PARTIAL'].includes(result.status)
-    )
+    if (result.task !== 'research_market' || result.effects.length || result.submitted !== false)
       reject();
+    if (!['COMPLETE', 'PARTIAL'].includes(result.status)) {
+      const code = result.missing[0]?.field;
+      if (code === 'MONTH_NOT_LISTED') reject(missingMonth);
+      if (code === 'STRIKE_NOT_LISTED') reject(missingStrike);
+      reject();
+    }
+    // Diagnostics may contradict the selected account but never grant access.
+    if (
+      result.diagnostics?.accounts?.some(
+        (a) => a.accountId !== selection.accountId || !['PAPER', 'UNKNOWN'].includes(a.environment),
+      )
+    )
+      reject('账户或模拟环境未核实，请重新选择账户后查询。');
+    if (tasks.has(result.taskId)) reject('不同查询使用了相同的查询编号，来源未核实。');
+    tasks.add(result.taskId);
     const report = IbkrOptionReportSchema.safeParse(result.data?.ibkrOptions).data;
+    if (!report || !matches(report.query, query)) reject();
+    // Each request starts after the previous task completed on the same server.
+    const checkedAt = Date.parse(report.checkedAt);
+    const generatedAt = Date.parse(result.generatedAt);
     if (
-      !report ||
-      !matches(report.query, query) ||
-      !Number.isFinite(Date.parse(result.generatedAt)) ||
-      Date.parse(report.checkedAt) > Date.parse(result.generatedAt)
+      !Number.isFinite(checkedAt) ||
+      !Number.isFinite(generatedAt) ||
+      checkedAt < completedAt ||
+      checkedAt > generatedAt
     )
-      reject();
+      reject('核对时间顺序未核实，请重新查询整组规则。');
+    completedAt = generatedAt;
+    verifyCatalogue(report);
     function evidence(label: string): boolean {
       const records = result.sources.filter((s) => s.label === label);
       return (
@@ -124,12 +163,17 @@ export async function studyRules(
     const previous = identities.get(query.symbol);
     if (
       options.has(id) ||
-      (previous && previous.conid !== id) ||
+      (previous && (previous.conid !== id || previous.listing !== report.listing)) ||
       (contracts.has(id) && contracts.get(id) !== query.symbol)
     )
-      reject();
+      reject('底层股票的代码、合约编号或上市地不一致，身份未核实。');
     contracts.set(id, query.symbol);
-    identities.set(query.symbol, { symbol: query.symbol, conid: id, checkedAt: report.checkedAt });
+    identities.set(query.symbol, {
+      symbol: query.symbol,
+      conid: id,
+      checkedAt: report.checkedAt,
+      listing: report.listing,
+    });
     return report;
   }
   const results: StudyRules[] = [];
@@ -153,9 +197,13 @@ export async function studyRules(
         contract.conid !== String(leg.conid))
     )
       reject();
-    if (leg.assetClass === 'STOCK' && (report.candidates !== 0 || report.contracts.length))
-      reject();
-    results.push({ symbol: leg.symbol, checkedAt: report.checkedAt, observation: report.rules });
+    results.push({
+      symbol: leg.symbol,
+      checkedAt: report.checkedAt,
+      observation: report.rules,
+      underlyingConid: report.underlyingConid,
+      listing: report.listing,
+    });
   }
   if (rule.kind === 'PRICE_CONDITION') {
     if (crossReference) {
@@ -163,18 +211,12 @@ export async function studyRules(
         IbkrOptionQuerySchema.parse({ symbol: crossReference.symbol, limit: 1 }),
       );
       signal.throwIfAborted();
-      if (
-        ref.rules ||
-        ref.contracts.length ||
-        ref.candidates !== 0 ||
-        ref.calls.length ||
-        ref.puts.length
-      )
-        reject();
+      if (ref.rules) reject();
     }
     const reference = identities.get(rule.reference.symbol);
     if (!reference || reference.conid !== String(rule.reference.conid) || !results[0]) reject();
-    results[0].reference = reference;
+    const { symbol, conid, checkedAt } = reference;
+    results[0].reference = { symbol, conid, checkedAt };
   }
   return results;
 }

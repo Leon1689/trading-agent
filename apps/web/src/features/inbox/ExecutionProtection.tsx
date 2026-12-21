@@ -8,6 +8,7 @@ import type {
   ProtectionProofSchema,
 } from '../../../../../packages/contracts/src/execution-protection.ts';
 import { useI18n } from '../../shared/i18n.tsx';
+import { brokerReadChanged, onBrokerReadChange } from '../../shared/broker-read-events.ts';
 import { explanations } from '../../shared/protection-notices.ts';
 import './execution-protection.css';
 import type { ApiClient } from '../../shared/api.ts';
@@ -207,12 +208,18 @@ export function ExecutionProtectionReview({
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
   const request = useRef<AbortController | null>(null);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const revoke = onBrokerReadChange(() => {
+      clear();
+      setGrant(false);
+    });
+    const invalidate = onBrokerReadChange(clear, 'funding-read');
+    return () => {
+      revoke();
+      invalidate();
       request.current?.abort();
-    },
-    [client, selectionRevision, policy.revision],
-  );
+    };
+  }, [client, selectionRevision, policy.revision]);
   useEffect(() => {
     if (!report?.expiresAt) return;
     const delay = Date.parse(report.expiresAt) - Date.now();
@@ -235,6 +242,7 @@ export function ExecutionProtectionReview({
   }
   async function check(refresh: boolean): Promise<void> {
     if (!grant || busy || request.current) return;
+    if (refresh) brokerReadChanged('protection-read');
     const abort = new AbortController();
     request.current = abort;
     setError(null);
@@ -302,6 +310,13 @@ export function ExecutionProtectionReview({
       {expired && <p role="status">{t('复核已过期，请刷新账户。')}</p>}
       <ErrorNotice error={error} />
       {grant && report && <ProtectionDetails report={report} />}
+      {grant && report?.status === 'CHECKED' && (
+        <p>
+          {t(
+            '如需跟踪资金，在「PAPER 策略资金跟踪」中点「读取本地跟踪记录」，再选择已复核的快照。',
+          )}
+        </p>
+      )}
     </section>
   );
 }

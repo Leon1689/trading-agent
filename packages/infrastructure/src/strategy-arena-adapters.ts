@@ -155,6 +155,13 @@ function normalizeObserved(
   return ArenaRunSchema.parse({
     ...(settlement
       ? {
+          positionValues: record.points.map((p) => ({
+            date: p.date,
+            values: p.positions.map(({ symbol, marketValueCents }) => ({
+              symbol,
+              marketValueCents,
+            })),
+          })),
           reconciliation: {
             basis: 'RECORD_INTERNAL',
             sourceRef: settlement.sourceRef,
@@ -176,6 +183,7 @@ function normalizeObserved(
     name: typeof version.fields.name === 'string' ? version.fields.name : version.strategyId,
     createdAt,
     kind: record.kind,
+    ...(!local ? { importedAccountLabel: record.accountLabel } : {}),
     dataAuthority: local ? 'LOCAL_PAPER_FILLS' : 'USER_IMPORTED_RECORDS',
     requiredScopes: [
       ...new Set([

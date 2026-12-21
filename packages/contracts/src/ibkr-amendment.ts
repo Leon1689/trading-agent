@@ -5,6 +5,7 @@ import {
   PaperPayloadSchema,
   PaperAccountSchema,
   PaperReplyIdSchema,
+  paperObservationAliases,
 } from './ibkr-paper.ts';
 import { AmendmentMessageSchema, AmendmentPriceSchema } from './amendment-state.ts';
 const whole = z.union([
@@ -75,6 +76,7 @@ export const AmendmentOpenOrderSchema = z
       (!x.conidex || x.conidex === String(x.conid)),
   );
 export const AmendmentDetailSchema = z.object({
+  ...paperObservationAliases,
   account: PaperAccountSchema,
   order_id: PaperOrderIdSchema,
   conid: whole,

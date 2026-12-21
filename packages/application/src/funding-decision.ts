@@ -1,5 +1,5 @@
 import type { FundingPorts } from './allocation-funding.ts';
-import type { ProtectionPorts } from './execution-protection.ts';
+import type { ProtectionPorts, ReviewedProtection } from './execution-protection.ts';
 import { TrackingDecisionSchema } from '../../contracts/src/funding-tracking.ts';
 import type {
   TrackingDecision,
@@ -16,13 +16,18 @@ import {
   checkTrackingCoverage,
 } from '../../domain/src/funding-tracking.ts';
 
+export type TrackingEvidence = NonNullable<ReturnType<ProtectionPorts['latest']>> & {
+  protection?: ReviewedProtection;
+};
 export interface TrackingPorts extends Pick<
   FundingPorts,
   'now' | 'transaction' | 'hash' | 'orders' | 'allowed' | 'ready'
 > {
   planFor(accountId: string): AllocationPlan | null;
-  latest: ProtectionPorts['latest'];
-  capture?: ProtectionPorts['capture'];
+  latest(accountId: string, candidateId?: string, selectionKey?: string): TrackingEvidence | null;
+  offer(accountId: string, selectionKey: string): TrackingEvidence | null;
+  adopt(accountId: string, selectionKey: string, snapshotId: string): void;
+  capture?(id: string, signal: AbortSignal, selectionKey: string): Promise<string>;
   secret(): string;
   history(accountId: string): TrackingRecord[];
   apply(record: TrackingRecord, plan: AllocationPlan): void;
@@ -60,16 +65,27 @@ export function readTracking(
   accountId: string,
   plan: AllocationPlan,
   candidateId?: string,
+  selectionKey?: string,
 ): {
   observation: TrackingObservation | null;
   issues: string[];
   evidence: ReturnType<TrackingPorts['latest']>;
   ordersKey: string | null;
 } {
-  const evidence = ports.latest(accountId);
+  const evidence = ports.latest(accountId, candidateId, selectionKey);
   if (!evidence) return { issues: ['NO_READ'], evidence, observation: null, ordersKey: null };
   const orders = ports.orders(accountId);
   const data = trackingBalances(evidence.snapshot, plan, orders, ports.now(), candidateId);
+  if (data.observation && evidence.protection) {
+    const expires = Math.min(
+      Date.parse(evidence.protection.expiresAt),
+      Date.parse(data.observation.expiresAt),
+      plan.snapshot ? Date.parse(plan.snapshot.asOf) + plan.maxSnapshotAgeSeconds * 1000 : Infinity,
+    );
+    if (expires <= ports.now() || expires <= Date.parse(data.observation.receivedAt))
+      return { issues: ['TIME'], evidence, observation: null, ordersKey: null };
+    data.observation.expiresAt = new Date(expires).toISOString();
+  }
   return {
     ...data,
     evidence,
@@ -105,6 +121,7 @@ export function freezeTracking(
   ports: TrackingPorts,
   input: TrackingReviewRequest,
   state: TrackingSummary,
+  selectionKey: string,
 ): DecisionBasis {
   const { plan, history } = state;
   const current = history[0];
@@ -167,7 +184,13 @@ export function freezeTracking(
   );
   const { capitalMinor } = input;
   const configuration = { ...trackingConfig(plan), capitalMinor };
-  const { observation, issues, evidence, ordersKey } = readTracking(ports, accountId, plan);
+  const { observation, issues, evidence, ordersKey } = readTracking(
+    ports,
+    accountId,
+    plan,
+    undefined,
+    selectionKey,
+  );
   requireTracking(
     observation &&
       evidence &&

@@ -720,6 +720,136 @@ test('two valid leg reports must still agree on shared underlying identity and t
   }
 });
 
+// Script separate task completions without borrowing the viewer's clock.
+function sequence(edit = () => {}) {
+  const { client } = referenceLookup();
+  let count = 0;
+  const start = Date.parse(year + '-01-01T12:00:00Z');
+  return {
+    async write(...args) {
+      const result = await client.write(...args);
+      const report = result.data.ibkrOptions;
+      const index = count++;
+      const at = start + index * 2000;
+      result.taskId = 'read-' + index;
+      result.generatedAt = new Date(at + 1000).toISOString();
+      report.checkedAt = new Date(at).toISOString();
+      edit(report, result, index, start);
+      for (const source of result.sources) source.asOf = report.checkedAt;
+      return args[2].parse(result);
+    },
+  };
+}
+test('desktop study keeps the underlying listing and accepts sequential reads at an exact shared time boundary', async () => {
+  const client = sequence((report, _, index, start) => {
+    if (!index) return;
+    report.checkedAt = new Date(start + 1000).toISOString();
+    report.calls = ['0200.0000'];
+  });
+  const rows = await readPlan(client, plannedCombo);
+  assert.deepEqual(
+    rows.map((r) => [r.symbol, r.underlyingConid, r.listing]),
+    [
+      ['AAPL', '10', 'NASDAQ'],
+      ['AAPL', '10', 'NASDAQ'],
+    ],
+  );
+  assert.notEqual(rows[0].checkedAt, rows[1].checkedAt);
+  assert.doesNotMatch(JSON.stringify(rows), /DU1|taskId|accountId|netLimit|quantity|trigger/);
+  const other = await readPlan(
+    sequence((report, _, index) => {
+      if (index) report.listing = 'NYSE';
+    }),
+    comparison(plannedStock),
+  );
+  assert.equal(other[0].reference.conid, '121');
+});
+test('desktop study rejects a changed listing, missing month or strike and contradictory stock evidence for the whole group', async () => {
+  for (const [change, reason] of [
+    [
+      (r) => {
+        r.listing = 'NYSE';
+      },
+      /上市地/,
+    ],
+    [
+      (r) => {
+        r.months = ['FEB' + month.slice(-2)];
+      },
+      /到期月/,
+    ],
+    [
+      (r) => {
+        r.calls = [];
+      },
+      /行权价/,
+    ],
+    [
+      (r) => {
+        r.calls = ['200.0001'];
+      },
+      /行权价/,
+    ],
+    [
+      (r, task) => {
+        task.diagnostics.accounts = [
+          { accountId: 'DU2', environment: 'PAPER', evidence: 'REQUEST_ONLY' },
+        ];
+      },
+      /账户/,
+    ],
+    [
+      (r, task) => {
+        task.diagnostics.accounts = [
+          { accountId: 'DU1', environment: 'LIVE', evidence: 'SNAPSHOT_METADATA' },
+        ];
+      },
+      /账户/,
+    ],
+  ]) {
+    const client = sequence((report, result, index) => {
+      if (index) change(report, result);
+    });
+    await assert.rejects(readPlan(client, plannedCombo), reason);
+  }
+  const extra = sequence((r, _, index) => {
+    if (!index) r.calls = ['200'];
+  });
+  await assert.rejects(readPlan(extra, plannedCombo), /股票/);
+});
+test('desktop study rejects backwards, overlapping or reused evidence for a later leg or reference stock', async () => {
+  for (const spec of [plannedCombo, comparison(plannedStock)]) {
+    for (const delta of [-60000, 999]) {
+      const client = sequence((r, _, index, start) => {
+        if (index) r.checkedAt = new Date(start + delta).toISOString();
+      });
+      await assert.rejects(readPlan(client, spec), /时间顺序/);
+    }
+    const replayed = sequence((_, task) => {
+      task.taskId = 'read-0';
+    });
+    await assert.rejects(readPlan(replayed, spec), /查询编号/);
+  }
+});
+test('desktop study explains missing catalogue evidence from a blocked PAPER task without echoing raw broker text', async () => {
+  for (const [field, reason] of [
+    ['MONTH_NOT_LISTED', /到期月/],
+    ['STRIKE_NOT_LISTED', /行权价/],
+  ]) {
+    const blocked = sequence((_, task, index) => {
+      if (!index) return;
+      task.status = 'BLOCKED';
+      task.data = null;
+      task.missing = [{ field, reason: 'sensitive broker message' }];
+    });
+    await assert.rejects(readPlan(blocked, plannedCombo), (error) => {
+      assert.match(error.message, reason);
+      assert.doesNotMatch(error.message, /sensitive|DU1/);
+      return true;
+    });
+  }
+});
+
 test('order study distinguishes trigger-time exclusion, split-fill risk and conditional order types from ordinary limits', () => {
   const labels = blockedMeaning;
   assert.match(labels(oco), /触发时互斥.*成交联动/);

@@ -1,3 +1,4 @@
+import { comparePaperCloses } from './strategy-paper-close.ts';
 import { compareSavedPaper } from './strategy-paper-check.ts';
 import type { SavedPaperContext } from './strategy-paper-check.ts';
 import { settlementIssue } from '../../domain/src/strategy-settlement.ts';
@@ -232,12 +233,13 @@ export function createStrategyArena(
     detail(raw: unknown, context: ArenaContext) {
       const input = ArenaDetailSchema.parse(raw);
       if (
-        input.paperCheck &&
+        (input.paperCheck || input.paperClose) &&
         !(['broker', 'compute', 'portfolio'] as const).every((s) => input.allowedScopes.includes(s))
       )
         throw new TradingError('SCOPE_DENIED', '请先允许只读账户、私人研究和计算。', 403);
       access(input.allowedScopes, context);
-      const run = visible(input.allowedScopes).find(
+      const visibleRuns = visible(input.allowedScopes);
+      const run = visibleRuns.find(
         (r) => r.strategyId === input.strategyId && r.runId === input.runId,
       );
       if (!run)
@@ -314,6 +316,11 @@ export function createStrategyArena(
             }
           : {}),
       });
+      if (input.paperClose)
+        return {
+          ...detail,
+          paperClose: comparePaperCloses(detail, run, input.paperClose, context, repo.now()),
+        };
       if (!input.paperCheck) return detail;
       return {
         ...detail,
@@ -323,6 +330,7 @@ export function createStrategyArena(
           input.allowedScopes,
           context,
           repo.now(),
+          visibleRuns,
         ),
       };
     },

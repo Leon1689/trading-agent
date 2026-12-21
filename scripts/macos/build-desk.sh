@@ -3,16 +3,25 @@
 set -euo pipefail
 umask 077
 root="$(cd "$(dirname "$0")/../.." && pwd -P)"
+[[ $# = 1 || ( $# = 2 && "$2" = "--ibkr-only" ) ]] || { echo "Usage: build-desk.sh DEST [--ibkr-only]"; exit 1; }
 dest="$1"
+typeset -a labels
+labels=('trading agent IBKR')
+if [[ $# = 1 ]]; then
+  labels+=('trading agent' 'trading agent PAPER' 'trading agent 通知测试')
+fi
 runtime="$(command -v node)"
 [[ "$runtime" = /* && -x "$runtime" && -f "$root/apps/web/dist/index.html" ]] || { echo "Run npm ci and npm run build:web first."; exit 1; }
 mkdir -p "$dest"
-for label in 'trading agent' 'trading agent PAPER' 'trading agent 通知测试'; do
+for label in "${labels[@]}"; do
   [[ ! -e "$dest/$label.app" && ! -L "$dest/$label.app" ]] || { echo "Choose a fresh output directory."; exit 1; }
 done
 stage="$(mktemp -d "$dest/.launcher.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
-/usr/bin/swiftc -swift-version 5 -framework AppKit -module-cache-path "$stage/modules" "$root/scripts/macos/TradingAgent.swift" -o "$stage/TradingDesk"
+/usr/bin/swiftc -swift-version 5 -parse-as-library -framework AppKit -module-cache-path "$stage/modules" "$root/scripts/macos/IBKRDesk.swift" -o "$stage/IBKRDesk"
+if [[ $# = 1 ]]; then
+  /usr/bin/swiftc -swift-version 5 -framework AppKit -module-cache-path "$stage/modules" "$root/scripts/macos/TradingAgent.swift" -o "$stage/TradingDesk"
+fi
 mkdir "$stage/Trading.iconset"
 for size in 16 32 128 256 512; do
   /usr/bin/sips -s format png -z "$size" "$size" "$root/apps/web/public/icon.svg" --out "$stage/Trading.iconset/icon_${size}x${size}.png" >/dev/null
@@ -23,7 +32,9 @@ done
 function make_trading_app {
   local label="$1" kind="$2" paper="$3" bundle="$stage/$1.app/Contents"
   mkdir -p "$bundle/MacOS" "$bundle/Resources"
-  install -m 700 "$stage/TradingDesk" "$bundle/MacOS/TradingDesk"
+  local binary=TradingDesk
+  if [[ "$kind" = ibkr ]]; then binary=IBKRDesk; fi
+  install -m 700 "$stage/$binary" "$bundle/MacOS/TradingDesk"
   install -m 600 "$stage/Trading.icns" "$bundle/Resources/Trading.icns"
   local info="$bundle/Info.plist"
   /usr/bin/plutil -create xml1 "$info"
@@ -43,9 +54,13 @@ function make_trading_app {
   /usr/bin/codesign --force --sign - "$stage/$label.app"
   /usr/bin/codesign --verify --strict "$stage/$label.app"
 }
-make_trading_app "trading agent" research NO
-make_trading_app "trading agent PAPER" paper YES
-make_trading_app "trading agent 通知测试" alerts NO
-mv "$stage/trading agent 通知测试.app" "$dest/"
-mv "$stage/trading agent.app" "$dest/"
-mv "$stage/trading agent PAPER.app" "$dest/"
+make_trading_app "trading agent IBKR" ibkr NO
+if [[ $# = 1 ]]; then
+  make_trading_app "trading agent" research NO
+  make_trading_app "trading agent PAPER" paper YES
+  make_trading_app "trading agent 通知测试" alerts NO
+fi
+for label in "${labels[@]}"; do
+  mv -n "$stage/$label.app" "$dest/"
+  [[ ! -d "$stage/$label.app" ]] || { echo "Output already exists."; exit 1; }
+done

@@ -15,6 +15,7 @@ import {
   TrackingStatusSchema,
 } from '../../contracts/src/funding-tracking.ts';
 import { createAllocationFunding } from '../../infrastructure/src/allocation-funding-adapter.ts';
+import { budget, check } from './execution-protection-fixture.js';
 import { trackingBalances } from '../../domain/src/funding-tracking.ts';
 
 test('tracking is opt-in and shows a USD plan side by side with a dated independent observation', async (t) => {
@@ -496,4 +497,159 @@ test('tracking cannot go back to a snapshot older than the last comparable decis
   assert.equal(v.phase, 'REVIEW_REQUIRED');
   await assert.rejects(f.review(), { code: 'TRACKING_READ' });
   assert.equal(f.store.list('fundingDecision').length, 1);
+});
+
+async function checkedWork(t, seconds = 300) {
+  const f = trackingWork(t);
+  await f.status(true);
+  const saved = await f.approve();
+  f.budgets.save(
+    { ...budget, protection: { ...budget.protection, maxAgeSeconds: seconds } },
+    'HUMAN_UI',
+  );
+  const protect = () =>
+    f.budgets.reviewProtection(check, 'HUMAN_UI', actor.signal, actor.humanSessionId);
+  f.tick(500);
+  const risk = await protect();
+  assert.equal(risk.status, 'CHECKED');
+  const status = await f.status();
+  const request = { ...grant, refresh: false, useProtection: status.protectionOffer };
+  assert.ok(request.useProtection);
+  const adopt = (api = f.api) => api.status(request, actor);
+  return { ...f, protect, request, risk, adopt, saved };
+}
+
+test('shared protection only replaces the read, and independent tracking, funding, submit and warning approvals remain mandatory', async (t) => {
+  const f = await checkedWork(t);
+  const other = f.open(f.worker().store).tracking;
+  assert.equal((await other.status({ ...grant, refresh: false }, actor)).phase, 'REVIEW_REQUIRED');
+  assert.throws(() => f.api.review(startRequest(f.saved), actor), {
+    code: 'TRACKING_READ_CHANGED',
+  });
+  const next = await f.adopt(other);
+  assert.equal(next.phase, 'ACTIVE');
+  assert.equal(next.trackingRevision, f.saved.trackingRevision);
+  assert.deepEqual(next.lastDecision, f.saved.lastDecision);
+  await assert.rejects(f.adopt(), { code: 'TRACKING_READ_CHANGED' });
+  assert.equal(f.state.read, 2);
+  assert.equal(f.calls.submit, 0);
+  const draft = await f.prepare();
+  assert.ok(f.service.require(draft));
+  f.calls.warning = true;
+  const review = (row, action) => f.orders.human.review({ ...f.version(row), action });
+  const card = review(draft, 'SUBMIT');
+  assert.equal(card.budgetAssessment.protection.receivedAt, next.observation.receivedAt);
+  assert.equal(f.calls.submit, 0);
+  const warning = await f.confirm(card);
+  assert.equal(warning.status, 'AWAITING_BROKER_REPLY');
+  assert.equal(f.calls.submit, 1);
+  const reply = review(warning, 'REPLY');
+  assert.equal(f.calls.reply, 0);
+  assert.equal((await f.approve(null)).phase, 'PAUSED');
+  await assert.rejects(f.confirm(reply));
+  assert.equal(f.calls.reply, 0);
+});
+
+test('the earlier of protection, valuation and plan expiry binds the offer, confirmation and every order', async (t) => {
+  const f = await checkedWork(t, 12);
+  const expires = f.risk.expiresAt;
+  assert.equal(f.request.useProtection.expiresAt, expires);
+  assert.equal((await f.adopt()).observation.expiresAt, expires);
+  const card = await f.review();
+  assert.equal(card.expiresAt, expires);
+  const draft = await f.prepare();
+  const order = f.orders.human.review({ ...f.version(draft), action: 'SUBMIT' });
+  f.tick(12000);
+  assert.throws(() => f.confirmCard(card), { code: 'TRACKING_CONFIRMATION' });
+  assert.equal((await f.status()).observation, null);
+  await assert.rejects(f.confirm(order));
+  assert.equal(f.calls.submit, 0);
+  const second = await checkedWork(t);
+  assert.equal(Date.parse(second.request.useProtection.expiresAt), second.now() + 299500);
+  second.tick(299500);
+  await assert.rejects(second.adopt(), { code: 'TRACKING_READ_CHANGED' });
+});
+
+test('failed and outstanding protection reads immediately revoke an adopted sample across workers; tracking pause remains separate', async (t) => {
+  const f = await checkedWork(t);
+  await f.adopt();
+  const card = await f.review();
+  const other = f.open(f.worker().store).tracking;
+  const local = () => other.status({ ...grant, refresh: false }, actor);
+  const request = Promise.withResolvers();
+  f.state.pause = () => request.promise;
+  const pending = f.protect();
+  assert.equal((await local()).observation, null);
+  assert.throws(() => f.confirmCard(card), { code: 'TRACKING_READ_CHANGED' });
+  request.reject(Error('fixture unavailable'));
+  await assert.rejects(pending, { code: 'PROTECTION_READ_FAILED' });
+  assert.equal((await local()).protectionOffer, undefined);
+  assert.equal((await f.approve(null)).phase, 'PAUSED');
+  f.state.pause = null;
+  await f.protect();
+  const next = await local();
+  assert.ok(next.protectionOffer);
+  const adopted = await other.status(
+    { ...grant, refresh: false, useProtection: next.protectionOffer },
+    actor,
+  );
+  assert.equal(adopted.phase, 'PAUSED');
+  assert.equal((await f.approve()).lastDecision.action, 'RESUME');
+  assert.equal(f.calls.submit, 0);
+});
+
+test('protection cannot recover a failed tracking read, a different gateway, a changed gate or a superseded offer', async (t) => {
+  for (const change of [
+    async (f) => {
+      f.state.pause = () => {
+        throw Error('down');
+      };
+      await assert.rejects(f.status(true));
+      f.state.pause = null;
+      await f.protect();
+    },
+    async (f) => {
+      f.state.endpoints = ['different', 'different'];
+    },
+    async (f) => {
+      f.store.put('brokerReadConnection', 'ibkr-read', { enabled: true, observation: null }, 0);
+      await f.protect();
+    },
+    async (f) => {
+      f.state.ids = [];
+    },
+    async (f) => {
+      f.save();
+    },
+    async (f) => {
+      f.budgets.save({ ...budget, revision: 1, status: 'PAUSED' }, 'HUMAN_UI');
+    },
+    async (f) => {
+      f.app.human.pause(f.arg(), f.ctx);
+    },
+  ]) {
+    const f = await checkedWork(t);
+    await change(f);
+    assert.equal((await f.status()).protectionOffer, undefined);
+    await assert.rejects(f.adopt(), { code: 'TRACKING_READ_CHANGED' });
+    assert.equal(f.store.list('fundingDecision').length, 1);
+    assert.equal((await f.approve(null)).phase, 'PAUSED');
+    assert.equal(f.calls.submit, 0);
+  }
+});
+
+test('an unavailable budget record blocks protected reuse but never prevents a separate pause', async (t) => {
+  const f = await checkedWork(t);
+  await f.adopt();
+  f.store.db
+    .prepare(
+      "UPDATE records SET body=json_remove(body,'$.protection') WHERE kind='executionBudget' AND id=?",
+    )
+    .run('DU1');
+  const unavailable = await f.status();
+  assert.equal(unavailable.phase, 'REVIEW_REQUIRED');
+  assert.equal(unavailable.observation, null);
+  assert.equal(unavailable.protectionOffer, undefined);
+  assert.equal((await f.approve(null)).phase, 'PAUSED');
+  assert.equal(f.calls.submit, 0);
 });

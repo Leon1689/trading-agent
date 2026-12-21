@@ -69,19 +69,21 @@ function verifyBase(baseUrl) {
 }
 // The selected account is pinned in memory for this process only. Do not switch accounts or
 // modify any existing application's config, watch lists, approvals, records or connection policy.
-export async function discoverPaper(argv) {
+export async function discoverPaper(argv, signal) {
   const { mode, baseUrl } = paperOptions(argv);
-  const id = await verifyPaperSession(baseUrl);
+  const id = await verifyPaperSession(baseUrl, signal);
   return { mode, config: readConfiguration(baseUrl, id) };
 }
-export async function verifyPaperSession(baseUrl) {
+export async function verifyPaperSession(baseUrl, signal) {
+  signal?.throwIfAborted();
   verifyBase(baseUrl);
   if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') refuse('TLS');
+  const deadline = AbortSignal.timeout(15000);
   const res = await fetch(baseUrl + '/iserver/auth/status', {
     method: 'POST',
     headers: { accept: 'application/json', 'user-agent': 'trading-agent/3.5.0' },
     redirect: 'error',
-    signal: AbortSignal.timeout(15000),
+    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
   });
   if (!res.ok) {
     await res.body?.cancel();
@@ -112,10 +114,10 @@ export async function verifyPaperSession(baseUrl) {
     maxBytes: 2097152,
     minIntervalMs: 250,
   });
-  const accounts = await transport.get('ibkr', '/iserver/accounts');
+  const accounts = await transport.get('ibkr', '/iserver/accounts', {}, {}, signal);
   const selected = selectedPaperAccount(accounts);
   // The per-provider timer is local to each instance. Respect pacing across the handoff too.
-  await wait(5200);
+  await wait(5200, undefined, { signal });
   return selected;
 }
 function validateReadProfile(config) {
@@ -190,13 +192,16 @@ export async function checkSnapshot(input) {
   // Never log account numbers, holdings, balances, URLs with credentials, or upstream responses.
   return summary;
 }
-export async function openWorkbench(input, mobile) {
+export async function openWorkbench(input, mobile, signal) {
+  signal?.throwIfAborted();
   const config = validateReadProfile(input);
   const { startTradingServer } = await import('../apps/api/server.js');
+  signal?.throwIfAborted();
   const directory = mkdtempSync(join(tmpdir(), 'trading-agent-paper-'));
   let app;
   try {
     app = await startTradingServer({ home: join(directory, 'isolated'), config, port: 0, mobile });
+    signal?.throwIfAborted();
     if (
       app.runtime.config.execution.mode !== 'READ_ONLY' ||
       app.runtime.config.execution.ibkr ||
@@ -217,8 +222,11 @@ export async function openWorkbench(input, mobile) {
       },
     };
   } catch (e) {
-    await app?.close();
-    rmSync(directory, { recursive: true, force: true });
+    try {
+      await app?.close();
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
     throw e;
   }
 }

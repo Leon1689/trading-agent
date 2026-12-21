@@ -2,6 +2,7 @@ import { isIbkrPaperAccountId } from '../../../../../packages/contracts/src/acco
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import {
+  matchesProtectionOffer,
   TrackingStatusSchema,
   TrackingChallengeSchema,
   TrackingReleaseResultSchema,
@@ -14,7 +15,7 @@ import type { ApiClient } from '../../shared/api.ts';
 import { useI18n } from '../../shared/i18n.tsx';
 import { UiInputError } from '../../shared/input-error.ts';
 import { ErrorNotice } from '../../shared/ui.tsx';
-import { onBrokerReadChange } from '../../shared/broker-read-events.ts';
+import { brokerReadChanged, onBrokerReadChange } from '../../shared/broker-read-events.ts';
 import { budgetMinor } from './execution-budget-input.ts';
 import { FundingHistory, FundingReview } from './FundingReview.tsx';
 
@@ -90,16 +91,19 @@ export function FundingTracking({
       update([]);
     };
     const remove = onBrokerReadChange(stop);
+    const unsubscribe = onBrokerReadChange(clear, 'protection-read');
     window.addEventListener('pagehide', stop);
     return () => {
       remove();
+      unsubscribe();
       window.removeEventListener('pagehide', stop);
       current.current?.abort();
       discard();
     };
   }, [clear, discard]);
   useEffect(() => {
-    const end = card?.expiresAt ?? info?.observation?.expiresAt;
+    const source = info?.observation ?? info?.protectionOffer;
+    const end = card?.expiresAt ?? source?.expiresAt;
     if (!end) return;
     const timeout = window.setTimeout(
       () => {
@@ -109,7 +113,7 @@ export function FundingTracking({
           check(false);
           fail(new UiInputError('跟踪确认卡已失效，请重新核对。'));
         }
-        if (info?.observation && Date.parse(info.observation.expiresAt) <= Date.now()) mark(true);
+        if (source && Date.parse(source.expiresAt) <= Date.now()) mark(true);
       },
       Math.max(0, Date.parse(end) - Date.now()),
     );
@@ -133,20 +137,23 @@ export function FundingTracking({
       }
     }
   }
-  function load(refresh: boolean): void {
+  function load(refresh: boolean, useProtection?: TrackingStatus['protectionOffer']): void {
     void run(async (signal) => {
+      if (refresh) brokerReadChanged('funding-read');
       show(null);
       mark(false);
       setAmount('');
       const result = await client.write(
         '/api/human/funding/status',
-        { ...bound, refresh },
+        { ...bound, refresh, ...(useProtection ? { useProtection } : {}) },
         TrackingStatusSchema,
         'POST',
         signal,
       );
       signal.throwIfAborted();
       sameSelection(result, accountId, selectionRevision);
+      if (useProtection && !matchesProtectionOffer(result, useProtection))
+        throw new UiInputError('跟踪依据已变化，请重新核对资金计划。');
       show(result);
     });
   }
@@ -287,7 +294,14 @@ export function FundingTracking({
           {saved !== null && (
             <p role="status">{t('跟踪版本 {v} 已保存。未划款，未提交订单。', { v: saved })}</p>
           )}
-          {info && <FundingHistory value={info} expired={expired} />}
+          {info && (
+            <FundingHistory
+              value={info}
+              expired={expired}
+              busy={busy}
+              onAdopt={(offer) => load(false, offer)}
+            />
+          )}
           {info?.plan && (
             <>
               <label>

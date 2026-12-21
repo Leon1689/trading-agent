@@ -3,6 +3,7 @@ import {
   ExecutionProtectionReview,
   ProtectionStamp,
 } from './ExecutionProtection.tsx';
+import { brokerReadChanged } from '../../shared/broker-read-events.ts';
 import { useI18n } from '../../shared/i18n.tsx';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -80,6 +81,7 @@ function BudgetForm({
         SavedExecutionBudgetSchema,
         'PUT',
       );
+      brokerReadChanged('protection-read');
       onSaved();
     } catch (failure) {
       setError(failure);

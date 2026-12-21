@@ -355,3 +355,31 @@ test('stock observations use exact six-decimal quantities rather than floating t
     true,
   );
 });
+
+test('a conflicting cancellation cannot remove collateral, including fractional stock observations', () => {
+  for (const [fields, remaining] of [
+    [{ assetClass: 'OPTION', quantity: 1 }, 1],
+    [{ assetClass: 'STOCK', quantity: 0.3 }, 0.3],
+  ]) {
+    const receipt = {
+      status: 'Cancelled',
+      snapshot: true,
+      filledQuantity: 0,
+      remainingQuantity: 0,
+    };
+    const was = order('held', fields, { receipt });
+    for (const extra of [
+      { remaining },
+      { order_ref: 'other' },
+      { filled: remaining },
+      { order_status: 'Submitted' },
+    ]) {
+      assert.equal(
+        wheelOrderResources(candidate, [{ ...was, receipt: { ...receipt, ...extra } }]).unresolved,
+        true,
+        JSON.stringify(extra),
+      );
+    }
+    assert.equal(wheelOrderResources(candidate, [was]).unresolved, false);
+  }
+});

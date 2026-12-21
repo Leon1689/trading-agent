@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OrderApplication } from '../../application/src/orders.ts';
 import { orderState, transitionOrder } from '../../domain/src/order-state.ts';
-import { OrderStateSchema } from '../../contracts/src/orders.ts';
+import { OrderStateSchema, OrderRecordSchema } from '../../contracts/src/orders.ts';
 
 const fields = {
   accountId: 'DU1',
@@ -24,6 +24,7 @@ function fixture() {
   const state = {
     now: Date.parse('2026-12-06T04:00:00.000Z'),
     enabled: true,
+    sessionCalls: 0,
     submitCalls: 0,
     replyCalls: 0,
     cancelCalls: 0,
@@ -70,6 +71,8 @@ function fixture() {
   const gateway = {
     preview: async () => (state.preview ? state.preview() : { amount: '200 USD' }),
     session: async (accountId) => {
+      state.sessionCalls++;
+      state.onSession?.();
       assert.equal(accountId, 'DU1');
     },
     positionEffect: async () => {},
@@ -263,6 +266,189 @@ test('each broker warning requires a new human capability; decline is a separate
   assert.equal(row.state.kind, 'DECLINED');
   assert.equal(f.state.replyCalls, 2);
   assert.equal(f.state.submitCalls, 1);
+});
+
+test('review requires the same preview, terms and contract that were priced', async () => {
+  for (const change of [
+    (row) => {
+      row.fields.limitPrice = '109.00';
+    },
+    (row) => {
+      row.preview.amount = '999 USD';
+    },
+    (row) => {
+      row.expiresAt = '2030-01-01T00:00:00Z';
+    },
+    (row) => {
+      row.clientOrderId = 'other-preview';
+    },
+    (row) => {
+      delete row.previewHash;
+    },
+    (row) => {
+      row.preview = null;
+    },
+  ]) {
+    const f = fixture();
+    const original = await f.preview();
+    change(f.records.get(original.id));
+    assert.throws(() => f.review(original), { code: 'PREVIEW_EXPIRED' });
+    assert.equal(f.records.get(original.id).approval, null);
+    assert.equal(f.state.sessionCalls, 0);
+    const updated = await f.app.prepare({ id: original.id, revision: original.revision });
+    assert.equal(f.review(updated).state.kind, 'AWAITING_HUMAN');
+  }
+});
+
+test('frozen terms must still match before session checks and inside the reservation', async () => {
+  for (const change of [
+    (row) => {
+      row.fields.quantity++;
+    },
+    (row) => {
+      row.preview.amount = '999 USD';
+    },
+    (row) => {
+      row.clientOrderId = 'different-client-order';
+    },
+    (row) => {
+      row.expiresAt = '2030-01-01T00:00:00Z';
+    },
+    (row) => {
+      row.approval.expiresAt += 1000;
+    },
+    (row) => {
+      row.approval.action = 'CANCEL';
+    },
+    (row) => {
+      row.lookupGap = { since: row.expiresAt, detail: { kind: 'UNVERIFIED' } };
+    },
+  ]) {
+    const f = fixture();
+    const held = f.review(await f.preview());
+    change(f.records.get(held.id));
+    await assert.rejects(f.confirm(held), { code: 'CONFIRMATION_REQUIRED' });
+    assert.equal(f.state.sessionCalls, 0);
+    assert.equal(f.state.submitCalls + f.state.replyCalls + f.state.cancelCalls, 0);
+  }
+  const f = fixture();
+  const held = f.review(await f.preview());
+  f.state.onSession = () => {
+    f.records.get(held.id).fields.limitPrice = '110.00';
+  };
+  await assert.rejects(f.confirm(held), { code: 'CONFIRMATION_REQUIRED' });
+  assert.equal(f.state.sessionCalls, 1);
+  assert.equal(f.state.submitCalls, 0);
+  assert.equal(f.records.get(held.id).status, 'PREVIEWED');
+});
+
+test('a new session check cannot extend an expiring review or change its identity', async () => {
+  const f = fixture();
+  const card = f.review(await f.preview());
+  f.state.onSession = () => {
+    f.state.now = Date.parse(card.confirmationExpiresAt);
+  };
+  await assert.rejects(f.confirm(card), { code: 'CONFIRMATION_REQUIRED' });
+  assert.equal(f.state.sessionCalls, 1);
+  assert.equal(f.state.submitCalls, 0);
+  assert.equal(f.records.get(card.id).status, 'PREVIEWED');
+});
+
+test('a human card cannot outlive the preview or option cutoff, but release and fresh review remain possible', async () => {
+  const f = fixture();
+  const row = await f.preview();
+  f.state.now = Date.parse(row.expiresAt) - 1000;
+  const held = f.review(row);
+  assert.equal(held.confirmationExpiresAt, row.expiresAt);
+  f.state.now += 1000;
+  await assert.rejects(f.confirm(held), { code: 'CONFIRMATION_REQUIRED' });
+  assert.equal(f.state.sessionCalls, 0);
+  const released = f.app.human.release({
+    id: held.id,
+    revision: held.revision,
+    confirmationToken: held.confirmationToken,
+  });
+  assert.throws(() => f.review(released), { code: 'PREVIEW_EXPIRED' });
+  const fresh = f.review(await f.app.prepare({ id: row.id, revision: released.revision }));
+  assert.equal((await f.confirm(fresh)).status, 'ACKNOWLEDGED');
+
+  const g = fixture();
+  g.state.now = Date.parse('2026-12-06T23:59:45Z');
+  const option = g.app.upsert({
+    fields: {
+      ...fields,
+      assetClass: 'OPTION',
+      expiration: '2026-12-07',
+      right: 'PUT',
+      strike: '95.00',
+      multiplier: 100,
+    },
+  });
+  const card = g.review(await g.app.prepare({ id: option.id, revision: option.revision }));
+  assert.equal(card.confirmationExpiresAt, '2026-12-07T00:00:00.000Z');
+});
+
+test('warnings, reply identity and cancellation target stay frozen even for non-submitting actions', async () => {
+  for (const action of ['REPLY', 'DECLINE']) {
+    for (const change of [
+      (row) => {
+        row.warnings = ['different warning'];
+      },
+      (row) => {
+        row.replyId = 'other-reply';
+      },
+    ]) {
+      const f = fixture();
+      f.state.response = [{ id: 'warning-1', message: ['Review terms'] }];
+      const warned = await f.confirm(f.review(await f.preview()));
+      const held = f.review(warned, action);
+      change(f.records.get(held.id));
+      await assert.rejects(f.confirm(held), { code: 'CONFIRMATION_REQUIRED' });
+      assert.equal(f.state.replyCalls, 0);
+    }
+  }
+  const f = fixture();
+  const active = await f.confirm(f.review(await f.preview()));
+  f.state.now += 600000;
+  const held = f.review(active, 'CANCEL');
+  f.records.get(held.id).brokerOrderId = '102';
+  await assert.rejects(f.confirm(held), { code: 'CONFIRMATION_REQUIRED' });
+  assert.equal(f.state.cancelCalls, 0);
+});
+
+test('expired previews still allow explicit decline or cancellation, never positive replies', async () => {
+  for (const action of ['DECLINE', 'CANCEL']) {
+    const f = fixture();
+    if (action === 'DECLINE') f.state.response = [{ id: 'w1', message: ['Review terms'] }];
+    const submitted = await f.confirm(f.review(await f.preview()));
+    f.state.now += 600000;
+    if (action === 'DECLINE') {
+      assert.throws(() => f.review(submitted, 'REPLY'), { code: 'PREVIEW_EXPIRED' });
+      f.state.response = [];
+    }
+    const held = f.review(submitted, action);
+    assert.equal(Date.parse(held.confirmationExpiresAt), f.state.now + 120000);
+    assert.equal(
+      (await f.confirm(held)).status,
+      action === 'DECLINE' ? 'DECLINED' : 'CANCEL_PENDING',
+    );
+  }
+});
+
+test('old approval records remain readable and releasable, but require a new explicit review', async () => {
+  const f = fixture();
+  const old = f.review(await f.preview());
+  const record = f.records.get(old.id);
+  delete record.approval.termsHash;
+  assert.equal(OrderRecordSchema.safeParse(record).success, true);
+  await assert.rejects(f.confirm(old), { code: 'CONFIRMATION_REQUIRED' });
+  assert.equal(f.state.sessionCalls, 0);
+  const released = f.app.human.release({
+    id: old.id,
+    revision: old.revision,
+    confirmationToken: old.confirmationToken,
+  });
+  assert.equal((await f.confirm(f.review(released))).status, 'ACKNOWLEDGED');
 });
 
 test('preview invalidation and actor/chat boundaries survive the typed migration', async () => {
@@ -1034,5 +1220,74 @@ test('IBKR reconnect: missing lists and detail-only results never release a part
   assert.equal(last.state.kind, 'CANCELLED');
   assert.equal(last.lookupGap, undefined);
   assert.equal(last.receipt.filledQuantity, 1);
+  assert.equal(f.state.cancelCalls, 0);
+});
+
+test('IBKR: a non-final closed or pending-cancel report cannot authorize another cancellation or replacement plan', async () => {
+  for (const status of [
+    'PendingCancel',
+    'PreCancelled',
+    'Filled',
+    'Canceled',
+    'Cancelled',
+    'Rejected',
+    'Expired',
+  ]) {
+    const f = fixture();
+    f.state.response = [{ order_id: '101', order_status: status }];
+    const row = await f.confirm(f.review(await f.preview()));
+    assert.equal(row.state.kind, 'ACKNOWLEDGED');
+    assert.throws(() => f.review(row, 'CANCEL'), { code: 'INTENT_STATE' }, status);
+    assert.throws(
+      () =>
+        f.app.human.planReplacement(row.id, {
+          revision: row.revision,
+          targetTotalQuantity: 2,
+          limitPrice: '9.00',
+        }),
+      { code: 'REPLACEMENT_CONFLICT' },
+      status,
+    );
+    assert.equal(f.records.get(row.id).approval, null);
+    assert.equal(f.state.cancelCalls, 0);
+    f.state.receipt = {
+      orderId: '101',
+      status: 'Submitted',
+      snapshot: true,
+      filledQuantity: 1,
+      remainingQuantity: 1,
+    };
+    const verified = await f.app.refresh({ id: row.id });
+    const card = f.review(verified, 'CANCEL');
+    assert.equal(card.state.kind, 'AWAITING_HUMAN');
+    assert.equal(f.state.cancelCalls, 0);
+    assert.equal((await f.confirm(card)).state.kind, 'CANCEL_PENDING');
+    assert.equal(f.state.cancelCalls, 1);
+  }
+});
+
+test('IBKR: zero remaining or an unknown status from a refresh cannot produce a fresh cancellation card', async () => {
+  for (const patch of [
+    { status: 'Submitted', filledQuantity: 2, remainingQuantity: 0 },
+    { status: 'Unrecognized' },
+  ]) {
+    const f = fixture();
+    const original = await f.confirm(f.review(await f.preview()));
+    f.state.receipt = { orderId: '101', snapshot: true, ...patch };
+    const row = await f.app.refresh({ id: original.id });
+    assert.throws(() => f.review(row, 'CANCEL'), { code: 'INTENT_STATE' });
+    assert.equal(f.state.cancelCalls, 0);
+  }
+});
+
+test('IBKR: an old cancellation card cannot send another request once a pending cancellation is reported', async () => {
+  const f = fixture();
+  const original = await f.confirm(f.review(await f.preview()));
+  const card = f.review(original, 'CANCEL');
+  const old = f.records.get(original.id);
+  const pending = { ...old, receipt: { ...old.receipt, status: 'PendingCancel' } };
+  f.records.set(original.id, pending);
+  await assert.rejects(f.confirm(card), { code: 'INTENT_STATE' });
+  assert.deepEqual(f.records.get(original.id), pending);
   assert.equal(f.state.cancelCalls, 0);
 });

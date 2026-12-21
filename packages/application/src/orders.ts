@@ -1,14 +1,20 @@
 import {
   PaperCancellationResponseSchema,
+  PaperReplyIdSchema,
   PaperDeclineResponseSchema,
   PaperSubmissionResponseSchema,
 } from '../../contracts/src/ibkr-paper.ts';
 import type { PaperConversions } from './paper-conversion.ts';
 import type { PaperAmendments } from './paper-amendment.ts';
 import { budgetBlockCode } from '../../domain/src/execution-budget.ts';
-import { HumanReleaseResultSchema } from '../../contracts/src/api.ts';
+import {
+  HumanReleaseResultSchema,
+  ReviewedLimitFieldsSchema,
+  reviewDeadline,
+} from '../../contracts/src/api.ts';
 import {
   orderReceiptQuantities,
+  receiptEvidenceMatches,
   preservesObservedFill,
 } from '../../domain/src/order-receipt-quantities.ts';
 import { RequestCorrelationSchema } from '../../contracts/src/run-diagnostics.ts';
@@ -31,6 +37,7 @@ import type { WheelOrderResourceLink } from '../../domain/src/wheel-order-resour
 import { mergeOrderFields } from '../../domain/src/order-edits.ts';
 import { orderResourceState } from '../../domain/src/order-resources.ts';
 import {
+  CancellableReceiptSchema,
   HumanConfirmSchema,
   HumanReviewSchema,
   OrderFieldsSchema,
@@ -48,9 +55,10 @@ import {
   orderState,
   transitionOrder,
 } from '../../domain/src/order-state.ts';
-import { receiptFingerprintPayload, terminalReceipt } from '../../domain/src/order-monitor.ts';
+import { receiptFingerprintPayload } from '../../domain/src/order-monitor.ts';
 import type {
   BrokerOutcomeState,
+  OrderApproval,
   OrderBody,
   OrderDependencies,
   OrderEvent,
@@ -208,6 +216,9 @@ export class OrderApplication {
     const { approval: _approval, replyId: _replyId, ...safe } = row;
     return {
       ...safe,
+      ...(row.replacementPlan
+        ? { replacementDraftQuantity: this.replacements.remaining(row) }
+        : {}),
       ...(row.lookupGap
         ? {
             reconciliation: 'NOT_FOUND_NOT_PROOF_OF_FAILURE',
@@ -219,8 +230,7 @@ export class OrderApplication {
       mode: 'IBKR_PAPER',
       synthetic: this.dependencies.fixtureSnapshot === true,
       executionResultIsFill:
-        row.receipt?.status === 'Filled' &&
-        terminalReceipt(row.receipt, row.fields.quantity, row.fields.assetClass),
+        row.receipt?.status === 'Filled' && orderReceiptQuantities(row).terminal,
     };
   }
 
@@ -449,16 +459,17 @@ export class OrderApplication {
     checkpoint(signal, guard);
     this.replacements.validate(row);
     this.checkUnresolvedOriginal(row);
+    const expiresAt = new Date(
+      this.dependencies.now() + this.dependencies.previewTtlMs(),
+    ).toISOString();
     return this.public(
       this.save(
         id,
         {
           ...row,
           preview,
-          previewHash: this.dependencies.hash({ fields: row.fields, preview }),
-          expiresAt: new Date(
-            this.dependencies.now() + this.dependencies.previewTtlMs(),
-          ).toISOString(),
+          previewHash: this.previewHash({ ...row, preview, expiresAt }),
+          expiresAt,
           approval: null,
         },
         next,
@@ -487,23 +498,33 @@ export class OrderApplication {
             prior.id !== row.id &&
             prior.fields.accountId === accountId &&
             prior.fields.conid === conid &&
-            (prior.receipt?.status === 'Inactive' || !!prior.lookupGap),
+            (prior.receipt?.status === 'Inactive' ||
+              !!prior.lookupGap ||
+              !receiptEvidenceMatches(prior)),
         ),
       'POSITION_ORDER_CONFLICT',
       '同一账户和合约存在未激活或待核实的原单，请先查单。',
       409,
     );
   }
-  fresh(row: OrderRecord): void {
+  private previewHash({ id, clientOrderId, fields, preview, expiresAt }: OrderRecord): string {
+    return this.dependencies.hash({ id, clientOrderId, fields, preview, expiresAt });
+  }
+  fresh(row: OrderRecord): number {
     this.replacements.validate(row);
     this.checkUnresolvedOriginal(row);
     this.check(
-      row.expiresAt && Date.parse(row.expiresAt) > this.dependencies.now(),
+      row.preview &&
+        row.expiresAt &&
+        Date.parse(row.expiresAt) > this.dependencies.now() &&
+        ReviewedLimitFieldsSchema.safeParse(row.fields).success &&
+        row.previewHash === this.previewHash(row),
       'PREVIEW_EXPIRED',
-      '预览已过期，请重新预览并核对。',
+      '预览已过期或条款已变化，请重新预览并核对。',
       409,
     );
     this.activeContract(row.fields);
+    return reviewDeadline(row.expiresAt, row.fields);
   }
   wheel(
     row: OrderRecord,
@@ -604,34 +625,27 @@ export class OrderApplication {
       '当前状态不能核对这个人工动作。',
       409,
     );
+    if (action === 'REPLY' || action === 'DECLINE')
+      this.check(
+        PaperReplyIdSchema.safeParse(row.replyId).success &&
+          row.warnings?.some((text) => text.trim()),
+        'INTENT_STATE',
+        '缺少可核对的券商警告或回复标识。',
+        409,
+      );
+    const previewDeadline = action === 'SUBMIT' || action === 'REPLY' ? this.fresh(row) : Infinity;
     let wheel: Record<string, unknown> | null = null;
     if (action === 'SUBMIT') {
-      this.fresh(row);
       wheel = this.wheel(row, wheelEvidence, resourceLinks);
     }
     if (action === 'REPLY') {
-      this.fresh(row);
       wheel = this.wheel(
         row,
         object(row.wheel?.input) ? row.wheel.input : undefined,
         this.storedResourceLinks(row.wheel),
       );
     }
-    if (action === 'CANCEL')
-      this.check(
-        row.amendment?.stage !== 'SUBMITTING' && row.amendment?.stage !== 'AWAITING_REPLY',
-        'AMENDMENT_PENDING',
-        '先核对同一订单尚未解决的改单。',
-        409,
-      );
-    if (action === 'CANCEL')
-      this.check(
-        row.brokerOrderId &&
-          !['Filled', 'Cancelled', 'Canceled'].includes(row.receipt?.status ?? ''),
-        'INTENT_STATE',
-        '当前状态不可请求撤单。',
-        409,
-      );
+    if (action === 'CANCEL') this.canCancel(row);
     const budgetAssessment =
       action === 'SUBMIT' || action === 'REPLY'
         ? (this.dependencies.budget?.assess(row) ?? null)
@@ -649,7 +663,7 @@ export class OrderApplication {
       ? this.parse(FrozenCoverageSchema, wheel.result)
       : undefined;
     const boundSnapshot = object(wheel?.input) ? wheel.input.snapshotBinding : undefined;
-    const approval = {
+    const approval: OrderApproval = {
       ...(accountResourceReview ? { accountResourceVersion: accountResourceReview.version } : {}),
       tokenHash: this.dependencies.hash(confirmationToken),
       budgetPolicyRevision: budgetAssessment?.policyRevision ?? null,
@@ -657,10 +671,11 @@ export class OrderApplication {
         ? { protectionVersion: budgetAssessment.protection.fingerprint }
         : {}),
       action,
-      expiresAt: this.dependencies.now() + 120000,
+      expiresAt: Math.min(this.dependencies.now() + 120000, previewDeadline),
       previewHash: row.previewHash,
       wheel: wheel ?? row.wheel ?? null,
     };
+    approval.termsHash = this.termsHash(row, approval, revision + 1);
     const next = this.save(
       id,
       {
@@ -724,20 +739,89 @@ export class OrderApplication {
       });
     });
   }
+  // Bind the action and its actual target, including a single specific broker warning.
+  private termsHash(row: OrderRecord, approval: OrderApproval, revision: number): string {
+    return this.dependencies.hash({
+      revision,
+      status: row.status,
+      terms: this.previewHash(row),
+      brokerOrderId: row.brokerOrderId,
+      replyId: row.replyId,
+      warnings: row.warnings,
+      receipt: row.receipt,
+      amendment: row.amendment,
+      replacementOrigin: row.replacementOrigin,
+      replacementPlan: row.replacementPlan,
+      action: approval.action,
+      tokenHash: approval.tokenHash,
+      expiresAt: approval.expiresAt,
+      previewHash: approval.previewHash,
+      accountResourceVersion: approval.accountResourceVersion,
+      protectionVersion: approval.protectionVersion,
+      budgetPolicyRevision: approval.budgetPolicyRevision,
+      wheel: approval.wheel,
+    });
+  }
+  private reviewedResources(row: OrderRecord, approval: OrderApproval): OrderApproval['wheel'] {
+    const current = this.accountResourceReview(row);
+    this.check(
+      approval.accountResourceVersion === current.version,
+      'ACCOUNT_RESOURCES_CHANGED',
+      '核对后账户订单或成交状态已变化；原确认卡不能继续使用。请刷新账户、股份/现金与全部义务，再重新核对。',
+      409,
+    );
+    return this.wheel(
+      row,
+      object(approval.wheel?.input) ? approval.wheel.input : undefined,
+      this.storedResourceLinks(approval.wheel),
+    );
+  }
+  private canCancel(row: OrderRecord): void {
+    this.check(
+      row.amendment?.stage !== 'SUBMITTING' && row.amendment?.stage !== 'AWAITING_REPLY',
+      'AMENDMENT_PENDING',
+      '先核对同一订单尚未解决的改单。',
+      409,
+    );
+    this.check(
+      row.brokerOrderId && CancellableReceiptSchema.safeParse(row.receipt).success,
+      'INTENT_STATE',
+      '当前状态不可请求撤单。',
+      409,
+    );
+  }
+  private requireApproval(row: OrderRecord, revision: number, token: string): OrderApproval {
+    const approval = row.approval;
+    this.check(
+      row.revision === revision &&
+        approval &&
+        approval.tokenHash === this.dependencies.hash(token) &&
+        approval.expiresAt > this.dependencies.now() &&
+        approval.previewHash === row.previewHash &&
+        !row.lookupGap &&
+        canReview(orderState(row), approval.action) &&
+        approval.termsHash,
+      'CONFIRMATION_REQUIRED',
+      '确认凭证无效、过期或订单已改变，请重新核对。',
+      403,
+    );
+    if (approval.action === 'CANCEL') this.canCancel(row);
+    if (approval.termsHash !== this.termsHash(row, approval, revision)) {
+      // Keep the specific local account or Wheel diagnosis, but never proceed on a mismatch.
+      if (approval.action === 'SUBMIT' || approval.action === 'REPLY')
+        this.reviewedResources(row, approval);
+      throw this.dependencies.createError(
+        'CONFIRMATION_REQUIRED',
+        '冻结条款已变化，请重新核对。',
+        403,
+      );
+    }
+    return approval;
+  }
   private reserve(id: string, revision: number, token: string): OrderRecord {
     return this.dependencies.repository.transaction(() => {
       const row = this.dependencies.repository.require(id);
-      const approval = row.approval;
-      this.check(
-        row.revision === revision &&
-          approval &&
-          approval.tokenHash === this.dependencies.hash(token) &&
-          approval.expiresAt > this.dependencies.now() &&
-          approval.previewHash === row.previewHash,
-        'CONFIRMATION_REQUIRED',
-        '确认凭证无效、过期或订单已改变，请重新核对。',
-        409,
-      );
+      const approval = this.requireApproval(row, revision, token);
       this.check(
         this.dependencies.repository.pendingExcept(id).length === 0,
         'BROKER_PENDING',
@@ -755,23 +839,18 @@ export class OrderApplication {
           '账户保护依据已变化，请重新核对并确认。',
           409,
         );
-        const currentResources = this.accountResourceReview(row);
-        this.check(
-          approval.accountResourceVersion === currentResources.version,
-          'ACCOUNT_RESOURCES_CHANGED',
-          '核对后账户订单或成交状态已变化；原确认卡不能继续使用。请刷新账户、股份/现金与全部义务，再重新核对。',
-          409,
-        );
-      }
-      let refreshedWheel = approval.wheel;
-      if (approval.action === 'SUBMIT' || approval.action === 'REPLY') {
         this.fresh(row);
-        refreshedWheel = this.wheel(
-          row,
-          object(approval.wheel?.input) ? approval.wheel.input : undefined,
-          this.storedResourceLinks(approval.wheel),
-        );
       }
+      const refreshedWheel =
+        approval.action === 'SUBMIT' || approval.action === 'REPLY'
+          ? this.reviewedResources(row, approval)
+          : approval.wheel;
+      this.check(
+        approval.expiresAt > this.dependencies.now(),
+        'CONFIRMATION_REQUIRED',
+        '确认已过期，请重新核对。',
+        403,
+      );
       const next = this.transition(row, { type: 'RESERVE' });
       return this.save(
         id,
@@ -801,16 +880,10 @@ export class OrderApplication {
     const args = this.parse(HumanConfirmSchema, input);
     this.enabled();
     let row = this.dependencies.repository.require(args.id);
-    this.check(
-      row.revision === args.revision &&
-        row.approval?.tokenHash === this.dependencies.hash(args.confirmationToken),
-      'CONFIRMATION_REQUIRED',
-      '需要当前订单的人工确认凭证。',
-      403,
-    );
+    const approval = this.requireApproval(row, args.revision, args.confirmationToken);
     this.check(row.fields.accountId, 'ACCOUNT_REQUIRED', '订单缺少已核对账户。');
     await this.dependencies.gateway.session(row.fields.accountId, signal);
-    if (row.approval.action === 'SUBMIT')
+    if (approval.action === 'SUBMIT')
       await this.dependencies.gateway.positionEffect(row.fields, signal);
     checkpoint(signal);
     row = this.reserve(args.id, args.revision, args.confirmationToken);
@@ -1029,7 +1102,12 @@ export class OrderApplication {
       502,
     );
     this.check(
-      orderReceiptQuantities({ fields: row.fields, receipt }).consistent,
+      orderReceiptQuantities({
+        fields: row.fields,
+        clientOrderId: row.clientOrderId,
+        brokerOrderId: receipt.orderId,
+        receipt,
+      }).consistent,
       'ORDER_OBSERVATION_INVALID',
       '订单回执数量缺失或矛盾；保留原记录，不能确认终态。',
       502,
@@ -1059,6 +1137,7 @@ export class OrderApplication {
       !row.lookupGap &&
       row.status === legacyOrderStatus(next) &&
       row.brokerOrderId === receipt.orderId &&
+      orderReceiptQuantities(row).consistent &&
       receiptFingerprintPayload(row.receipt) === receiptFingerprintPayload(receipt)
     )
       return this.public(row);
