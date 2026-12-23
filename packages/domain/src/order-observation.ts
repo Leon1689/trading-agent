@@ -88,6 +88,24 @@ function decimal(v: unknown): bigint | null {
   if (!match) return null;
   return BigInt(match[1] + (match[2] ?? '').padEnd(10, '0'));
 }
+// A missing execution price gives no extra evidence. Any reported price
+// must be positive and no worse than the approved limit, even for partial fills.
+export function executionPriceConflict(
+  side: 'BUY' | 'SELL',
+  limit: unknown,
+  ...prices: unknown[]
+): boolean {
+  const reported = prices.filter((v) => v != null);
+  if (!reported.length) return false;
+  const ceiling = decimal(limit);
+  const fill = decimal(reported[0]);
+  return (
+    ceiling === null ||
+    !fill ||
+    decimalAliasesConflict(...reported) ||
+    (side === 'BUY' ? fill > ceiling : fill < ceiling)
+  );
+}
 export function decimalAliasesConflict(...values: unknown[]): boolean {
   const present = values.filter((v) => v != null);
   if (present.length < 2) return false;

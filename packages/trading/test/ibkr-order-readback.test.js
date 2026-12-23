@@ -146,6 +146,7 @@ test('IBKR reconnect: read-only original lookup keeps the local file unchanged a
   assert.match(describeReadback(r), /单笔接口暂不可用/);
   assert.match(describeReadback(r), /状态未知/);
   assert.match(describeReadback(r), /不能据此断定未成交/);
+  assert.match(describeReadback(r), /当日及前六日.*券商历史状态/);
   assert.doesNotMatch(
     describeReadback(r) + JSON.stringify(r),
     /hidden-ref|1234501|DU1|not-for-display|never-printed/,
@@ -898,3 +899,24 @@ test(
     }
   },
 );
+
+test('an execution with only the clearing account or a worse price than the original limit cannot corroborate a terminal order', async (t) => {
+  const f = fixture(t);
+  f.state.orders = [
+    { ...listed, status: 'Filled', filledQuantity: 2, remainingQuantity: 0, timeInForce: 'DAY' },
+  ];
+  f.state.trades = [{ ...trade, price: '10.25' }];
+  assert.equal(needsReconciliation(await f.run()), false);
+  for (const patch of [
+    { account: undefined, order_clearing_account: selected },
+    { price: '10.250000000001' },
+    { price: '-10' },
+    { price: '0' },
+    { price: '1e-1' },
+  ]) {
+    f.state.trades = [{ ...trade, ...patch }];
+    const result = await f.run();
+    assert.equal(result.executions, 'UNVERIFIED', JSON.stringify(patch));
+    assert.equal(needsReconciliation(result), true);
+  }
+});

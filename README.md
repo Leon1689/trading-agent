@@ -6,7 +6,9 @@
 
 ## 在 Mac 上使用 IBKR 模拟账户
 
-**2026-12-21 · v246**　[安装与操作](docs/validation/ibkr-desktop.md) · [原单复查](docs/validation/ibkr-paper-local.md) · [策略核对](docs/strategy-records.md)
+**2026-12-23 · v247**　[安装与操作](docs/validation/ibkr-desktop.md) · [原单复查](docs/validation/ibkr-paper-local.md) · [策略核对](docs/strategy-records.md)
+
+未决股票单可在收件箱选择「用历史报表核对原单」。单日报表在浏览器本地核对。参考号相符也需取得原单终态。策略页会标出净出入金差异。
 
 打开 `trading agent IBKR.app` 后先选「只读工作台」。由本人在本机 Client Portal Gateway 登录 Paper。无需手机或模型。核实旧订单可选「复查原单」。只有另行打开「模拟订单」并核对本次权限，才能进入执行流程。可用一句话填写美元股票限价条件。每笔操作仍须本人在收件箱确认。实盘关闭。
 

@@ -1,5 +1,5 @@
-import { ibkrExecutionAliasesDisagree } from '../../application/src/account-activity.ts';
-import { orderAliasesDisagree, conflict } from '../../domain/src/order-observation.ts';
+import { conflictingActivity } from '../../application/src/account-activity.ts';
+import { conflict } from '../../domain/src/order-observation.ts';
 import { SessionAccountListSchema } from '../../contracts/src/account-activity.ts';
 import {
   BrokerSummarySourceSchema,
@@ -203,6 +203,7 @@ export function createBrokerReadAdapter(
     ];
     // Broker trading visibility is an observation only. Never switch the broker account here.
     let brokerSession: ProviderRow | null = null;
+    let sessionAccounts = new Set<string>();
     // The local allowlist can be narrower than both gateway account lists.
     let selectionRequired = connection.accountIds.length > 1 || list.data.length > 1;
     try {
@@ -220,6 +221,7 @@ export function createBrokerReadAdapter(
       }
       const status = SessionAccountListSchema.safeParse(identity);
       if (status.success && (!paper || status.data.accounts.length === 1)) {
+        sessionAccounts = new Set(status.data.accounts);
         const selected = status.data.selectedAccount === id;
         const listed = status.data.accounts.includes(id);
         brokerSession = {
@@ -265,7 +267,7 @@ export function createBrokerReadAdapter(
           orderRows = rows(response.orders);
         }
         const owned = orderRows.filter((row) => sourceAccount(row) === id);
-        if (owned.some((row) => orderAliasesDisagree(row)))
+        if (conflictingActivity(owned, 'orders'))
           reject('UPSTREAM_SCHEMA', 'Broker order fields disagree', 502);
         orders = owned.slice(0, settings.limits.maxItems).map((row) => ({
           ...upstreamObject(scrub(row)),
@@ -287,7 +289,7 @@ export function createBrokerReadAdapter(
           await get('ibkr', '/iserver/account/trades', paper ? { days: 7 } : {}, {}, signal),
         );
         const owned = response.filter((row) => sourceAccount(row, 'EXECUTION') === id);
-        if (owned.some(ibkrExecutionAliasesDisagree))
+        if (conflictingActivity(owned, 'executions'))
           reject('UPSTREAM_SCHEMA', 'Broker execution fields disagree', 502);
         executions = owned.slice(0, settings.limits.maxItems).map((row) => ({
           accountId: id,
@@ -316,13 +318,15 @@ export function createBrokerReadAdapter(
     if (paper) {
       await requirePaperSelection(id, signal);
       if (brokerSession) brokerSession.observedAt = new Date().toISOString();
-    } else if (selectionRequired && brokerSession?.selected) {
+    } else if (brokerSession?.selected) {
       const after = SessionAccountListSchema.safeParse(
         await get('ibkr', '/iserver/accounts', {}, {}, signal),
       );
       if (
         !after.success ||
         after.data.selectedAccount !== id ||
+        after.data.accounts.length !== sessionAccounts.size ||
+        after.data.accounts.some((account) => !sessionAccounts.has(account)) ||
         after.data.isPaper !== brokerSession.isPaper
       )
         reject('IBKR_SESSION_CHANGED', '读取期间网关账户或环境已变化，请重新核对。', 409);

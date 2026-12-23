@@ -18,6 +18,7 @@ import {
   orderAliasesDisagree,
 } from '../../domain/src/order-observation.ts';
 import { TradingError } from '../../domain/src/trading-error.ts';
+import { executionFamily } from '../../domain/src/recent-fills.ts';
 import { sourceTime } from '../../domain/src/value-account.ts';
 
 type Mode = AccountSnapshot['mode'];
@@ -78,6 +79,26 @@ export function ibkrExecutionAliasesDisagree(row: Doc): boolean {
     amountsDiffer(row.netAmount, row.net_amount, raw.netAmount, raw.net_amount) ||
     amountsDiffer(row.size, row.quantity, raw.size, raw.quantity)
   );
+}
+// Keep unrelated sections usable. Never choose a winner among duplicate
+// orders or versions of the same execution in a single observation.
+export function conflictingActivity(
+  rows: readonly Doc[],
+  section: 'orders' | 'executions',
+): boolean {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const order = section === 'orders';
+    if (order ? orderAliasesDisagree(row) : ibkrExecutionAliasesDisagree(row)) return true;
+    const raw = obj(row.raw);
+    const key = order
+      ? label(row.orderId ?? row.order_id)
+      : executionFamily(row.execution_id ?? row.executionId ?? raw.execution_id ?? raw.executionId);
+    if (key === null) continue;
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
 }
 const money = (value: unknown): string | null => {
   if (typeof value === 'number' && !Number.isSafeInteger(value)) return null;
@@ -252,11 +273,7 @@ export function accountActivity(
       if (!Object.keys(row).length || !scoped) continue;
       values.push(row);
     }
-    if (
-      ibkr &&
-      ((key === 'orders' && values.some((row) => orderAliasesDisagree(row))) ||
-        (key === 'executions' && values.some(ibkrExecutionAliasesDisagree)))
-    ) {
+    if (ibkr && (key === 'orders' || key === 'executions') && conflictingActivity(values, key)) {
       warnings.push(key + '_unavailable:UPSTREAM_SCHEMA');
       sections[key] = 'UNAVAILABLE';
       return [];

@@ -1,6 +1,6 @@
 # 策略仿真与实际记录
 
-## 同一策略版本的独立核对（v246）
+## 同一策略版本的独立核对（v247）
 
 [电脑端入口](validation/ibkr-desktop.md)沿用下文 v235 的账户、权限及美元仿真记录要求。先核实本人选定的固定版本、区间、账户和收盘时点。下列两项核对相互独立，核对结果不会改写记录、账本、订单或榜单。
 
@@ -16,6 +16,7 @@
 | Statement | Title 为 Activity Statement。Period 为单一日期，如 `November 2, 2026` 或 `2026-11-02`。 |
 | Account Information | Account 必须与所选 IBKR 模拟账户完全相同。Base Currency 为 USD。 |
 | Net Asset Value | 按 Asset Class 比较 Current Long、Current Short、Current Total。只支持现金、股票、标准期权和总计。附属的 Time Weighted Rate of Return 不参与重算。 |
+| Change in NAV | 仅在明确列出单日净出入金时读取 Field Name 和 Field Value。日期落在区间起日之后时，与策略当日声明的外部现金流净额按整数美分比较。冲突时不重算收益和回撤。没有这项数据就沿用原声明，不声称已独立核实。 |
 | Open Positions | DataDiscriminator 为 Summary。读取 Asset Category、Currency、Symbol、Quantity、Mult、Close Price、Value。股票乘数 1，标准期权 100。期权可识别紧凑或填充的 OCC 格式及 `TEST 18DEC26 60 C`。 |
 
 数量最多八位小数，期权必须整张。市值等于有符号数量 × 乘数 × 收盘价，要求精确到美分。不同币种、非标准交割、合计矛盾、日期重复、汇总期间、超精度及不支持的非零资产须人工核对。没有持仓明细时仍可核对现金和净值，但不会据此判定空仓。

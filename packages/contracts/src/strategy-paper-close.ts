@@ -18,6 +18,7 @@ export const PaperCloseDaySchema = z
   .strictObject({
     date: z.iso.date(),
     cashCents: cents,
+    netDepositsCents: cents.optional(),
     valueCents: cents.nonnegative(),
     positions: z.array(position).max(2000).nullable(),
   })
@@ -66,8 +67,18 @@ export const PaperCloseResultSchema = z
         z.strictObject({
           date: z.iso.date(),
           issues: z
-            .array(z.enum(['CASH', 'NAV', 'NO_POSITIONS', 'INSTRUMENT', 'QUANTITY', 'MARK']))
-            .max(6)
+            .array(
+              z.enum([
+                'CASH',
+                'NAV',
+                'NO_POSITIONS',
+                'INSTRUMENT',
+                'QUANTITY',
+                'MARK',
+                'NET_DEPOSITS',
+              ]),
+            )
+            .max(7)
             .refine(
               (x) =>
                 new Set(x).size === x.length &&
@@ -87,7 +98,12 @@ export const PaperCloseResultSchema = z
       })
       .nullable(),
   })
-  .refine((x) => x.days.length <= x.expected && (!x.performance || x.days.length === x.expected));
+  .refine(
+    (x) =>
+      x.days.length <= x.expected &&
+      (!x.performance ||
+        (x.days.length === x.expected && x.days.every((d) => !d.issues.includes('NET_DEPOSITS')))),
+  );
 export type PaperCloseDay = z.infer<typeof PaperCloseDaySchema>;
 export type PaperCloseRequest = z.infer<typeof PaperCloseRequestSchema>;
 export type PaperCloseResult = z.infer<typeof PaperCloseResultSchema>;

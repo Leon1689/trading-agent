@@ -1,5 +1,56 @@
 /** Reviewed UI copy. Dynamic account, numeric, document and model content stays unchanged. */
 export const messages = {
+  报表净出入金与策略现金流不同: {
+    en: 'Net deposits differ from recorded strategy cash flows',
+    'zh-TW': '報表淨出入金與策略現金流不同',
+  },
+  '请先核对出入金金额和日期。本次不重算收益和回撤。': {
+    en: 'Check deposit and withdrawal amounts and dates. Return and drawdown were not recalculated.',
+    'zh-TW': '請先核對出入金金額和日期。本次不重算收益和回撤。',
+  },
+  用历史报表核对原单: {
+    en: 'Check the original order against a past statement',
+    'zh-TW': '用歷史報表核對原單',
+  },
+  '选择同一模拟账户的英文单日 Activity Statement 或按模板整理的逐笔成交 CSV。仅在浏览器中核对，最多 2 MiB。':
+    {
+      en: 'Choose a single-day English Activity Statement for this paper account or use the execution CSV template. Browser only, up to 2 MiB.',
+      'zh-TW':
+        '選擇同一模擬帳戶的英文單日 Activity Statement 或按範本整理的逐筆成交 CSV。僅在瀏覽器中核對，最多 2 MiB。',
+    },
+  查看逐笔成交模板: { en: 'View execution template', 'zh-TW': '查看逐筆成交範本' },
+  '单日美元股票成交，日期用 YYYY-MM-DD，买入为正，卖出为负。保留原始委托参考号、成交编号和带符号佣金。':
+    {
+      en: 'Use one day of USD stock fills with dates in YYYY-MM-DD format. Use positive buys and negative sells. Keep the original order reference, execution ID and signed commission.',
+      'zh-TW':
+        '單日美元股票成交，日期用 YYYY-MM-DD，買入為正，賣出為負。保留原始委託參考號、成交編號和帶符號佣金。',
+    },
+  选择原单核对文件: { en: 'Choose an order review file', 'zh-TW': '選擇原單核對檔案' },
+  '参考号相符 {count} 笔，共 {shares} 股，佣金合计 {fee} USD。': {
+    en: 'Matching references in {count} fills for {shares} shares. Total commission {fee} USD.',
+    'zh-TW': '參考號相符 {count} 筆，共 {shares} 股，佣金合計 {fee} USD。',
+  },
+  '报表中有同股票同方向交易，无法归到本单。': {
+    en: 'The stock and side match, but the order is unconfirmed.',
+    'zh-TW': '報表中有同股票同方向交易，無法歸到本單。',
+  },
+  '报表缺少逐笔交易，无法判断是否成交。': {
+    en: 'No trade detail was provided. Fills are unknown.',
+    'zh-TW': '報表缺少逐筆交易，無法判斷是否成交。',
+  },
+  '所选报表未找到对应交易，原单仍待核实。': {
+    en: 'No matching trade was found in this statement. The order remains unresolved.',
+    'zh-TW': '所選報表未找到對應交易，原單仍待核實。',
+  },
+  '无法核对，请检查账户、日期、表头、原单条款及重复或更正的成交。': {
+    en: 'Check the account, date, columns and order terms, including duplicate or corrected fills.',
+    'zh-TW': '無法核對，請檢查帳戶、日期、表頭、原單條款及重複或更正的成交。',
+  },
+  '报表仅提供线索，不能确认原单终态。不会修改订单、记账或释放额度。': {
+    en: 'The statement cannot confirm a final status. Orders, the ledger and reserved amounts stay unchanged.',
+    'zh-TW': '報表僅提供線索，不能確認原單終態。不會修改訂單、記帳或釋放額度。',
+  },
+
   查看执行限制: { en: 'Execution limits', 'zh-TW': '查看執行限制' },
   限价单: { en: 'Limit', 'zh-TW': '限價單' },
   市价单: { en: 'Market', 'zh-TW': '市價單' },
@@ -175,9 +226,10 @@ export const messages = {
     'zh-TW':
       '選取英文單日 Activity Statement（CSV），每個估值日一份。僅支援美元、股票和標準美股選擇權。',
   },
-  '原文件留在浏览器，仅将日期、现金、净值和持仓字段交给本机核对。不保存、不联系券商。': {
-    en: 'Files stay in the browser. Only dates, cash, NAV and positions go to the local service. Nothing is saved or sent to the broker.',
-    'zh-TW': '原始檔案留在瀏覽器，僅將日期、現金、淨值和持倉欄位交給本機核對。不儲存、不聯絡券商。',
+  '原文件留在浏览器，仅将日期、现金、净出入金、净值和持仓交给本机核对。不保存、不联系券商。': {
+    en: 'Files stay in the browser. Only dates, cash, net deposits, NAV and positions go to the local service. Nothing is saved or sent to the broker.',
+    'zh-TW':
+      '原始檔案留在瀏覽器，僅將日期、現金、淨出入金、淨值和持倉交給本機核對。不儲存、不聯絡券商。',
   },
   '选择日结单 CSV': { en: 'Choose daily statement CSV files', 'zh-TW': '選擇日結單 CSV' },
   '每份最多 2 MiB，合计 32 MiB、366 天、5,000 行持仓。金额精确到美分。': {

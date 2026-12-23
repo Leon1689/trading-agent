@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { conflict, contracts } from '../../domain/src/order-observation.ts';
 import { PaperInstrumentSchema } from '../../contracts/src/ibkr-paper.ts';
 import { sameCandidateDecimal } from '../../domain/src/option-candidate-screen.ts';
 import {
@@ -8,11 +9,29 @@ import {
 import { reject } from './provider-values.ts';
 import type { Terms } from './ibkr-option-fields.ts';
 
+const scope = {
+  con_id: z.unknown().optional(),
+  conid: z.unknown().optional(),
+  conidEx: z.unknown().optional(),
+  conidex: z.unknown().optional(),
+  instrumentId: z.unknown().optional(),
+  accountId: z.unknown().optional(),
+  acctId: z.unknown().optional(),
+  account: z.unknown().optional(),
+  side: z.enum(['BUY', 'SELL']).optional(),
+  isBuy: z.union([z.boolean(), z.enum(['true', 'false'])]).optional(),
+};
 const advertised = z.object({
+  ...scope,
   rules: z.object({
+    ...scope,
     orderTypes: z.array(z.string().min(1).max(64)).max(160),
     tifTypes: z.array(z.string().min(1).max(512)).max(128).nullish(),
-    canTradeAcctIds: z.array(z.string().min(1).max(80)).max(512).nullish(),
+    canTradeAcctIds: z
+      .array(z.string().min(1).max(80))
+      .min(1)
+      .max(512)
+      .refine((ids) => new Set(ids).size === ids.length),
     error: z.union([z.literal(''), z.literal(false)]).nullish(),
   }),
   error: z.union([z.literal(''), z.literal(false)]).nullish(),
@@ -60,7 +79,14 @@ export function observeIbkrOrderTypes(
   if (
     !match ||
     !match.rules.orderTypes.length ||
-    (match.rules.canTradeAcctIds != null && !match.rules.canTradeAcctIds.includes(target.accountId))
+    !match.rules.canTradeAcctIds.includes(target.accountId) ||
+    [match, match.rules].some(
+      (row) =>
+        conflict([...contracts(row), row.con_id], target.conid) ||
+        conflict([row.accountId, row.acctId, row.account], target.accountId) ||
+        (row.side !== undefined && row.side !== target.side) ||
+        (row.isBuy !== undefined && String(row.isBuy) !== String(target.side === 'BUY')),
+    )
   )
     reject('RULES_UNAVAILABLE', 'Rule scope was not confirmed.', 502);
   const observed = match.rules;

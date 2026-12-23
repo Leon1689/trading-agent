@@ -168,11 +168,24 @@ export async function checkSnapshot(input) {
     snapshot.strategyLedgerUpdated !== false
   )
     refuse('IDENTITY');
+  return activitySummary(a);
+}
+// Aggregate coverage only. Do not export broker IDs, raw warning text, symbols, balances or timestamps of individual fills.
+export function activitySummary(a) {
   const visible = (k) => (a.coverage[k] === 'UNAVAILABLE' ? null : a[k].length);
   const field = (k) => a.funds.some((x) => x.kind === k && x.value !== null && x.currency !== null);
   const limited = a.warnings.some((x) =>
     /truncated|excluded|unattributed|not_confirmed_as_snapshot/.test(x),
   );
+  const dated = (section) =>
+    visible(section) === null
+      ? null
+      : a[section].filter(
+          (row) =>
+            row.asOf &&
+            Number.isFinite(Date.parse(row.asOf)) &&
+            Date.parse(row.asOf) <= Date.parse(a.receivedAt),
+        ).length;
   const summary = {
     environment: a.environment,
     access: a.accessMode,
@@ -181,6 +194,13 @@ export async function checkSnapshot(input) {
     availableFunds: field('AVAILABLE_FUNDS'),
     buyingPower: field('BUYING_POWER'),
     positions: visible('positions'),
+    datedPositions: dated('positions'),
+    datedOrders: dated('orders'),
+    datedTrades: dated('executions'),
+    tradesWithCommission:
+      visible('executions') === null
+        ? null
+        : a.executions.filter((x) => x.commission != null && x.currency != null).length,
     positionsComplete: a.coverage.positions === 'REPORTED_COMPLETE',
     orders: visible('orders'),
     trades: visible('executions'),
@@ -262,7 +282,19 @@ function printCheck(v) {
   if (v.excluded) console.log('部分记录无法核实账户归属，已排除。');
   if (v.truncated) console.log('部分记录超出本次读取上限。');
   console.log('委托仅限当前会话。成交查询范围为当日及前六天，各项时间可能不同。');
-  console.log(ok ? '只读测试通过。' : '只读连接成功，部分数据未能完整核对。');
+  const ratio = (part, all) => (all === null ? '不可用' : all === 0 ? '无记录' : part + '/' + all);
+  console.log(
+    '有来源时间且不晚于接收时间 · 持仓 ' +
+      ratio(v.datedPositions, v.positions) +
+      ' · 委托 ' +
+      ratio(v.datedOrders, v.orders) +
+      ' · 成交 ' +
+      ratio(v.datedTrades, v.trades),
+  );
+  console.log('有佣金和币种的成交 ' + ratio(v.tradesWithCommission, v.trades));
+  console.log(ok ? '只读连接检查通过。' : '只读连接成功，部分数据未能完整核对。');
+  if ([v.positions, v.orders, v.trades].some((n) => n === null || n === 0))
+    console.log('持仓、委托或成交缺少非空样本，仍需独立验收。');
   if (!ok) process.exitCode = 2;
 }
 async function main(argv) {

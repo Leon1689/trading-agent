@@ -133,3 +133,26 @@ test('discard the file when the panel is closed during a read', async () => {
     name: 'AbortError',
   });
 });
+
+test('daily statements preserve explicit signed net deposits without inferring zero or mixing transfers', () => {
+  const heading = 'Change in NAV,Header,Field Name,Field Value\n';
+  const row = 'Change in NAV,Data,Deposits & Withdrawals,';
+  for (const [raw, cents] of [
+    ['0', 0],
+    ['-0.01', -1],
+    ['"1,000.50"', 100050],
+  ]) {
+    assert.equal(parse(report + heading + row + raw).netDepositsCents, cents);
+  }
+  assert.equal(parse(report).netDepositsCents, undefined);
+  assert.equal(
+    parse(report + heading + row.replace(' & ', '/') + '-12.50').netDepositsCents,
+    -1250,
+  );
+  for (const bad of [
+    row + '3.001',
+    row + '2\n' + row + '2',
+    'Change in NAV,Data,Position Transfers,1',
+  ])
+    assert.throws(() => parse(report + heading + bad));
+});

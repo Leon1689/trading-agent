@@ -222,6 +222,7 @@ function exampleBroker(manual, inactive) {
   return {
     respond,
     writes,
+    originalReference: () => order?.order_ref,
     histories: () => histories,
     receipts,
     previews: () => previews,
@@ -501,6 +502,8 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
           ])
             assert.ok((await problem.innerText()).includes(message));
           assert.equal(await page.locator('.order-card .status-inactive').count(), 1);
+          assert.equal(await page.locator('[data-order-file]').count(), 1);
+          assert.equal(await button('只读核对近 7 天活动').count(), 0);
           for (const name of [
             '准备撤单确认',
             '检查改价条件',
@@ -538,6 +541,66 @@ for (const scenario of ['inactive', 'draft', 'manual']) {
           );
           assert.equal(await button('准备撤单确认').count(), 0);
           assert.deepEqual(broker.writes, ['SUBMIT']);
+          phase = 'statement stays in browser and cannot change the order';
+          const checkFile = page.locator('[data-order-file]');
+          await checkFile.locator('summary').first().click();
+          const day = new Date().toISOString().slice(0, 10);
+          const statement = [
+            'Statement,Header,Field Name,Field Value',
+            'Statement,Data,Title,Activity Statement',
+            'Statement,Data,Period,' + day,
+            'Account Information,Header,Field Name,Field Value',
+            'Account Information,Data,Name,PRIVATE-LOCAL-CSV',
+            'Account Information,Data,Account,' + account,
+            'Account Information,Data,Base Currency,USD',
+            'Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity',
+            'Trades,Data,Order,Stocks,USD,TEST,1',
+          ].join('\n');
+          const uploaded = [];
+          page.on('request', (r) => {
+            if (r.postData()?.includes('PRIVATE-LOCAL-CSV')) uploaded.push(r.method());
+          });
+          const picker = checkFile.locator('input[type=file]');
+          const loadFile = (text) =>
+            picker.setInputFiles({
+              name: 'statement.csv',
+              mimeType: 'text/csv',
+              buffer: Buffer.from(text),
+            });
+          await loadFile(statement.replace(account, 'DU9876'));
+          await checkFile.getByRole('alert').waitFor();
+          await loadFile(statement);
+          await checkFile.getByText(/报表中有同股票同方向交易/).waitFor();
+          assert.equal(await picker.inputValue(), '');
+          const ref = broker.originalReference();
+          assert.ok(ref);
+          const columns = await checkFile.locator('code').textContent();
+          await loadFile(
+            columns +
+              '\n' +
+              [
+                account,
+                day,
+                'STK',
+                'USD',
+                'TEST',
+                conid,
+                'BUY',
+                '1',
+                '10.25',
+                '-0.29',
+                'USD',
+                ref,
+                'test.002.01.01',
+              ].join(','),
+          );
+          await checkFile.getByText(/参考号相符 1 笔，共 1 股，佣金合计 -0.29 USD/).waitFor();
+          assert.equal(await button('准备撤单确认').count(), 0);
+          assert.deepEqual(uploaded, []);
+          assert.deepEqual(broker.writes, ['SUBMIT']);
+          assert.equal(broker.histories(), 0);
+          await checkFile.locator('summary').first().click();
+          await checkFile.getByText(/参考号相符/).waitFor({ state: 'detached' });
           phase = 'independent read returns only an unlinked activity clue';
           assert.equal(broker.histories(), 0);
           await go('只读核对近 7 天活动', '/history');

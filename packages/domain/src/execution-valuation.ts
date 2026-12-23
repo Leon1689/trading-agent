@@ -123,6 +123,7 @@ function openOrder(v: unknown): boolean {
     filled > total
   )
     return true;
+  if (o.status === 'Rejected' && filled !== 0n) return true;
   return o.status === 'Filled'
     ? filled !== total
     : !['Cancelled', 'Canceled', 'Rejected', 'Expired'].includes(String(o.status));

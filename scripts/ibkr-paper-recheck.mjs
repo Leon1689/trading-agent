@@ -134,6 +134,8 @@ export function describeReadback(input) {
         ? '近期成交未匹配原单，不能据此断定未成交。'
         : '近期成交记录无法核实。',
   );
+  if (report.order !== 'MATCHED' || report.executions === 'NO_MATCH')
+    lines.push('近期成交仅覆盖当日及前六日。更早的原单请核对当日报表和券商历史状态。');
   const q = report.quantityCheck;
   if (q?.state === 'UNVERIFIED') lines.push('缺少一致的成交身份或数量，未核实终态。');
   if (q?.state === 'AMBIGUOUS') lines.push('成交编号重复或疑似更正，未累加，请核对正式回单。');

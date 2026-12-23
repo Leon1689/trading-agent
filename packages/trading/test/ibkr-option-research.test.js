@@ -871,3 +871,24 @@ test('order study distinguishes trigger-time exclusion, split-fill risk and cond
   ]);
   assert.match(labels(oco), /不能直接替换/);
 });
+
+test('a contradictory contract, direction or scope invalidates an entire rule observation', () => {
+  const target = { conid: '10', symbol: 'AAPL', side: 'BUY', accountId: id };
+  for (const patch of [
+    { conid: 11 },
+    { instrumentId: '11' },
+    { isBuy: false },
+    { side: 'SELL' },
+    { rules: { ...ruleWire.rules, canTradeAcctIds: [id, id] } },
+    { rules: { ...ruleWire.rules, accountId: 'DU2' } },
+    { rules: { ...ruleWire.rules, isBuy: false } },
+    { rules: { ...ruleWire.rules, conid: 12 } },
+    { rules: { ...ruleWire.rules, side: 'SELL' } },
+    { rules: { ...ruleWire.rules, canTradeAcctIds: null } },
+  ]) {
+    assert.throws(
+      () => observeIbkrOrderTypes({ ...ruleWire, ...patch }, target),
+      JSON.stringify(patch),
+    );
+  }
+});

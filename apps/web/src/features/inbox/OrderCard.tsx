@@ -1,3 +1,4 @@
+import { OrderFileReview } from './OrderFileReview.tsx';
 import { ActivityCheck } from './ActivityCheck.tsx';
 import { OrderReceiptSchema } from '../../../../../packages/contracts/src/orders.ts';
 import { ChallengeSession } from './challenge-session.ts';
@@ -568,8 +569,7 @@ export function OrderCard({
             )}
         </div>
       )}
-      {unmatched &&
-        order.lookupGap &&
+      {(unmatched || presentation.kind === 'INACTIVE') &&
         !!activeAccount &&
         selectionRevision > 0 &&
         activeAccount === order.fields.accountId &&
@@ -577,15 +577,25 @@ export function OrderCard({
         order.mode === 'IBKR_PAPER' &&
         order.synthetic === false &&
         !!order.brokerOrderId && (
-          <ActivityCheck
-            key={binding}
-            id={order.id}
-            revision={order.revision}
-            client={client}
-            selectionRevision={selectionRevision}
-            accountId={activeAccount}
-            disabled={busy}
-          />
+          <>
+            <OrderFileReview
+              key={'file' + binding}
+              order={order}
+              accountId={activeAccount}
+              disabled={busy}
+            />
+            {unmatched && order.lookupGap && (
+              <ActivityCheck
+                key={binding}
+                id={order.id}
+                revision={order.revision}
+                client={client}
+                selectionRevision={selectionRevision}
+                accountId={activeAccount}
+                disabled={busy}
+              />
+            )}
+          </>
         )}
       {viewed.receipt && (
         <p className="receipt">

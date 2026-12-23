@@ -1,5 +1,9 @@
 # trading agent technical design
 
+## v247 · Readback and account evidence
+
+IBKR activity from a selected session requires a second check of its account set, selection and environment. Duplicate order IDs and possible execution corrections invalidate the affected section. Readback and protection compare exact fill prices against side-specific limits. The local statement review binds the account and order revision, discards stale reads and never creates a receipt. Daily net deposit conflicts suppress the strategy performance comparison.
+
 ## v246 · IBKR desktop lifecycle and comparison
 
 `IBKRDesk.swift` exchanges newline-delimited JSON over a private child pipe with `scripts/ibkr-desktop.mjs`. Read-only and one-shot requests cannot carry order settings. A native review grants only the current PAPER session and optional price-change and currency limits. The process checks the selected full account again before opening its home. The native view receives a loopback port or a bounded status message. A closed pipe or stop signal aborts pending read work and closes any service that finishes starting late. The browser can reopen an existing session without reissuing an authorization link.

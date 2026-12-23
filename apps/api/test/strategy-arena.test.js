@@ -592,6 +592,15 @@ test('desktop IBKR statement comparisons bind one human selection, exact daily c
   assert.equal(comparison.performance.maxDrawdown, baseline.row.performance.maxDrawdown);
   assert.equal(comparison.performance.basis, 'CASH_FLOW_ADJUSTED');
   assert.doesNotMatch(JSON.stringify(comparison), /quantityE8|marketValueCents|TEST2612|sourceRef/);
+  const withFlow = days.map((d, i) => ({ ...d, netDepositsCents: i === 0 ? 10000 : 0 }));
+  assert.deepEqual((await verify({ days: withFlow })).paperClose, comparison);
+  for (const amount of [1, -1, 50000]) {
+    const different = structuredClone(withFlow);
+    different[1].netDepositsCents = amount;
+    const observed = (await verify({ days: different })).paperClose;
+    assert.deepEqual(observed.days[1].issues, ['NET_DEPOSITS']);
+    assert.equal(observed.performance, null);
+  }
   const part = (await verify({ days: days.slice(1) })).paperClose;
   assert.equal(part.expected, 3);
   assert.equal(part.performance, null);

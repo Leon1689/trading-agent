@@ -2,6 +2,7 @@ import {
   orderAliasesDisagree,
   canonicalOrderStatus,
   decimalAliasesConflict,
+  executionPriceConflict,
   orderIdentityChanged,
   contracts,
 } from '../../domain/src/order-observation.ts';
@@ -177,6 +178,7 @@ const keyed = z.object({
   instrumentId: z.union([z.string(), z.number().int().positive().safe()]).nullish(),
   execution_id: z.unknown().optional(),
   size: z.unknown().optional(),
+  price: z.unknown().optional(),
   trade_time: z.unknown().optional(),
   trade_time_r: z.unknown().optional(),
 });
@@ -233,6 +235,7 @@ function identity(x: Row, order: Original, execution = false): 'OTHER' | 'LINKED
   const same = ids.includes(order.broker) || refs.includes(order.client);
   const f = order.fields;
   if (!accounts.length || accounts.some((a) => a !== f.accountId)) return 'CONFLICT';
+  if (execution && accounts.length === 1 && x.order_clearing_account != null) return 'CONFLICT';
   if (!same) {
     const instruments = contracts(x).filter((c) => c != null);
     const possible = !instruments.length || instruments.some((c) => String(c) === String(f.conid));
@@ -243,7 +246,10 @@ function identity(x: Row, order: Original, execution = false): 'OTHER' | 'LINKED
     refs.some((v) => v !== order.client) ||
     (execution && !ids.length && x.order_ref !== order.client) ||
     (x.executionId != null && x.executionId !== x.execution_id) ||
-    (execution && (decimalAliasesConflict(x.size, x.quantity) || conflictingTradeTime(x, order))) ||
+    (execution &&
+      (decimalAliasesConflict(x.size, x.quantity) ||
+        executionPriceConflict(f.side, f.limitPrice, x.price) ||
+        conflictingTradeTime(x, order))) ||
     Number(x.conid) !== f.conid ||
     [x.ticker, x.symbol].some((v) => v != null && v !== f.symbol) ||
     [x.cashCcy, x.currency].some((v) => v != null && v !== f.currency) ||

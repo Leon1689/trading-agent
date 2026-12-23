@@ -10,6 +10,7 @@ import { useI18n, useLanguageLocale } from '../../shared/i18n.tsx';
 import { readPaperStatements } from './ibkr-statement.ts';
 
 const issues = {
+  NET_DEPOSITS: '报表净出入金与策略现金流不同',
   CASH: '现金不同',
   NAV: '净值不同',
   NO_POSITIONS: '未提供持仓明细',
@@ -102,6 +103,7 @@ export function PaperCloseReview({
         result.range.from !== range.from ||
         result.range.to !== range.to ||
         result.reconciliation?.sourceRef !== detail.reconciliation?.sourceRef ||
+        JSON.stringify(result.cashFlowAdjustment) !== JSON.stringify(detail.cashFlowAdjustment) ||
         JSON.stringify(result.points) !== JSON.stringify(detail.points) ||
         JSON.stringify(result.row.performance) !== JSON.stringify(row.performance)
       ) {
@@ -143,7 +145,9 @@ export function PaperCloseReview({
         )}
       </p>
       <p className="fine-print">
-        {t('原文件留在浏览器，仅将日期、现金、净值和持仓字段交给本机核对。不保存、不联系券商。')}
+        {t(
+          '原文件留在浏览器，仅将日期、现金、净出入金、净值和持仓交给本机核对。不保存、不联系券商。',
+        )}
       </p>
       <label>
         {t('选择日结单 CSV')}
@@ -226,6 +230,8 @@ export function PaperCloseReview({
                 {t('按报表净值重算')} · {t('区间收益')} {pct(report.performance.totalReturn)} ·{' '}
                 {t('最大回撤')} {pct(report.performance.maxDrawdown)}
               </p>
+            ) : errors.some((d) => d.issues.includes('NET_DEPOSITS')) ? (
+              <p>{t('请先核对出入金金额和日期。本次不重算收益和回撤。')}</p>
             ) : (
               <p>{t('估值日不齐、现金流未确认或基数不足，不重算收益和回撤。')}</p>
             )}

@@ -270,6 +270,19 @@ test(
       ['2026-11-02', '2026-11-16', '2026-12-02'],
     );
     assert.doesNotMatch(JSON.stringify(closings), /PRIVATE|statement-private|Account Information/);
+    const conflicting =
+      middle +
+      'Change in NAV,Header,Field Name,Field Value\nChange in NAV,Data,Deposits & Withdrawals,0.01\n';
+    await chooser.setInputFiles([file(early), file(conflicting), file(last)]);
+    await consent.check();
+    await submit.click();
+    await closing.getByText(/报表净出入金与策略现金流不同/).waitFor();
+    assert.equal(await closing.getByText(/按报表净值重算/).count(), 0);
+    assert.equal(closings[1].days[1].netDepositsCents, 1);
+    await chooser.setInputFiles([file(early), file(middle), file(last)]);
+    await consent.check();
+    await submit.click();
+    await closing.getByText('一致 3 / 3 个估值日').waitFor();
     assert.doesNotMatch(await panel.innerText(), /prior-private-field|fixture-private-field/);
     await page.setViewportSize({ width: 390, height: 844 });
     await width(page);

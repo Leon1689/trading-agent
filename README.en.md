@@ -6,7 +6,9 @@ A personal trading assistant designed and maintained by Leon1689. React/Vite con
 
 ## Use IBKR Paper Trading on a Mac
 
-**2026-12-21 · v246**　[Desktop setup and checks](docs/validation/ibkr-desktop.md) · [Order review](docs/validation/ibkr-paper-orders.md)
+**2026-12-23 · v247**　[Desktop setup and checks](docs/validation/ibkr-desktop.md) · [Order review](docs/validation/ibkr-paper-orders.md)
+
+For unresolved paper stock orders, open the statement check in the inbox. Files stay in the browser and cannot settle orders. Strategy comparisons flag conflicting daily net deposits.
 
 Open `trading agent IBKR.app` in read-only mode after signing in to Paper Trading through the local Client Portal Gateway. This launcher works without a phone or a model. Original order lookup is a separate, one-time read. Order mode requires a fresh review. Price changes and one USD conversion pair are separate choices. Each action and warning still requires a human decision in the inbox. Live trading stays disabled.
 

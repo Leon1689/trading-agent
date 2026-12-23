@@ -1,6 +1,10 @@
 # 在 Mac 上使用 IBKR 模拟账户
 
-2026-12-21 · v246 · S295　[配置与证书](ibkr-paper-local.md) · [逐笔审批](ibkr-paper-orders.md) · [策略历史](../strategy-records.md) · [验收状态](../agent-requirements.json)
+2026-12-23 · v247 · S296　[配置与证书](ibkr-paper-local.md) · [逐笔审批](ibkr-paper-orders.md) · [策略历史](../strategy-records.md) · [验收状态](../agent-requirements.json)
+
+## 浏览器显示 Client login succeeds 后怎么做
+
+看到 [Client login succeeds](https://www.interactivebrokers.com/campus/trading-lessons/launching-and-authenticating-the-gateway/) 后，本机网关的登录步骤已经完成。该页不会自动打开工作台。保持网关运行，回到 Mac 的 `trading agent IBKR.app`，选「只读工作台」，核对端口，点击「打开只读工作台」。Chrome 会另开应用页面。在持仓简报中选择账户，按需读取。不要重复登录或接管会话。只读查询结果按以下各自的时间范围解释。
 
 ## 先按目的选择入口
 
@@ -51,6 +55,32 @@ zsh -f scripts/macos/build-desk.sh "$HOME/Applications/trading agent" --ibkr-onl
 - **换汇**。启动前单独勾选本次换汇，仅支持美元换入 EUR、GBP、AUD 或 NZD 中的一种。滚动 24 小时上限、单笔费用预留、保留现金均用美元填写，最多两位小数。没有预设金额。上限须大于费用预留。收件箱另行查看报价、可用资金和费用，再独立确认。实际成交和费用可能变化。没有转账权限。
 - **资金与保护**。在同一账户和会话中，先核对资金计划、资金快照和整户保护。在「PAPER 策略资金跟踪」选择「读取本地跟踪记录」，再选择「使用已复核的账户保护快照」。若旧记录缺少会话依据、读取失败或失效，先刷新资金，再刷新整户保护。两个面板会使对方的旧卡失效。复用只减少重复读取。暂停、恢复、跟踪和下单分别核对。
 - **策略与高级规则**。[历史快照和日结单](../strategy-records.md)只能辅助核实本人导入的固定版本。只读取本人选中的单日文件，原始 CSV 不上传。策略 JSON 导入会在浏览器和接口检查小数原文。浏览器无法保留数值原文时拒绝导入。[条件与多腿演练](conditional-capability-and-leg-review.md)仅核对规则、合约和候选能力。原生触发、OCO 和整组执行仍阻断。
+
+## 查超过近期窗口的未决股票单
+
+1. 在模拟订单工作台的收件箱找到原单。在同账户、已有券商编号的未激活或未匹配 PAPER 股票卡片上选择「用历史报表核对原单」。不要为了查询而新建、重试或撤销订单。
+2. [IBKR 介绍了模拟账户报表的获取方法](https://www.interactivebrokers.com/support/faq/content/download-paper-account-activity-statements-83248035)。可选择 UTF-8 英文单日 Activity Statement CSV，最多 2 MiB。只检查本人选择的同一美元账户、报表日期及 Trades 中股票的方向。缺少交易明细、没有匹配、同方向活动分别显示。
+3. 有逐笔资料时，可按界面所列的本地模板整理同一天的美元股票成交。使用原始参考号和成交编号，不补造缺失信息。参考[成交字段说明](https://www.ibkrguides.com/reportingreference/reportguide/tradesfq.htm)。没有假定个人 PAPER 账户可用 Flex 或能直接导出这个模板。
+
+```csv
+AccountId,TradeDate,AssetClass,Currency,Symbol,Conid,Buy/Sell,Quantity,TradePrice,IBCommission,IBCommissionCurrency,OrderReference,IBExecID
+DU1,2026-11-02,STK,USD,TEST,1001,BUY,0.3,10.25,-0.01,USD,local-original,abc.002.11.01
+```
+
+上行为合成格式示例。买入数量为正，卖出为负。数量和带符号佣金各最多六位小数，价格最多十位小数。同一参考号还须核对合约、方向、数量上限和限价。编号重复或疑似更正时不累加。显示笔数、当日股数及佣金。报表中的订单编号和网关编号不做等同处理。
+
+原文件和比较结果留在当前浏览器页面，关闭核对或离开原单即清除。任何结果都不能证明申报、取消、完全成交或未成交。仍需与券商核对，禁止据此释放额度。报表核对没有提交、审批或账本写入能力。
+
+## 检查账户与策略数据
+
+- 只读命令显示持仓、委托、成交各有多少条记录带有不晚于本次接收时间的来源时点，以及有佣金和币种的成交条数。无记录与不可用分别显示。连接成功不能证明账户有活动。
+- 读取已确认选中的账户后，再核对选择、环境与可见账户集合。重复或疑似更正的成交不计入可见条数，相关栏目显示不可用。若收到的成交价劣于原限价，或拒绝的委托存在成交量，资金跟踪和整户保护保留阻断。
+- [策略日结单](../strategy-records.md)另查报表明示的净出入金。区间起点之后的估值日如与策略现金流不符，先检查出入金日期和分值，再核对收益。未列出的报表字段不作零值证明。
+- [IBKR 合约规则](https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-contract-rules)仅作候选能力依据。响应中的账户清单缺失、重复或与选择不符，方向或合约互相矛盾时，停止规则核对。
+
+## 2026-12-23 只读联调范围
+
+经本人当次授权，在本人登录后确认唯一选中的 PAPER 账户。账户快照与原单查询分开核对同一身份。实测覆盖资金字段、空活动及原单列表未匹配时的处理。未获得非空活动样本、单笔终态或跨账户结果。未发起交易、改撤、警告答复、换汇或划款。原单继续待核。近期成交的时间范围见 [IBKR Trades](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/order-monitoring/trades)，单笔状态的会话限制见 [IBKR Order Status](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/order-monitoring/order-status)。
 
 ## 可以离线复验的范围
 

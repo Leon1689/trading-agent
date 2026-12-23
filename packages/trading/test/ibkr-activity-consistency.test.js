@@ -270,7 +270,7 @@ test('IBKR: equivalent execution aliases preserve the original size and conflict
     ].map(async (patch) => {
       const f = read(patch);
       const { activity } = await f.read();
-      assert.equal(f.paths.filter((path) => path === '/iserver/accounts').length, 1);
+      assert.equal(f.paths.filter((path) => path === '/iserver/accounts').length, 2);
       assert.equal(activity.orders.length, 1);
       assert.equal(activity.cash.length, 1);
       if (Object.keys(patch).length === 0) {
@@ -392,5 +392,33 @@ test('IBKR: a fixed execution keeps exact amounts and rejects opposing side or p
     const result = project(patch);
     assert.equal(result.coverage.executions, 'UNAVAILABLE');
     assert.deepEqual(result.executions, []);
+  }
+});
+
+test('a gateway with one account also discards a snapshot if the account or environment changed during the read', async () => {
+  const before = { ...initial, accounts: [accountId] };
+  for (const after of [
+    { ...before, isPaper: false },
+    { ...before, accounts: ['DU2'], selectedAccount: 'DU2' },
+    { ...before, accounts: [accountId, 'DU2'] },
+    {},
+  ]) {
+    const f = source({ allowed: [accountId], before, after });
+    await assert.rejects(f.read(), { code: 'IBKR_SESSION_CHANGED' });
+  }
+});
+
+test('duplicate or corrected activities cannot be counted as independent orders or fills', async () => {
+  for (const execution_id of [validTrade.execution_id, 'abc.123.56.02']) {
+    const { activity, raw } = await source({
+      orders: [validOrder, { ...validOrder, orderId: '3' }],
+      trades: [validTrade, { ...validTrade, execution_id }],
+    }).read();
+    assert.equal(raw.data.orders, null);
+    assert.equal(raw.data.executions, null);
+    assert.equal(activity.coverage.orders, 'UNAVAILABLE');
+    assert.equal(activity.coverage.executions, 'UNAVAILABLE');
+    assert.equal(activity.positions.length, 1);
+    assert.equal(activity.cash.length, 1);
   }
 });

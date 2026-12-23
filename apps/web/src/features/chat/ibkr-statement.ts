@@ -1,36 +1,18 @@
-import { z } from 'zod';
 import { isIbkrPaperAccountId } from '../../../../../packages/contracts/src/account-id.ts';
 import { PaperCloseDaySchema } from '../../../../../packages/contracts/src/strategy-paper-close.ts';
 import type { PaperCloseDay } from '../../../../../packages/contracts/src/strategy-paper-close.ts';
 
-function invalid(): never {
-  throw new Error('INVALID_PAPER_STATEMENT');
-}
-const limit = 2 * 1024 * 1024;
-const months =
-  'January February March April May June July August September October November December'.split(
-    ' ',
-  );
-function date(year: string, month: number, day: string): string {
-  const raw = year + '-' + String(month + 1).padStart(2, '0') + '-' + day.padStart(2, '0');
-  return z.iso.date().safeParse(raw).success ? raw : invalid();
-}
-function statementDate(text: string): string {
-  if (z.iso.date().safeParse(text).success) return text;
-  const parts = /^([A-Z][a-z]+) (\d{1,2}), (20\d\d)$/.exec(text);
-  if (!parts) return invalid();
-  return date(parts[3]!, months.indexOf(parts[1]!), parts[2]!);
-}
-function scaled(text: string, scale: number): bigint {
-  if (!/^-?(?:\d{1,16}|\d{1,3}(?:,\d{3}){1,5})(?:\.\d{1,30})?$/.test(text)) invalid();
-  const [whole = '', fraction = ''] = text.replaceAll(',', '').split('.');
-  if (/[1-9]/.test(fraction.slice(scale))) invalid();
-  return BigInt(whole + fraction.slice(0, scale).padEnd(scale, '0'));
-}
-const cents = (text: string): number => {
-  const result = Number(scaled(text, 2));
-  return Number.isSafeInteger(result) ? result : invalid();
-};
+import {
+  invalid,
+  date,
+  statementDate,
+  months,
+  cents,
+  rows,
+  scaled,
+  limit,
+  readPaperCsv,
+} from '../../shared/paper-csv.ts';
 function option(text: string): string {
   const occ = /^([A-Z]{1,6}) {0,5}(\d\d)(\d\d)(\d\d)([CP])(\d{8})$/.exec(text);
   if (occ) {
@@ -54,45 +36,6 @@ function option(text: string): string {
   );
 }
 
-// The browser discards every unrelated section, including names, addresses, orders and tax fields.
-// Quoted commas, doubled quotes, CRLF and embedded newlines are legal. Do not guess delimiters.
-function* rows(input: string): Generator<string[]> {
-  if (input.length > limit || input.includes('\0')) invalid();
-  const text = input.replace(/^\ufeff/, '');
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  let closed = false;
-  for (let i = 0; i <= text.length; i++) {
-    const ch = text[i] ?? '\n';
-    if (quoted) {
-      if (ch !== '"') cell += ch;
-      else if (text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else {
-        quoted = false;
-        closed = true;
-      }
-    } else if (ch === ',' || ch === '\n' || ch === '\r') {
-      row.push(cell.trim());
-      if (row.length > 256) invalid();
-      cell = '';
-      closed = false;
-      if (ch !== ',') {
-        if (ch === '\r' && text[i + 1] === '\n') i++;
-        if (row.some(Boolean)) yield row;
-        row = [];
-      }
-    } else if (closed) invalid();
-    else if (ch === '"') {
-      if (cell) invalid();
-      quoted = true;
-    } else cell += ch;
-    if (cell.length > 65536) invalid();
-  }
-  if (quoted) invalid();
-}
 function assetClass(text: string): 'STK' | 'OPT' | null {
   if (['Stocks', 'Stock'].includes(text)) return 'STK';
   if (['Equity and Index Options', 'Options'].includes(text)) return 'OPT';
@@ -112,7 +55,13 @@ export function parsePaperStatement(input: string, accountId: string): PaperClos
   for (const row of rows(input)) {
     const section = row[0]!;
     if (
-      !['Statement', 'Account Information', 'Net Asset Value', 'Open Positions'].includes(section)
+      ![
+        'Statement',
+        'Account Information',
+        'Net Asset Value',
+        'Open Positions',
+        'Change in NAV',
+      ].includes(section)
     )
       continue;
     // Some exports append an account-wide return under the same NAV heading.
@@ -149,7 +98,16 @@ export function parsePaperStatement(input: string, accountId: string): PaperClos
     if (row[1] === 'Total' || row[1] === 'SubTotal') continue;
     if (row[1] !== 'Data' || row.length !== header.length) invalid();
     const column = (key: string): string => row[header.indexOf(key)] ?? invalid();
-    if (section === 'Statement' || section === 'Account Information') {
+    if (section === 'Change in NAV') {
+      const key = column('Field Name');
+      if (
+        ['Deposits & Withdrawals', 'Deposits and Withdrawals', 'Deposits/Withdrawals'].includes(key)
+      ) {
+        if (fields.has('flow')) invalid();
+        fields.set('flow', column('Field Value'));
+      } else if (/deposit|withdraw|transfer/i.test(key) && cents(column('Field Value')) !== 0)
+        invalid();
+    } else if (section === 'Statement' || section === 'Account Information') {
       const key = section + '/' + column('Field Name');
       if (
         [
@@ -227,6 +185,7 @@ export function parsePaperStatement(input: string, accountId: string): PaperClos
     date: statementDate(fields.get('Statement/Period') ?? ''),
     cashCents,
     valueCents,
+    ...(fields.has('flow') ? { netDepositsCents: cents(fields.get('flow')!) } : {}),
     positions: positions.length ? positions : null,
   });
   return result.success ? result.data : invalid();
@@ -247,15 +206,8 @@ export async function readPaperStatements(
   const dates = new Set<string>();
   let count = 0;
   for (const file of files) {
+    const text = await readPaperCsv(file, signal);
     signal.throwIfAborted();
-    const bytes = await file.arrayBuffer();
-    signal.throwIfAborted();
-    let text: string;
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch {
-      return invalid();
-    }
     const day = parsePaperStatement(text, accountId);
     count += day.positions?.length ?? 0;
     if (count > 5000 || dates.has(day.date)) invalid();

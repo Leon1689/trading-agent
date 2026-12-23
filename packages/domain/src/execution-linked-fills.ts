@@ -8,6 +8,7 @@ import {
   contracts,
   orderIdentityChanged,
   decimalAliasesConflict,
+  executionPriceConflict,
 } from './order-observation.ts';
 import { sourceTime } from './value-account.ts';
 
@@ -89,6 +90,7 @@ export function conflictingExecutions(index: Group, order: BudgetOrder, latest: 
         row.currency !== f.currency ||
         typeof row.side !== 'string' ||
         !accepted.includes(row.side) ||
+        executionPriceConflict(f.side, f.limitPrice, row.price, raw.price) ||
         conflict([raw.execution_id, raw.executionId, row.execution_id], row.executionId) ||
         (raw.side != null && (typeof raw.side !== 'string' || !accepted.includes(raw.side)))
       )

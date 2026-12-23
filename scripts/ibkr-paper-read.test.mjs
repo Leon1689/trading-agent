@@ -5,6 +5,7 @@ import {
   paperProfile,
   discoverPaper,
   checkSnapshot,
+  activitySummary,
   openWorkbench,
 } from './ibkr-paper-read.mjs';
 import { DeploymentConfigurationSchema } from '../packages/contracts/src/deployment-config.ts';
@@ -94,4 +95,40 @@ test('workbench and read check stop before any I/O if an execution setting is mi
     await assert.rejects(checkSnapshot(candidate));
     await assert.rejects(openWorkbench(candidate));
   }
+});
+
+test('desktop coverage distinguishes unavailable, empty and dated rows without emitting holdings or account details', () => {
+  const receivedAt = '2026-12-15T03:00:00Z';
+  const row = {
+    asOf: receivedAt,
+    accountId: selected,
+    symbol: 'PRIVATE',
+    commission: '-123.45',
+    currency: 'USD',
+  };
+  const sample = {
+    environment: 'PAPER',
+    accessMode: 'READ_ONLY',
+    receivedAt,
+    coverage: { positions: 'REPORTED_COMPLETE', executions: 'LIMITED', orders: 'UNAVAILABLE' },
+    cash: [],
+    funds: [],
+    positions: [],
+    orders: [],
+    warnings: [],
+    executions: [
+      row,
+      { ...row, asOf: null, commission: null },
+      { ...row, asOf: '2026-12-16T03:00:00Z' },
+    ],
+  };
+  const result = activitySummary(sample);
+  assert.equal(result.positions, 0);
+  assert.equal(result.datedPositions, 0);
+  assert.equal(result.datedOrders, null);
+  assert.equal(result.orders, null);
+  assert.equal(result.trades, 3);
+  assert.equal(result.datedTrades, 1);
+  assert.equal(result.tradesWithCommission, 2);
+  assert.doesNotMatch(JSON.stringify(result), /DUT|PRIVATE|123.45|2026-12-16/);
 });

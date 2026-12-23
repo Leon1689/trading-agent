@@ -222,3 +222,23 @@ test('linked fills cross-check raw and normalized quantities and both execution 
     [],
   );
 });
+
+test('an unrelated rejected order with reported fills blocks both funding and portfolio protection', () => {
+  const other = { ...terminal, orderId: '3000', clientOrderId: 'unrelated', status: 'Rejected' };
+  assert.deepEqual(assess([fill], order, [terminal, { ...other, filledQuantity: '0' }]), []);
+  assert.ok(assess([fill], order, [terminal, other]).includes('OPEN_ORDERS'));
+});
+
+test('fill prices compared with frozen limits also constrain funding and order protection', () => {
+  assert.deepEqual(assess([{ ...fill, price: '99.99' }]), []);
+  for (const patch of [
+    { price: '100.0000000001' },
+    { raw: { ...fill.raw, price: '101' } },
+    { price: '99', raw: { ...fill.raw, price: '98' } },
+  ])
+    assert.ok(assess([{ ...fill, ...patch }]).includes('LOCAL_ORDERS'));
+  const sell = { ...order, fields: { ...fields, side: 'SELL' } };
+  const book = [{ ...terminal, side: 'SELL' }];
+  assert.deepEqual(assess([{ ...fill, side: 'SLD', price: '101' }], sell, book), []);
+  assert.ok(assess([{ ...fill, side: 'SLD', price: '99' }], sell, book).includes('LOCAL_ORDERS'));
+});

@@ -1,5 +1,9 @@
 # trading agent architecture
 
+## v247 · Desktop statement boundaries
+
+The inbox compares one selected file with the visible unresolved PAPER stock order in the browser. It holds no broker port and sends no file or result. The strategy view shares the bounded CSV decoder and can send signed net deposits in integer cents with daily observations to the existing comparison endpoint.
+
 ## v246 · IBKR desktop review
 
 The [Mac launcher](validation/ibkr-desktop.md) runs one local child with an explicit mode. Opening the native window does no brokerage I/O. The user chooses a transient read-only session, one readback of the original order, or a separate PAPER workbench. The latter validates the full selected account both before and after its native permission prompt. Its per-account records persist. Closing the launcher stops the service. This action does not cancel any order. The dedicated launcher has no model, phone service, scheduled trading, shell or agent file access.

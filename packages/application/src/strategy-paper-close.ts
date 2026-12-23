@@ -65,6 +65,11 @@ export function comparePaperCloses(
   const points = new Map(detail.points.map((p) => [p.date, p.positions]));
   const marks = new Map(run.positionValues.map((p) => [p.date, p.values]));
   const instruments = new Map(reconciliation.instruments.map((p) => [p.symbol, p]));
+  // Compare only a declared day, never infer a zero from a missing statement field.
+  const netByDay = new Map<string, bigint>();
+  for (const flow of detail.cashFlowAdjustment?.flows ?? []) {
+    netByDay.set(flow.date, (netByDay.get(flow.date) ?? 0n) + BigInt(flow.amountCents));
+  }
   const days = query.days.map((day) => {
     context.signal?.throwIfAborted();
     const balance = balances.get(day.date);
@@ -72,6 +77,12 @@ export function comparePaperCloses(
     const values = marks.get(day.date);
     if (!balance || !held || !values || Date.parse(day.date + 'T00:00:00Z') > now) unavailable();
     const issues = new Set<PaperCloseResult['days'][number]['issues'][number]>();
+    if (
+      day.netDepositsCents !== undefined &&
+      day.date > detail.range.from &&
+      BigInt(day.netDepositsCents) !== (netByDay.get(day.date) ?? 0n)
+    )
+      issues.add('NET_DEPOSITS');
     if (day.cashCents !== balance.cashCents) issues.add('CASH');
     if (day.valueCents !== balance.valueCents) issues.add('NAV');
     if (!day.positions) issues.add('NO_POSITIONS');
@@ -102,6 +113,8 @@ export function comparePaperCloses(
     basis: 'USER_SELECTED_STATEMENTS',
     expected: detail.points.length,
     days,
-    performance: recalculate(detail, query.days),
+    performance: days.some((d) => d.issues.includes('NET_DEPOSITS'))
+      ? null
+      : recalculate(detail, query.days),
   });
 }
