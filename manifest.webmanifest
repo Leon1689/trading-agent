@@ -1,7 +1,7 @@
 {
-  "name": "trading agent · 手机助手",
+  "name": "trading agent · 连接工作台",
   "short_name": "trading agent",
-  "description": "文字与语音输入、朗读和手机提醒",
+  "description": "工作台连接指南与本机提醒记录",
   "lang": "zh-CN",
   "id": "./",
   "start_url": "./",
